@@ -1,71 +1,75 @@
 package storage
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"strings"
+	"sync"
 
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
 )
 
-// S3Config holds the credentials and settings for an S3-compatible backend.
+// S3Config holds the settings of an S3-compatible storage.
 type S3Config struct {
-	Endpoint  string // e.g. "s3.amazonaws.com", "s3.us-west-004.backblazeb2.com", custom MinIO host
+	Endpoint  string // for example "s3.amazonaws.com", or "http://minio:9000" without TLS
 	Bucket    string
 	Region    string
 	AccessKey string
 	SecretKey string
-	UseSSL    bool
 }
 
-// S3Backend stores files on any S3-compatible object store.
-// Works with AWS S3, MinIO, Backblaze B2, and Cloudflare R2.
+// S3Backend works with AWS S3, MinIO, Backblaze B2, Cloudflare R2 and others.
 type S3Backend struct {
 	client *minio.Client
 	bucket string
-	region string
 }
 
-func NewS3Backend(cfg S3Config) (*S3Backend, error) {
-	useSSL := cfg.UseSSL
-	if !strings.HasPrefix(cfg.Endpoint, "http://") {
-		useSSL = true
-	}
-	// Strip scheme if present — minio-go expects host only.
-	endpoint := strings.TrimPrefix(strings.TrimPrefix(cfg.Endpoint, "https://"), "http://")
+var (
+	s3Mu     sync.Mutex
+	s3Config S3Config
+	s3Shared *S3Backend
+)
 
-	client, err := minio.New(endpoint, &minio.Options{
-		Creds:  credentials.NewStaticV4(cfg.AccessKey, cfg.SecretKey, ""),
-		Secure: useSSL,
-		Region: cfg.Region,
+// NewS3Backend returns the same backend while the settings stay the same, to reuse connections.
+func NewS3Backend(cfg S3Config) (*S3Backend, error) {
+	s3Mu.Lock()
+	defer s3Mu.Unlock()
+	if s3Shared != nil && s3Config == cfg {
+		return s3Shared, nil
+	}
+
+	host, plain := strings.CutPrefix(cfg.Endpoint, "http://")
+	host = strings.TrimSuffix(strings.TrimPrefix(host, "https://"), "/")
+	client, err := minio.New(host, &minio.Options{
+		Creds:      credentials.NewStaticV4(cfg.AccessKey, cfg.SecretKey, ""),
+		Secure:     !plain,
+		Region:     cfg.Region,
+		MaxRetries: 3,
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &S3Backend{client: client, bucket: cfg.Bucket, region: cfg.Region}, nil
+	s3Config, s3Shared = cfg, &S3Backend{client: client, bucket: cfg.Bucket}
+	return s3Shared, nil
 }
 
-func (b *S3Backend) Upload(ctx context.Context, key string, r io.Reader, size int64) error {
-	_, err := b.client.PutObject(ctx, b.bucket, key, r, size, minio.PutObjectOptions{
-		ContentType: "application/octet-stream",
-	})
+func (b *S3Backend) Put(ctx context.Context, key string, data []byte) error {
+	_, err := b.client.PutObject(ctx, b.bucket, key, bytes.NewReader(data), int64(len(data)),
+		minio.PutObjectOptions{ContentType: "application/octet-stream"})
 	return err
 }
 
-func (b *S3Backend) Download(ctx context.Context, key string) (io.ReadCloser, error) {
+func (b *S3Backend) Get(ctx context.Context, key string) ([]byte, error) {
 	obj, err := b.client.GetObject(ctx, b.bucket, key, minio.GetObjectOptions{})
 	if err != nil {
 		return nil, err
 	}
-	return obj, nil
+	defer obj.Close()
+	return io.ReadAll(obj)
 }
 
 func (b *S3Backend) Delete(ctx context.Context, key string) error {
 	return b.client.RemoveObject(ctx, b.bucket, key, minio.RemoveObjectOptions{})
-}
-
-func (b *S3Backend) TestConnection(ctx context.Context) error {
-	_, err := b.client.BucketExists(ctx, b.bucket)
-	return err
 }

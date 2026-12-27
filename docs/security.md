@@ -12,6 +12,8 @@ Access key       -> Argon2id -> opens a copy of the vault key for one recipient 
 
 Entries and files use XChaCha20-Poly1305 with 256-bit keys. The browser does all of this work.
 
+Each file has its own key. The browser encrypts the file in parts, and finds a part that is changed, missing or in the wrong position. The name and type of a file are encrypted too, but the server can see its size.
+
 Each access key has its own random salt. The server never receives an access key. It stores only the encrypted copy of the vault key.
 
 The server never receives your password. It gets only key 2, and stores a hash of it. Nobody can calculate key 1 from key 2.
@@ -49,8 +51,7 @@ These points are not solved yet:
 - After you log out all devices or change your password, another device can still work for 15 minutes at most.
 - A client can send a false IP address to get around the rate limits.
 - **Delete account does not work.** The app shows no error, but the data stays.
-- Files larger than about 120 KB fail to upload.
-- Files stay in the storage after you delete the entry or the vault.
+- There is no limit for the total size of the files of one account. Give accounts only to people that you trust.
 
 ## Report a problem
 

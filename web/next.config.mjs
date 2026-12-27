@@ -48,6 +48,10 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
+  experimental: {
+    // A copy of a large file can take minutes. The default limit is 30 seconds.
+    proxyTimeout: 5 * 60 * 1000,
+  },
   async headers() {
     return [
       {

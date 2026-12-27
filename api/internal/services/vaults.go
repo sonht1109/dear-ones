@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"net/http"
 	"strconv"
 
 	"github.com/google/uuid"
@@ -239,6 +241,7 @@ type CreateEntryInput struct {
 	EntryType     string
 	Title         string
 	EncryptedData string
+	FileIDs       []string
 }
 
 type UpdateEntryInput struct {
@@ -246,6 +249,7 @@ type UpdateEntryInput struct {
 	EncryptedData *string
 	IsFavorite    *bool
 	SortOrder     *int
+	FileIDs       *[]string // nil keeps the files
 }
 
 func (s *EntryService) Create(ctx context.Context, input CreateEntryInput) (*models.VaultEntry, error) {
@@ -256,10 +260,17 @@ func (s *EntryService) Create(ctx context.Context, input CreateEntryInput) (*mod
 		Title:         input.Title,
 		EncryptedData: input.EncryptedData,
 	}
-	if err := s.repos.Entries.Create(ctx, entry); err != nil {
-		return nil, apierr.ErrInternal
+	if err := s.repos.Entries.Create(ctx, entry, input.FileIDs); err != nil {
+		return nil, entrySaveError(err)
 	}
 	return entry, nil
+}
+
+func entrySaveError(err error) error {
+	if errors.Is(err, repository.ErrFileNotReady) {
+		return apierr.New(http.StatusConflict, "file_not_ready", "A file is not complete or does not exist any more. Remove it and add it again.")
+	}
+	return apierr.ErrInternal
 }
 
 func (s *EntryService) Get(ctx context.Context, id, vaultID string) (*models.VaultEntry, error) {
@@ -290,13 +301,14 @@ func (s *EntryService) Update(ctx context.Context, id, vaultID string, input Upd
 		return nil, apierr.ErrNotFound
 	}
 
-	// Save version before update
-	version := &models.VaultEntryVersion{
-		ID:            uuid.New().String(),
-		EntryID:       entry.ID,
-		EncryptedData: entry.EncryptedData,
+	var oldVersion *models.VaultEntryVersion
+	if input.EncryptedData != nil && *input.EncryptedData != entry.EncryptedData {
+		oldVersion = &models.VaultEntryVersion{
+			ID:            uuid.New().String(),
+			EntryID:       entry.ID,
+			EncryptedData: entry.EncryptedData,
+		}
 	}
-	s.repos.Entries.SaveVersion(ctx, version)
 
 	if input.Title != nil {
 		entry.Title = *input.Title
@@ -311,8 +323,8 @@ func (s *EntryService) Update(ctx context.Context, id, vaultID string, input Upd
 		entry.SortOrder = *input.SortOrder
 	}
 
-	if err := s.repos.Entries.Update(ctx, entry); err != nil {
-		return nil, apierr.ErrInternal
+	if err := s.repos.Entries.Update(ctx, entry, oldVersion, input.FileIDs); err != nil {
+		return nil, entrySaveError(err)
 	}
 	return entry, nil
 }

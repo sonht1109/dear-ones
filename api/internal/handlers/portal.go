@@ -4,7 +4,6 @@ import (
 	"archive/zip"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"time"
 
@@ -147,120 +146,6 @@ func (h *PortalHandler) GetEntries(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, entries)
 }
 
-// DownloadFile streams an encrypted file for the beneficiary.
-func (h *PortalHandler) DownloadFile(w http.ResponseWriter, r *http.Request) {
-	accessToken := r.URL.Query().Get("token")
-	storageToken := chi.URLParam(r, "token")
-	if accessToken == "" || storageToken == "" {
-		respond.Error(w, apierr.ErrUnauthorized)
-		return
-	}
-
-	tokenHash := sha256hex(accessToken)
-	dt, err := h.svcs.Beneficiaries.GetDeliveryToken(r.Context(), tokenHash)
-	if err != nil || dt == nil || !dt.IsVerified || dt.IsRevoked {
-		respond.Error(w, apierr.ErrUnauthorized)
-		return
-	}
-
-	vb, err := h.svcs.Beneficiaries.GetVaultBeneficiary(r.Context(), dt.VaultBeneficiaryID)
-	if err != nil || vb == nil {
-		respond.Error(w, apierr.ErrNotFound)
-		return
-	}
-
-	if vb.Tier.Valid && !vb.TierUnlockedAt.Valid {
-		respond.Error(w, apierr.New(http.StatusForbidden, "tier_not_unlocked",
-			"Your vault access is not yet available"))
-		return
-	}
-
-	_, rc, err := h.svcs.Files.DownloadForPortal(r.Context(), vb.VaultID, storageToken)
-	if err != nil {
-		respond.Error(w, err)
-		return
-	}
-	defer rc.Close()
-
-	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusOK)
-	io.Copy(w, rc) //nolint:errcheck
-}
-
-// FilesHandler handles file upload/download for authenticated users.
-type FilesHandler struct {
-	cfg      *config.Config
-	svc      *services.FileService
-	vaultSvc *services.VaultService
-}
-
-func (h *FilesHandler) Upload(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.UserIDFromContext(r.Context())
-
-	maxBytes := h.cfg.MaxFileSizeMB * 1024 * 1024
-	r.Body = http.MaxBytesReader(w, r.Body, maxBytes+1024)
-	if err := r.ParseMultipartForm(32 << 20); err != nil {
-		respond.Error(w, apierr.New(http.StatusRequestEntityTooLarge, "file_too_large",
-			"File is too large"))
-		return
-	}
-
-	vaultID := r.FormValue("vault_id")
-	if vaultID == "" {
-		respond.Error(w, apierr.New(http.StatusBadRequest, "missing_vault_id", "vault_id is required"))
-		return
-	}
-
-	// Verify vault ownership
-	if _, err := h.vaultSvc.Get(r.Context(), vaultID, userID); err != nil {
-		respond.Error(w, err)
-		return
-	}
-
-	file, header, err := r.FormFile("file")
-	if err != nil {
-		respond.Error(w, apierr.New(http.StatusBadRequest, "missing_file", "file is required"))
-		return
-	}
-	defer file.Close()
-
-	vf, err := h.svc.Upload(r.Context(), userID, vaultID, file, header.Size)
-	if err != nil {
-		respond.Error(w, err)
-		return
-	}
-	respond.JSON(w, http.StatusCreated, vf)
-}
-
-func (h *FilesHandler) Download(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.UserIDFromContext(r.Context())
-	token := chi.URLParam(r, "token")
-
-	_, rc, err := h.svc.Download(r.Context(), userID, token)
-	if err != nil {
-		respond.Error(w, err)
-		return
-	}
-	defer rc.Close()
-
-	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusOK)
-	io.Copy(w, rc) //nolint:errcheck
-}
-
-func (h *FilesHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.UserIDFromContext(r.Context())
-	token := chi.URLParam(r, "token")
-
-	if err := h.svc.Delete(r.Context(), userID, token); err != nil {
-		respond.Error(w, err)
-		return
-	}
-	respond.NoContent(w)
-}
-
 // UsersHandler handles user profile operations.
 type UsersHandler struct {
 	svc  *services.AuthService
@@ -386,7 +271,7 @@ func (h *UsersHandler) RevokeAllSessions(w http.ResponseWriter, r *http.Request)
 }
 
 func (h *UsersHandler) Export(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+	ctx := exportContext(w, r)
 	userID := middleware.UserIDFromContext(ctx)
 
 	user, err := h.svc.GetMe(ctx, userID)
@@ -474,16 +359,7 @@ func (h *UsersHandler) Export(w http.ResponseWriter, r *http.Request) {
 
 		writeJSON(prefix+"/entries.json", data.Entries)
 
-		for _, vf := range data.Files {
-			_, rc, dlErr := h.svcs.Files.Download(ctx, userID, vf.StorageToken)
-			if dlErr != nil {
-				continue
-			}
-			if f, ze := zw.Create(fmt.Sprintf("%s/files/%s", prefix, vf.ID)); ze == nil {
-				io.Copy(f, rc) //nolint:errcheck
-			}
-			rc.Close()
-		}
+		writeFilesToZip(ctx, w, zw, prefix+"/", h.svcs.Files, data.Files)
 	}
 }
 

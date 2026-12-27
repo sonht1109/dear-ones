@@ -16,7 +16,6 @@ import {
   ChevronDown,
   ChevronUp,
   AlertCircle,
-  FileIcon,
   Download,
 } from "lucide-react";
 import { APIError } from "@/lib/api";
@@ -42,8 +41,11 @@ import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn, entryTypeIcon } from "@/lib/utils";
-import { unwrapCEKForBeneficiary, decryptObject, decrypt, unwrapFileKey, decryptBytes } from "@/lib/crypto";
-import { toast } from "@/components/ui/toaster";
+import { unwrapCEKForBeneficiary, decryptObject, decrypt } from "@/lib/crypto";
+import { EntryContent } from "@/components/entry-content";
+import { getEntryFields } from "@/lib/entry-fields";
+import { parseAttachments, saveBlob } from "@/lib/files";
+import type { EntryType } from "@/types";
 
 type PortalState =
   | "verifying"
@@ -353,7 +355,12 @@ function VaultView({
       .map((entry) => {
         const d = decryptedEntries[entry.id] as Record<string, string> | undefined;
         if (!d || d._error) return null;
-        return { type: entry.entry_type, ...d };
+        return {
+          type: entry.entry_type,
+          title: d.title,
+          fields: getEntryFields(entry.entry_type as EntryType, d).map(({ label, value }) => ({ label, value })),
+          files: parseAttachments(d).map((a) => a.name),
+        };
       })
       .filter(Boolean);
 
@@ -366,11 +373,7 @@ function VaultView({
     };
 
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${vault.name.replace(/[^a-z0-9]/gi, "-").toLowerCase()}-vault.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    saveBlob(blob, `${vault.name.replace(/[^a-z0-9]/gi, "-").toLowerCase()}-vault.json`);
   };
 
   return (
@@ -444,43 +447,12 @@ function VaultView({
                         </div>
                         {(printing || expanded) && d && (
                         <div className="border-t border-border/40 px-4 py-4 space-y-4 bg-surface-muted">
-                          {d._error ? (
-                            <p className="text-sm text-destructive">{d._error}</p>
-                          ) : entry.entry_type === "file" ? (
-                            <PortalFileEntryView decrypted={d} cek={cek} accessToken={accessToken} />
-                          ) : (() => {
-                            const ed = d as { fields?: Array<{id?: string; label: string; value: string}>; notes?: string };
-                            const fields = ed.fields ?? [];
-                            const notes = ed.notes;
-                            return (
-                              <>
-                                {fields.map((field, fi) => {
-                                  const val = String(field.value ?? "");
-                                  const href = field.label.toLowerCase().includes("url") && val
-                                    ? (val.startsWith("http://") || val.startsWith("https://") ? val : `https://${val}`)
-                                    : null;
-                                  return (
-                                    <div key={field.id ?? fi}>
-                                      <p className="text-xs font-medium text-text-muted">{field.label}</p>
-                                      {href ? (
-                                        <a href={href} target="_blank" rel="noopener noreferrer" className="text-sm text-primary mt-0.5 break-all hover:underline">
-                                          {val}
-                                        </a>
-                                      ) : (
-                                        <p className="text-sm text-text-primary mt-0.5 break-all font-mono select-all">{val}</p>
-                                      )}
-                                    </div>
-                                  );
-                                })}
-                                {notes && (
-                                  <div>
-                                    <p className="text-xs font-medium text-text-muted">Notes</p>
-                                    <p className="text-sm text-text-primary mt-0.5 whitespace-pre-wrap">{notes}</p>
-                                  </div>
-                                )}
-                              </>
-                            );
-                          })()}
+                          <EntryContent
+                            type={entry.entry_type}
+                            data={d}
+                            cek={cek}
+                            readPart={(id, part) => api.readPortalFilePart(id, part, accessToken)}
+                          />
                         </div>
                         )}
                       </div>
@@ -520,78 +492,9 @@ function VaultView({
           </button>
         </div>
         <p className="text-xs text-amber-700/70 dark:text-amber-400/70 text-center">
-          JSON saves all text fields. Use Print to save files and formatted content as a PDF.
+          JSON and Print save the text only. Open each entry and download its files too.
         </p>
       </div>
-    </div>
-  );
-}
-
-function PortalFileEntryView({
-  decrypted,
-  cek,
-  accessToken,
-}: {
-  decrypted: Record<string, string>;
-  cek: Uint8Array;
-  accessToken: string;
-}) {
-  const [downloading, setDownloading] = useState(false);
-  const PORTAL_BASE = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
-
-  const canDownload = !!(decrypted.storage_token && decrypted.wrapped_file_key);
-
-  const handleDownload = async () => {
-    if (!canDownload) return;
-    setDownloading(true);
-    try {
-      const url = `${PORTAL_BASE}/portal/files/${encodeURIComponent(decrypted.storage_token)}?token=${encodeURIComponent(accessToken)}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error("Download failed");
-      const encryptedBuffer = await res.arrayBuffer();
-      const encryptedPayload = new TextDecoder().decode(encryptedBuffer);
-      const fileKey = await unwrapFileKey(decrypted.wrapped_file_key, cek);
-      const plainBytes = await decryptBytes(encryptedPayload, fileKey);
-      const blob = new Blob([plainBytes.buffer as ArrayBuffer]);
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = decrypted.original_name ?? "file";
-      a.click();
-      URL.revokeObjectURL(a.href);
-    } catch {
-      toast({ title: "Download failed — could not decrypt file", variant: "destructive" });
-    } finally {
-      setDownloading(false);
-    }
-  };
-
-  const sizeBytes = Number(decrypted.size_bytes);
-  const sizeLabel = sizeBytes < 1024 ? `${sizeBytes} B`
-    : sizeBytes < 1024 * 1024 ? `${(sizeBytes / 1024).toFixed(1)} KB`
-    : `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-3 p-3 rounded-lg border border-border bg-surface">
-        <FileIcon className="h-8 w-8 text-primary flex-shrink-0" />
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-text-primary truncate">
-            {decrypted.original_name ?? "Encrypted file"}
-          </p>
-          {decrypted.size_bytes && (
-            <p className="text-xs text-text-muted">{sizeLabel}</p>
-          )}
-        </div>
-        <Button size="sm" variant="outline" loading={downloading} onClick={handleDownload} disabled={!canDownload} className="gap-1.5 flex-shrink-0">
-          <Download className="h-3.5 w-3.5" /> Download
-        </Button>
-      </div>
-      {decrypted.description && (
-        <div>
-          <p className="text-xs font-medium text-text-muted">Description</p>
-          <p className="text-sm text-text-primary mt-0.5">{decrypted.description}</p>
-        </div>
-      )}
     </div>
   );
 }

@@ -15,7 +15,10 @@ import (
 	"github.com/ps-vault/ps-vault/internal/config"
 )
 
-const lastPSVaultMigration = 28
+const (
+	lastPSVaultMigration = 28
+	lastOldFileMigration = 31
+)
 
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
@@ -41,6 +44,14 @@ func Connect(cfg *config.Config) (*sqlx.DB, error) {
 	db.SetMaxIdleConns(5)
 
 	return db, nil
+}
+
+func hasRows(db *sqlx.DB, table string) (bool, error) {
+	var found bool
+	if err := db.Get(&found, "SELECT EXISTS (SELECT 1 FROM "+table+")"); err != nil {
+		return false, fmt.Errorf("checking table %s: %w", table, err)
+	}
+	return found, nil
 }
 
 func Migrate(db *sqlx.DB, dbType string) error {
@@ -74,14 +85,20 @@ func Migrate(db *sqlx.DB, dbType string) error {
 		return fmt.Errorf("unsupported database type: %s", dbType)
 	}
 
-	// P.S. Vault accounts cannot log in here. Stop before the migrator writes to the database.
-	if version, _, err := m.Version(); err == nil && version <= lastPSVaultMigration {
-		var users int
-		if err := db.Get(&users, "SELECT COUNT(*) FROM users"); err != nil {
-			return fmt.Errorf("counting accounts: %w", err)
-		}
-		if users > 0 {
-			return errors.New("this database has P.S. Vault accounts, but Dear Ones needs an empty database. Nothing was changed")
+	// Stop before the migrator writes to a database with data that this version cannot use.
+	if version, _, err := m.Version(); err == nil {
+		if version <= lastPSVaultMigration {
+			if found, err := hasRows(db, "users"); err != nil {
+				return err
+			} else if found {
+				return errors.New("this database has P.S. Vault accounts, but Dear Ones needs an empty database. Nothing was changed")
+			}
+		} else if version <= lastOldFileMigration {
+			if found, err := hasRows(db, "vault_files"); err != nil {
+				return err
+			} else if found {
+				return errors.New("this version cannot read the existing attachments. Start the older version, download the files and delete their entries. Then update and add the files again. Nothing was changed")
+			}
 		}
 	}
 

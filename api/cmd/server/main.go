@@ -62,6 +62,9 @@ func main() {
 	// Start background switch checker
 	go svcs.Switch.RunChecker(context.Background())
 
+	// Remove deleted files from the storage
+	go svcs.Files.RunCleaner(context.Background())
+
 	// Start cascade tier scheduler
 	go svcs.Cascade.RunCascadeChecker(context.Background())
 

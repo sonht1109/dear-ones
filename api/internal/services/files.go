@@ -2,12 +2,11 @@ package services
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -20,196 +19,254 @@ import (
 	"github.com/ps-vault/ps-vault/internal/storage"
 )
 
+// The browser encrypts a file in parts of 4 MiB. Encryption adds 17 bytes to each part.
+// These values are part of the file format, see web/src/lib/files.ts.
+const (
+	filePartOverhead = 17
+	MaxFilePartBytes = 4<<20 + filePartOverhead
+)
+
+const (
+	unusedFileAge     = 24 * time.Hour
+	fileCleanInterval = 10 * time.Minute
+)
+
 type FileService struct {
 	cfg   *config.Config
 	repos *repository.Repos
 }
 
-// maxFileSizeBytes returns the current upload limit, preferring the DB value over env config.
-func (s *FileService) maxFileSizeBytes(ctx context.Context) int64 {
-	if v, err := s.repos.SystemConfig.Get(ctx, "max_file_size_mb"); err == nil {
+func maxFileSizeMB(ctx context.Context, repos *repository.Repos, cfg *config.Config) int64 {
+	if v, err := repos.SystemConfig.Get(ctx, "max_file_size_mb"); err == nil {
 		if mb, err := strconv.ParseInt(v, 10, 64); err == nil && mb > 0 {
-			return mb * 1024 * 1024
+			return mb
 		}
 	}
-	return s.cfg.MaxFileSizeMB * 1024 * 1024
+	return cfg.MaxFileSizeMB
 }
 
-// getBackend builds the appropriate storage backend for the current request.
-// It reads storage_backend from system_config first, falling back to env config.
-func (s *FileService) getBackend(ctx context.Context) (storage.Backend, string, error) {
-	backendName := s.cfg.StorageBackend
-	if v, err := s.repos.SystemConfig.Get(ctx, "storage_backend"); err == nil && v != "" {
-		backendName = v
+func storageBackendName(ctx context.Context, repos *repository.Repos, cfg *config.Config) string {
+	if strings.EqualFold(getConfigVal(ctx, repos, "storage_backend", cfg.StorageBackend), "s3") {
+		return "s3"
 	}
-
-	switch strings.ToLower(backendName) {
-	case "s3":
-		cfg := storage.S3Config{
-			Endpoint:  s.getConfigVal(ctx, "s3_endpoint", s.cfg.S3Endpoint),
-			Bucket:    s.getConfigVal(ctx, "s3_bucket", s.cfg.S3Bucket),
-			Region:    s.getConfigVal(ctx, "s3_region", s.cfg.S3Region),
-			AccessKey: s.getConfigVal(ctx, "s3_access_key", s.cfg.S3AccessKey),
-			SecretKey: s.getConfigVal(ctx, "s3_secret_key", s.cfg.S3SecretKey),
-		}
-		b, err := storage.NewS3Backend(cfg)
-		if err != nil {
-			return nil, "", apierr.ErrInternal
-		}
-		return b, "s3", nil
-	default:
-		return storage.NewLocalBackend(s.cfg.StorageLocalPath), "local", nil
-	}
+	return "local"
 }
 
-// getConfigVal reads a key from system_config, falling back to a default.
-func (s *FileService) getConfigVal(ctx context.Context, key, fallback string) string {
-	if v, err := s.repos.SystemConfig.Get(ctx, key); err == nil && v != "" {
+func openStorage(ctx context.Context, repos *repository.Repos, cfg *config.Config, name string) (storage.Backend, error) {
+	if name != "s3" {
+		return storage.NewLocalBackend(cfg.StorageLocalPath), nil
+	}
+	return storage.NewS3Backend(storage.S3Config{
+		Endpoint:  getConfigVal(ctx, repos, "s3_endpoint", cfg.S3Endpoint),
+		Bucket:    getConfigVal(ctx, repos, "s3_bucket", cfg.S3Bucket),
+		Region:    getConfigVal(ctx, repos, "s3_region", cfg.S3Region),
+		AccessKey: getConfigVal(ctx, repos, "s3_access_key", cfg.S3AccessKey),
+		SecretKey: getConfigVal(ctx, repos, "s3_secret_key", cfg.S3SecretKey),
+	})
+}
+
+// getConfigVal prefers the value from the admin panel.
+func getConfigVal(ctx context.Context, repos *repository.Repos, key, fallback string) string {
+	if v, err := repos.SystemConfig.Get(ctx, key); err == nil && v != "" {
 		return v
 	}
 	return fallback
 }
 
-// Upload stores an already-encrypted blob and returns the vault file record.
-// The caller must verify vault ownership before calling this.
-func (s *FileService) Upload(ctx context.Context, userID, vaultID string, r io.Reader, sizeBytes int64) (*models.VaultFile, error) {
-	maxBytes := s.maxFileSizeBytes(ctx)
-	limitMB := maxBytes / (1024 * 1024)
-	if sizeBytes > maxBytes {
+func partKey(storagePath string, index int) string {
+	return storagePath + "/" + strconv.Itoa(index)
+}
+
+func partSize(f *models.VaultFile, index int) int64 {
+	if index < f.ChunkCount-1 {
+		return MaxFilePartBytes
+	}
+	return f.SizeBytes - int64(f.ChunkCount-1)*MaxFilePartBytes
+}
+
+// Create starts an upload. The caller must verify vault ownership before calling this.
+func (s *FileService) Create(ctx context.Context, userID, vaultID string, sizeBytes int64) (*models.VaultFile, error) {
+	if sizeBytes < filePartOverhead {
+		return nil, apierr.ErrInvalidInput
+	}
+	limitMB := maxFileSizeMB(ctx, s.repos, s.cfg)
+	parts := (sizeBytes + MaxFilePartBytes - 1) / MaxFilePartBytes
+	if sizeBytes-parts*filePartOverhead > limitMB<<20 {
 		return nil, apierr.New(http.StatusRequestEntityTooLarge, "file_too_large",
-			fmt.Sprintf("File exceeds the %d MB limit", limitMB))
+			fmt.Sprintf("The file is larger than the limit of %d MB", limitMB))
 	}
+	return s.create(ctx, userID, vaultID, sizeBytes, int(parts))
+}
 
-	backend, backendName, err := s.getBackend(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	token, err := generateStorageToken()
-	if err != nil {
-		return nil, apierr.ErrInternal
-	}
-
+func (s *FileService) create(ctx context.Context, userID, vaultID string, sizeBytes int64, parts int) (*models.VaultFile, error) {
 	id := uuid.New().String()
-
-	// Build the storage key.
-	// For local: absolute path (maintains backward compat).
-	// For S3: relative key like "userID/fileID".
-	var key string
-	if backendName == "local" {
-		key = filepath.Join(s.cfg.StorageLocalPath, userID, id)
-	} else {
-		key = userID + "/" + id
-	}
-
-	if err := backend.Upload(ctx, key, r, sizeBytes); err != nil {
-		return nil, apierr.ErrInternal
-	}
-
 	f := &models.VaultFile{
 		ID:             id,
 		UserID:         userID,
 		VaultID:        vaultID,
-		StorageToken:   token,
-		StoragePath:    key,
-		StorageBackend: backendName,
+		StoragePath:    userID + "/" + id,
+		StorageBackend: storageBackendName(ctx, s.repos, s.cfg),
 		SizeBytes:      sizeBytes,
-		CreatedAt:      time.Now(),
+		ChunkCount:     parts,
 	}
 	if err := s.repos.Files.Create(ctx, f); err != nil {
-		backend.Delete(ctx, key) //nolint:errcheck
 		return nil, apierr.ErrInternal
 	}
 	return f, nil
 }
 
-// Download returns the file record and a ReadCloser for the blob.
-// The caller must close the returned ReadCloser.
-func (s *FileService) Download(ctx context.Context, userID, token string) (*models.VaultFile, io.ReadCloser, error) {
-	f, err := s.repos.Files.GetByToken(ctx, token)
-	if err != nil || f == nil {
-		return nil, nil, apierr.ErrNotFound
-	}
-	if f.UserID != userID {
-		return nil, nil, apierr.ErrNotFound
-	}
-
-	backend, err := s.backendForFile(ctx, f.StorageBackend)
+// Get returns a file of this user.
+func (s *FileService) Get(ctx context.Context, userID, fileID string) (*models.VaultFile, error) {
+	f, err := s.repos.Files.GetByID(ctx, fileID)
 	if err != nil {
-		return nil, nil, apierr.ErrInternal
+		return nil, apierr.ErrInternal
 	}
-
-	rc, err := backend.Download(ctx, f.StoragePath)
-	if err != nil {
-		return nil, nil, apierr.ErrInternal
+	if f == nil || f.UserID != userID {
+		return nil, apierr.ErrNotFound
 	}
-	return f, rc, nil
+	return f, nil
 }
 
-// DownloadForPortal returns the file for a beneficiary portal request.
-func (s *FileService) DownloadForPortal(ctx context.Context, vaultID, token string) (*models.VaultFile, io.ReadCloser, error) {
-	f, err := s.repos.Files.GetByToken(ctx, token)
-	if err != nil || f == nil {
-		return nil, nil, apierr.ErrNotFound
-	}
-	if f.VaultID != vaultID {
-		return nil, nil, apierr.ErrNotFound
-	}
-
-	backend, err := s.backendForFile(ctx, f.StorageBackend)
+// GetForRecipient returns a file that belongs to an entry of this vault.
+func (s *FileService) GetForRecipient(ctx context.Context, vaultID, fileID string) (*models.VaultFile, error) {
+	f, err := s.repos.Files.GetByID(ctx, fileID)
 	if err != nil {
-		return nil, nil, apierr.ErrInternal
+		return nil, apierr.ErrInternal
 	}
-
-	rc, err := backend.Download(ctx, f.StoragePath)
-	if err != nil {
-		return nil, nil, apierr.ErrInternal
+	if f == nil || f.VaultID != vaultID || !f.EntryID.Valid {
+		return nil, apierr.ErrNotFound
 	}
-	return f, rc, nil
+	return f, nil
 }
 
-// Delete removes the blob from storage and the DB record.
-func (s *FileService) Delete(ctx context.Context, userID, token string) error {
-	f, err := s.repos.Files.GetByToken(ctx, token)
-	if err != nil || f == nil {
-		return apierr.ErrNotFound
+// WritePart saves one part. Parts must come in order, but a client can send the same part again.
+func (s *FileService) WritePart(ctx context.Context, f *models.VaultFile, index int, data []byte) error {
+	if f.EntryID.Valid || index < 0 || index >= f.ChunkCount || index > f.UploadedChunks {
+		return apierr.New(http.StatusConflict, "unexpected_part", "The server did not expect this part of the file")
 	}
-	if f.UserID != userID {
-		return apierr.ErrNotFound
+	if int64(len(data)) != partSize(f, index) {
+		return apierr.New(http.StatusBadRequest, "wrong_part_size", "This part of the file has the wrong size")
 	}
-
-	backend, err := s.backendForFile(ctx, f.StorageBackend)
-	if err == nil {
-		backend.Delete(ctx, f.StoragePath) //nolint:errcheck
+	backend, err := openStorage(ctx, s.repos, s.cfg, f.StorageBackend)
+	if err != nil {
+		return storageError("open", err)
 	}
-	return s.repos.Files.Delete(ctx, f.ID)
+	if err := backend.Put(ctx, partKey(f.StoragePath, index), data); err != nil {
+		return storageError("write", err)
+	}
+	if err := s.repos.Files.SetUploadedChunks(ctx, f.ID, index+1); err != nil {
+		return apierr.ErrInternal
+	}
+	return nil
 }
 
-// backendForFile returns the correct backend for a file, using its stored backend name.
-// Falls back to the current configured backend for legacy files with no backend recorded.
-func (s *FileService) backendForFile(ctx context.Context, backendName string) (storage.Backend, error) {
-	if backendName == "" {
-		backendName = "local"
+func (s *FileService) ReadPart(ctx context.Context, f *models.VaultFile, index int) ([]byte, error) {
+	if index < 0 || index >= f.ChunkCount {
+		return nil, apierr.ErrNotFound
 	}
-	switch strings.ToLower(backendName) {
-	case "s3":
-		cfg := storage.S3Config{
-			Endpoint:  s.getConfigVal(ctx, "s3_endpoint", s.cfg.S3Endpoint),
-			Bucket:    s.getConfigVal(ctx, "s3_bucket", s.cfg.S3Bucket),
-			Region:    s.getConfigVal(ctx, "s3_region", s.cfg.S3Region),
-			AccessKey: s.getConfigVal(ctx, "s3_access_key", s.cfg.S3AccessKey),
-			SecretKey: s.getConfigVal(ctx, "s3_secret_key", s.cfg.S3SecretKey),
+	backend, err := openStorage(ctx, s.repos, s.cfg, f.StorageBackend)
+	if err != nil {
+		return nil, storageError("open", err)
+	}
+	data, err := backend.Get(ctx, partKey(f.StoragePath, index))
+	if err != nil {
+		return nil, storageError("read", err)
+	}
+	if int64(len(data)) != partSize(f, index) {
+		return nil, storageError("read", errors.New("a part has the wrong size"))
+	}
+	return data, nil
+}
+
+func storageError(action string, err error) error {
+	log.Printf("file storage: %s: %v", action, err)
+	return apierr.New(http.StatusBadGateway, "storage_error", "The file storage does not work at the moment. Try again later.")
+}
+
+// WriteTo writes the complete encrypted file to w.
+func (s *FileService) WriteTo(ctx context.Context, w io.Writer, f *models.VaultFile) error {
+	for i := range f.ChunkCount {
+		data, err := s.ReadPart(ctx, f, i)
+		if err != nil {
+			return err
 		}
-		return storage.NewS3Backend(cfg)
-	default:
-		return storage.NewLocalBackend(s.cfg.StorageLocalPath), nil
+		if _, err := w.Write(data); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Copy makes a second file for another vault. The caller must verify vault ownership before calling this.
+func (s *FileService) Copy(ctx context.Context, f *models.VaultFile, vaultID string) (*models.VaultFile, error) {
+	if f.UploadedChunks != f.ChunkCount {
+		return nil, apierr.ErrNotFound
+	}
+	dst, err := s.create(ctx, f.UserID, vaultID, f.SizeBytes, f.ChunkCount)
+	if err != nil {
+		return nil, err
+	}
+	for i := range f.ChunkCount {
+		data, err := s.ReadPart(ctx, f, i)
+		if err == nil {
+			err = s.WritePart(ctx, dst, i, data)
+		}
+		if err != nil {
+			s.repos.Files.Delete(context.WithoutCancel(ctx), dst.ID) //nolint:errcheck
+			return nil, err
+		}
+		dst.UploadedChunks = i + 1
+	}
+	return dst, nil
+}
+
+// RunCleaner removes deleted and unused files from the storage.
+func (s *FileService) RunCleaner(ctx context.Context) {
+	ticker := time.NewTicker(fileCleanInterval)
+	defer ticker.Stop()
+	for {
+		s.clean(ctx, time.Now().Add(-unusedFileAge))
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
 	}
 }
 
-func generateStorageToken() (string, error) {
-	b := make([]byte, 24)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
+func (s *FileService) clean(ctx context.Context, unusedBefore time.Time) {
+	if err := s.repos.Files.DeleteUnused(ctx, unusedBefore); err != nil {
+		log.Printf("file cleaner: unused files: %v", err)
 	}
-	return hex.EncodeToString(b), nil
+	var lastID int64
+	for {
+		files, err := s.repos.Files.ListDeleted(ctx, lastID, 100)
+		if err != nil {
+			log.Printf("file cleaner: %v", err)
+			return
+		}
+		if len(files) == 0 {
+			return
+		}
+		for _, f := range files {
+			lastID = f.ID
+			// A file that fails stays in the list for the next run.
+			if err := s.removeFromStorage(ctx, f); err != nil {
+				log.Printf("file cleaner: file %d: %v", f.ID, err)
+			}
+		}
+	}
+}
+
+func (s *FileService) removeFromStorage(ctx context.Context, f *models.DeletedFile) error {
+	backend, err := openStorage(ctx, s.repos, s.cfg, f.StorageBackend)
+	if err != nil {
+		return err
+	}
+	for i := range f.ChunkCount {
+		if err := backend.Delete(ctx, partKey(f.StoragePath, i)); err != nil {
+			return err
+		}
+	}
+	return s.repos.Files.ForgetDeleted(ctx, f.ID)
 }

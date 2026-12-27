@@ -27,7 +27,14 @@ Your browser encrypts each file before upload.
 
 Use a private bucket, and an access key that can use only this bucket.
 
-At this time, an upload fails if the file is larger than about 120 KB. See [known limits](security.md#known-limits).
+You can add many files to each entry. `PSVAULT_MAX_FILE_SIZE_MB` sets the limit for one file. The default is 100 MB. You can also change these values in the admin panel. A value from the admin panel has priority.
+
+After a change, select **Test storage** in the admin panel. The test writes, reads and deletes a small file, so it also finds a wrong bucket name or a missing permission.
+
+- The browser sends each file in parts of 4 MB. If you use your own proxy, it must accept requests of at least 5 MB.
+- If you delete an entry or a vault, the server deletes its files from the storage within about 10 minutes. If the storage does not answer, the server tries again later.
+- The server deletes an uploaded file after one day if you did not save the entry.
+- If you change from local disk to S3, new files go to S3. Old files stay on the local disk and still work. Keep the `file_data` volume, and keep the bucket if you change back.
 
 ## Name
 

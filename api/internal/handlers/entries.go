@@ -36,11 +36,16 @@ func (h *EntriesHandler) List(w http.ResponseWriter, r *http.Request) {
 
 func (h *EntriesHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		EntryType     string `json:"entry_type"`
-		Title         string `json:"title"`
-		EncryptedData string `json:"encrypted_data"`
+		EntryType     string   `json:"entry_type"`
+		Title         string   `json:"title"`
+		EncryptedData string   `json:"encrypted_data"`
+		FileIDs       []string `json:"file_ids"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respond.Error(w, apierr.ErrInvalidInput)
+		return
+	}
+	if !validIDs(req.FileIDs) {
 		respond.Error(w, apierr.ErrInvalidInput)
 		return
 	}
@@ -63,6 +68,7 @@ func (h *EntriesHandler) Create(w http.ResponseWriter, r *http.Request) {
 		EntryType:     req.EntryType,
 		Title:         req.Title,
 		EncryptedData: req.EncryptedData,
+		FileIDs:       req.FileIDs,
 	})
 	if err != nil {
 		respond.Error(w, err)
@@ -91,12 +97,13 @@ func (h *EntriesHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 func (h *EntriesHandler) Update(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Title         *string `json:"title"`
-		EncryptedData *string `json:"encrypted_data"`
-		IsFavorite    *bool   `json:"is_favorite"`
-		SortOrder     *int    `json:"sort_order"`
+		Title         *string   `json:"title"`
+		EncryptedData *string   `json:"encrypted_data"`
+		IsFavorite    *bool     `json:"is_favorite"`
+		SortOrder     *int      `json:"sort_order"`
+		FileIDs       *[]string `json:"file_ids"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || (req.FileIDs != nil && !validIDs(*req.FileIDs)) {
 		respond.Error(w, apierr.ErrInvalidInput)
 		return
 	}
@@ -115,6 +122,7 @@ func (h *EntriesHandler) Update(w http.ResponseWriter, r *http.Request) {
 		EncryptedData: req.EncryptedData,
 		IsFavorite:    req.IsFavorite,
 		SortOrder:     req.SortOrder,
+		FileIDs:       req.FileIDs,
 	})
 	if err != nil {
 		respond.Error(w, err)

@@ -4,7 +4,6 @@ import (
 	"archive/zip"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"time"
 
@@ -180,16 +179,7 @@ func (h *VaultsHandler) Export(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// files/ — encrypted blobs, one per vault file
-	for _, vf := range data.Files {
-		_, rc, dlErr := h.fileSvc.Download(r.Context(), userID, vf.StorageToken)
-		if dlErr != nil {
-			continue
-		}
-		if f, zipErr := zw.Create(fmt.Sprintf("files/%s", vf.ID)); zipErr == nil {
-			io.Copy(f, rc) //nolint:errcheck
-		}
-		rc.Close()
-	}
+	writeFilesToZip(exportContext(w, r), w, zw, "", h.fileSvc, data.Files)
 }
 
 func (h *VaultsHandler) Preview(w http.ResponseWriter, r *http.Request) {

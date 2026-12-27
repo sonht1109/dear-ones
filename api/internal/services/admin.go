@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -241,7 +242,17 @@ var allowedConfigKeys = map[string]bool{
 }
 
 func (s *AdminService) GetConfig(ctx context.Context) (map[string]string, error) {
-	return s.repos.SystemConfig.GetAll(ctx)
+	values, err := s.repos.SystemConfig.GetAll(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// Show the values that the server uses. If not, the admin saves wrong defaults with the form.
+	values["max_file_size_mb"] = strconv.FormatInt(maxFileSizeMB(ctx, s.repos, s.cfg), 10)
+	values["storage_backend"] = storageBackendName(ctx, s.repos, s.cfg)
+	values["s3_endpoint"] = getConfigVal(ctx, s.repos, "s3_endpoint", s.cfg.S3Endpoint)
+	values["s3_bucket"] = getConfigVal(ctx, s.repos, "s3_bucket", s.cfg.S3Bucket)
+	values["s3_region"] = getConfigVal(ctx, s.repos, "s3_region", s.cfg.S3Region)
+	return values, nil
 }
 
 // RegistrationMode returns "open" when no account exists, so that the admin can sign up.
@@ -304,39 +315,14 @@ func (s *AdminService) TestSMTP(ctx context.Context, toEmail string) error {
 // ─── Storage Test ─────────────────────────────────────────────────────────────
 
 func (s *AdminService) TestStorage(ctx context.Context) error {
-	backendName := s.cfg.StorageBackend
-	if v, err := s.repos.SystemConfig.Get(ctx, "storage_backend"); err == nil && v != "" {
-		backendName = v
+	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+	backend, err := openStorage(ctx, s.repos, s.cfg, storageBackendName(ctx, s.repos, s.cfg))
+	if err == nil {
+		err = storage.Test(ctx, backend)
 	}
-
-	var backend storage.Backend
-	switch backendName {
-	case "s3":
-		cfg := storage.S3Config{
-			Endpoint:  getConfigValAdmin(ctx, s.repos, "s3_endpoint", s.cfg.S3Endpoint),
-			Bucket:    getConfigValAdmin(ctx, s.repos, "s3_bucket", s.cfg.S3Bucket),
-			Region:    getConfigValAdmin(ctx, s.repos, "s3_region", s.cfg.S3Region),
-			AccessKey: getConfigValAdmin(ctx, s.repos, "s3_access_key", s.cfg.S3AccessKey),
-			SecretKey: getConfigValAdmin(ctx, s.repos, "s3_secret_key", s.cfg.S3SecretKey),
-		}
-		var err error
-		backend, err = storage.NewS3Backend(cfg)
-		if err != nil {
-			return apierr.New(http.StatusBadGateway, "storage_error", fmt.Sprintf("Storage configuration error: %v", err))
-		}
-	default:
-		backend = storage.NewLocalBackend(s.cfg.StorageLocalPath)
-	}
-
-	if err := backend.TestConnection(ctx); err != nil {
-		return apierr.New(http.StatusBadGateway, "storage_error", fmt.Sprintf("Storage connection failed: %v", err))
+	if err != nil {
+		return apierr.New(http.StatusBadGateway, "storage_error", fmt.Sprintf("Storage test failed: %v", err))
 	}
 	return nil
-}
-
-func getConfigValAdmin(ctx context.Context, repos *repository.Repos, key, fallback string) string {
-	if v, err := repos.SystemConfig.Get(ctx, key); err == nil && v != "" {
-		return v
-	}
-	return fallback
 }

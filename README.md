@@ -19,14 +19,14 @@ You run it on your own server.
 
 ## Features
 
-- Entries: logins, notes, files, contacts, bank accounts, cards, identity documents, crypto wallets and custom entries
+- Entries: logins, notes, documents, contacts, bank accounts, cards, identity documents, crypto wallets and custom entries
+- Encrypted attachments: add many files to any entry, up to 100 MB each (you can change the limit). They are on the local disk or in S3-compatible storage.
 - Version history, tags, favorites, and a preview of what the recipient sees
 - A different access key and hint for each recipient and vault. The app refuses keys that are easy to guess.
 - Trusted contacts, who get a warning and can stop a false alarm
 - Pause with an automatic restart
 - Two-factor login (TOTP) with backup codes, passkeys, and a recovery key
 - Admin panel: users, invites, email, storage, branding and audit log
-- Attachments on the local disk or in S3-compatible storage
 
 ## Quick start
 

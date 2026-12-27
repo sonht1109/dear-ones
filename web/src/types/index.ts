@@ -19,15 +19,6 @@ export interface User {
   created_at: string;
 }
 
-export interface VaultFile {
-  id: string;
-  user_id: string;
-  vault_id: string;
-  storage_token: string;
-  size_bytes: number;
-  created_at: string;
-}
-
 export interface SwitchSettings {
   id: string;
   user_id: string;

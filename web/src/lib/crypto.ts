@@ -310,18 +310,33 @@ export async function generateFileKey(): Promise<Uint8Array> {
 }
 
 /**
- * Encrypt raw file bytes with a file key.
- * Returns a base64url-encoded payload (nonce || ciphertext).
+ * Encrypt a file in parts, so that a large file does not need much memory.
+ * A missing, changed or moved part makes the decryption fail.
  */
-export async function encryptBytes(data: Uint8Array, key: Uint8Array): Promise<string> {
-  return encryptRaw(data, key);
+export async function startFileEncryption(key: Uint8Array) {
+  await ensureReady();
+  const { state, header } = sodium.crypto_secretstream_xchacha20poly1305_init_push(key);
+  return {
+    header: bytesToHex(header),
+    encryptPart: (part: Uint8Array, isLast: boolean): Uint8Array =>
+      sodium.crypto_secretstream_xchacha20poly1305_push(state, part, null, streamTag(isLast)),
+  };
 }
 
-/**
- * Decrypt a base64url-encoded payload back to raw bytes.
- */
-export async function decryptBytes(payload: string, key: Uint8Array): Promise<Uint8Array> {
-  return decryptRaw(payload, key);
+export async function startFileDecryption(key: Uint8Array, header: string) {
+  await ensureReady();
+  const state = sodium.crypto_secretstream_xchacha20poly1305_init_pull(hexToBytes(header), key);
+  return (part: Uint8Array, isLast: boolean): Uint8Array => {
+    const result = sodium.crypto_secretstream_xchacha20poly1305_pull(state, part, null);
+    if (!result || result.tag !== streamTag(isLast)) throw new Error("The file is damaged or not complete");
+    return result.message;
+  };
+}
+
+function streamTag(isLast: boolean): number {
+  return isLast
+    ? sodium.crypto_secretstream_xchacha20poly1305_TAG_FINAL
+    : sodium.crypto_secretstream_xchacha20poly1305_TAG_MESSAGE;
 }
 
 /**

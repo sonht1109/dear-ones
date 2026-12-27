@@ -229,11 +229,22 @@ type VaultFile struct {
 	ID             string    `db:"id"              json:"id"`
 	UserID         string    `db:"user_id"         json:"user_id"`
 	VaultID        string    `db:"vault_id"        json:"vault_id"`
-	StorageToken   string    `db:"storage_token"   json:"storage_token"`
+	EntryID        NullString `db:"entry_id"       json:"-"` // empty until an entry is saved with this file
 	StoragePath    string    `db:"storage_path"    json:"-"`
 	StorageBackend string    `db:"storage_backend" json:"-"`
-	SizeBytes      int64     `db:"size_bytes"      json:"size_bytes"`
+	SizeBytes      int64     `db:"size_bytes"      json:"size_bytes"` // encrypted size
+	ChunkCount     int       `db:"chunk_count"     json:"chunk_count"`
+	UploadedChunks int       `db:"uploaded_chunks" json:"-"`
 	CreatedAt      time.Time `db:"created_at"      json:"created_at"`
+}
+
+// DeletedFile is a file that the cleaner must remove from the storage.
+type DeletedFile struct {
+	ID             int64     `db:"id"`
+	StoragePath    string    `db:"storage_path"`
+	StorageBackend string    `db:"storage_backend"`
+	ChunkCount     int       `db:"chunk_count"`
+	DeletedAt      time.Time `db:"deleted_at"`
 }
 
 // AuditLog represents a single audit event.

@@ -130,11 +130,6 @@ func New(cfg *config.Config, h *handlers.Handlers) http.Handler {
 			r.Get("/vaults/{vaultID}/entries/{entryID}/history", h.Entries.History)
 			r.Delete("/vaults/{vaultID}/entries/bulk", h.Entries.BulkDelete)
 
-			// Files
-			r.Post("/files", h.Files.Upload)
-			r.Get("/files/{token}", h.Files.Download)
-			r.Delete("/files/{token}", h.Files.Delete)
-
 			// Beneficiaries
 			r.Get("/beneficiaries", h.Beneficiaries.List)
 			r.Post("/beneficiaries", h.Beneficiaries.Create)
@@ -182,14 +177,26 @@ func New(cfg *config.Config, h *handlers.Handlers) http.Handler {
 			})
 		})
 
+		// Files — a large file needs many requests
+		r.Group(func(r chi.Router) {
+			r.Use(middleware.Authenticate(cfg.JWTSecret))
+			r.Use(httprate.LimitByIP(600, time.Minute))
+			r.Post("/files", h.Files.Create)
+			r.Put("/files/{fileID}/parts/{part}", h.Files.WritePart)
+			r.Get("/files/{fileID}/parts/{part}", h.Files.ReadPart)
+			r.Post("/files/{fileID}/copy", h.Files.Copy)
+		})
+
 		// Beneficiary portal — token-based, no JWT auth
 		r.Group(func(r chi.Router) {
 			r.Use(httprate.LimitByIP(30, time.Minute))
 			r.Post("/portal/verify", h.Portal.Verify)
 			r.Get("/portal/vault", h.Portal.GetVault)
 			r.Get("/portal/entries", h.Portal.GetEntries)
-			r.Get("/portal/files/{token}", h.Portal.DownloadFile)
 		})
+		// A large file needs many requests
+		r.With(httprate.LimitByIP(600, time.Minute)).
+			Get("/portal/files/{fileID}/parts/{part}", h.Portal.ReadFilePart)
 
 		// Email check-in — public, token-based
 		r.Group(func(r chi.Router) {

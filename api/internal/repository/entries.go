@@ -12,11 +12,28 @@ type EntryRepo struct {
 	db *sqlx.DB
 }
 
-func (r *EntryRepo) Create(ctx context.Context, e *models.VaultEntry) error {
-	_, err := r.db.NamedExecContext(ctx, `
-		INSERT INTO vault_entries (id, vault_id, entry_type, title, encrypted_data, is_favorite, sort_order)
-		VALUES (:id, :vault_id, :entry_type, :title, :encrypted_data, :is_favorite, :sort_order)`, e)
-	return err
+func (r *EntryRepo) inTx(ctx context.Context, fn func(tx *sqlx.Tx) error) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (r *EntryRepo) Create(ctx context.Context, e *models.VaultEntry, fileIDs []string) error {
+	return r.inTx(ctx, func(tx *sqlx.Tx) error {
+		_, err := tx.NamedExecContext(ctx, `
+			INSERT INTO vault_entries (id, vault_id, entry_type, title, encrypted_data, is_favorite, sort_order)
+			VALUES (:id, :vault_id, :entry_type, :title, :encrypted_data, :is_favorite, :sort_order)`, e)
+		if err != nil {
+			return err
+		}
+		return setEntryFiles(ctx, tx, e.VaultID, e.ID, fileIDs)
+	})
 }
 
 func (r *EntryRepo) GetByID(ctx context.Context, id string) (*models.VaultEntry, error) {
@@ -47,16 +64,27 @@ func (r *EntryRepo) ListByVault(ctx context.Context, vaultID string) ([]*models.
 	return entries, err
 }
 
-func (r *EntryRepo) Update(ctx context.Context, e *models.VaultEntry) error {
-	_, err := r.db.NamedExecContext(ctx, `
-		UPDATE vault_entries SET
-			title = :title,
-			encrypted_data = :encrypted_data,
-			is_favorite = :is_favorite,
-			sort_order = :sort_order,
-			updated_at = NOW()
-		WHERE id = :id AND vault_id = :vault_id`, e)
-	return err
+// Update saves the entry. A nil oldVersion keeps the history as it is, and nil fileIDs keeps the files.
+func (r *EntryRepo) Update(ctx context.Context, e *models.VaultEntry, oldVersion *models.VaultEntryVersion, fileIDs *[]string) error {
+	return r.inTx(ctx, func(tx *sqlx.Tx) error {
+		if oldVersion != nil {
+			if err := saveVersion(ctx, tx, oldVersion); err != nil {
+				return err
+			}
+		}
+		_, err := tx.NamedExecContext(ctx, `
+			UPDATE vault_entries SET
+				title = :title,
+				encrypted_data = :encrypted_data,
+				is_favorite = :is_favorite,
+				sort_order = :sort_order,
+				updated_at = NOW()
+			WHERE id = :id AND vault_id = :vault_id`, e)
+		if err != nil || fileIDs == nil {
+			return err
+		}
+		return setEntryFiles(ctx, tx, e.VaultID, e.ID, *fileIDs)
+	})
 }
 
 func (r *EntryRepo) Delete(ctx context.Context, id, vaultID string) error {
@@ -83,15 +111,15 @@ func (r *EntryRepo) Count(ctx context.Context) (int, error) {
 	return count, err
 }
 
-func (r *EntryRepo) SaveVersion(ctx context.Context, v *models.VaultEntryVersion) error {
-	_, err := r.db.NamedExecContext(ctx, `
+func saveVersion(ctx context.Context, tx *sqlx.Tx, v *models.VaultEntryVersion) error {
+	_, err := tx.NamedExecContext(ctx, `
 		INSERT INTO vault_entry_versions (id, entry_id, encrypted_data)
 		VALUES (:id, :entry_id, :encrypted_data)`, v)
 	if err != nil {
 		return err
 	}
 	// Keep only the last 10 versions
-	_, err = r.db.ExecContext(ctx, `
+	_, err = tx.ExecContext(ctx, `
 		DELETE FROM vault_entry_versions
 		WHERE entry_id = $1
 		  AND id NOT IN (

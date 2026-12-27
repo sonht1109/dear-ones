@@ -31,7 +31,7 @@ func New(cfg *config.Config, svcs *services.Services) *Handlers {
 		Beneficiaries:   &BeneficiariesHandler{svc: svcs.Beneficiaries},
 		TrustedContacts: &TrustedContactsHandler{svc: svcs.Beneficiaries},
 		Switch:          &SwitchHandler{svc: svcs.Switch},
-		Files:           &FilesHandler{cfg: cfg, svc: svcs.Files, vaultSvc: svcs.Vaults},
+		Files:           &FilesHandler{svc: svcs.Files, vaultSvc: svcs.Vaults},
 		Portal:          &PortalHandler{cfg: cfg, svcs: svcs},
 		BeneficiaryAccess:   &BeneficiaryAccessHandler{svcs: svcs},
 		Admin:           &AdminHandler{svc: svcs.Admin},

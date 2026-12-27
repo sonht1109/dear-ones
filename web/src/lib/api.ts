@@ -4,7 +4,6 @@ import type {
   Vault,
   VaultEntry,
   VaultEntryVersion,
-  VaultFile,
   Beneficiary,
   BeneficiaryVaultItem,
   TrustedContact,
@@ -50,10 +49,8 @@ class APIClient {
     });
   }
 
-  private async request<T>(
-    path: string,
-    options: RequestInit = {}
-  ): Promise<T> {
+  /** Sends the request again with a new access token if the old one is expired. */
+  private async fetchWithRefresh(path: string, options: RequestInit): Promise<Response> {
     let res = await this.doFetch(path, options);
 
     // On 401, attempt a single token refresh then retry.
@@ -74,7 +71,14 @@ class APIClient {
         res = await this.doFetch(path, options);
       }
     }
+    return res;
+  }
 
+  private async request<T>(
+    path: string,
+    options: RequestInit = {}
+  ): Promise<T> {
+    const res = await this.fetchWithRefresh(path, options);
     if (res.status === 204) {
       return undefined as T;
     }
@@ -440,6 +444,7 @@ class APIClient {
       entry_type: string;
       title: string;
       encrypted_data: string;
+      file_ids: string[];
     }
   ): Promise<VaultEntry> {
     return this.request(`/vaults/${vaultID}/entries`, {
@@ -456,6 +461,7 @@ class APIClient {
       encrypted_data: string;
       is_favorite: boolean;
       sort_order: number;
+      file_ids: string[];
     }>
   ): Promise<VaultEntry> {
     return this.request(`/vaults/${vaultID}/entries/${entryID}`, {
@@ -646,57 +652,39 @@ class APIClient {
 
   // ─── Files ────────────────────────────────────────────────────────────────
 
-  async uploadFile(
-    vaultID: string,
-    encryptedBlob: Blob,
-    onProgress?: (pct: number) => void
-  ): Promise<VaultFile> {
-    const form = new FormData();
-    form.append("vault_id", vaultID);
-    form.append("file", encryptedBlob, "encrypted");
-
-    return new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("POST", `${BASE_URL}/files`);
-      if (this.accessToken) {
-        xhr.setRequestHeader("Authorization", `Bearer ${this.accessToken}`);
-      }
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
-      };
-      xhr.onload = () => {
-        if (xhr.status === 201) {
-          try {
-            const body = JSON.parse(xhr.responseText);
-            resolve(body.data ?? body);
-          } catch { reject(new Error("Invalid response")); }
-        } else {
-          try {
-            const err = JSON.parse(xhr.responseText);
-            reject(new APIError(err.error?.code ?? "upload_failed", err.error?.message ?? "Upload failed", xhr.status));
-          } catch { reject(new APIError("upload_failed", "Upload failed", xhr.status)); }
-        }
-      };
-      xhr.onerror = () => reject(new APIError("network_error", "Network error — check your connection", 0));
-      xhr.send(form);
+  async createFile(vaultID: string, encryptedSize: number): Promise<{ id: string }> {
+    return this.request("/files", {
+      method: "POST",
+      body: JSON.stringify({ vault_id: vaultID, size_bytes: encryptedSize }),
     });
   }
 
-  async downloadFile(storageToken: string): Promise<ArrayBuffer> {
-    const res = await this.doFetch(`/files/${encodeURIComponent(storageToken)}`, {});
-    if (!res.ok) throw new APIError("download_failed", "Download failed", res.status);
-    return res.arrayBuffer();
+  async writeFilePart(fileID: string, part: number, data: Uint8Array, signal?: AbortSignal): Promise<void> {
+    await fetchPart(
+      () => this.fetchWithRefresh(`/files/${fileID}/parts/${part}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: data as BodyInit,
+        signal,
+      }),
+      signal
+    );
   }
 
-  async deleteFile(storageToken: string): Promise<void> {
-    await this.request(`/files/${encodeURIComponent(storageToken)}`, { method: "DELETE" });
+  readFilePart = (fileID: string, part: number): Promise<Uint8Array> =>
+    fetchPart(() => this.fetchWithRefresh(`/files/${fileID}/parts/${part}`, {}));
+
+  async copyFile(fileID: string, vaultID: string): Promise<{ id: string }> {
+    return this.request(`/files/${fileID}/copy`, {
+      method: "POST",
+      body: JSON.stringify({ vault_id: vaultID }),
+    });
   }
 
-  async portalDownloadFile(storageToken: string, accessToken: string): Promise<ArrayBuffer> {
-    const url = `${BASE_URL}/portal/files/${encodeURIComponent(storageToken)}?token=${encodeURIComponent(accessToken)}`;
-    const res = await fetch(url);
-    if (!res.ok) throw new APIError("download_failed", "Download failed", res.status);
-    return res.arrayBuffer();
+  readPortalFilePart(fileID: string, part: number, accessToken: string): Promise<Uint8Array> {
+    return fetchPart(() =>
+      fetch(`${BASE_URL}/portal/files/${fileID}/parts/${part}?token=${encodeURIComponent(accessToken)}`)
+    );
   }
 
   // ─── Admin ────────────────────────────────────────────────────────────────
@@ -860,6 +848,30 @@ class APIClient {
     const match = disposition.match(/filename="([^"]+)"/);
     const filename = match ? match[1] : `psvault-export-${new Date().toISOString().slice(0, 10)}.zip`;
     return { blob: await res.blob(), filename };
+  }
+}
+
+/** Sends one file part and tries again after a network or server problem. */
+async function fetchPart(send: () => Promise<Response>, signal?: AbortSignal): Promise<Uint8Array> {
+  for (let attempt = 1; ; attempt++) {
+    let error: Error;
+    try {
+      const res = await send();
+      if (res.ok) return new Uint8Array(await res.arrayBuffer());
+      const body = await res.json().catch(() => null);
+      error = new APIError(
+        body?.error?.code ?? "file_failed",
+        body?.error?.message ?? "The file transfer failed. Try again.",
+        res.status
+      );
+      if (res.status < 500 && res.status !== 429) throw error;
+    } catch (err) {
+      if (signal?.aborted || err instanceof APIError) throw err;
+      error = new APIError("network_error", "Network problem. Check your connection and try again.", 0);
+    }
+    if (attempt === 4) throw error;
+    await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** attempt));
+    signal?.throwIfAborted();
   }
 }
 

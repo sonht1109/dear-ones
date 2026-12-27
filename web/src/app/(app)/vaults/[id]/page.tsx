@@ -38,22 +38,22 @@ import {
   GripVertical,
   History,
   RotateCcw,
-  Upload,
   Download,
-  FileIcon,
   Square,
   CheckSquare,
   Copy,
   ArrowRightLeft,
-  PlusCircle,
 } from "lucide-react";
 import { api, APIError } from "@/lib/api";
+import { EntryContent, EntryFields } from "@/components/entry-content";
+import { EntryForm } from "@/components/entry-form";
+import { copyAttachments, parseAttachments, saveBlob } from "@/lib/files";
 import { AccessKeyForm, MAX_HINT_LENGTH } from "@/components/access-key-form";
 import { Button } from "@/components/ui/button";
 import { Input, PasswordInput } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/components/ui/toaster";
-import { getMEK, getCryptoSession, storeMEK, derivePasswordKeys, unwrapMEK, unwrapCEK, encryptObject, decryptObject, wrapCEKForBeneficiary, generateFileKey, encryptBytes, wrapFileKey, unwrapFileKey, decryptBytes } from "@/lib/crypto";
+import { getMEK, getCryptoSession, storeMEK, derivePasswordKeys, unwrapMEK, unwrapCEK, encryptObject, decryptObject, wrapCEKForBeneficiary } from "@/lib/crypto";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { Tooltip, TooltipProvider } from "@/components/ui/tooltip";
 import { useForm } from "react-hook-form";
@@ -367,12 +367,7 @@ export default function VaultDetailPage() {
                     setExporting(true);
                     try {
                       const blob = await api.exportVault(params.id);
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement("a");
-                      a.href = url;
-                      a.download = `vault-${vault.name}-${new Date().toISOString().slice(0, 10)}.zip`;
-                      a.click();
-                      URL.revokeObjectURL(url);
+                      saveBlob(blob, `vault-${vault.name}-${new Date().toISOString().slice(0, 10)}.zip`);
                     } catch {
                       toast({ title: "Export failed", variant: "destructive" });
                     } finally {
@@ -748,6 +743,11 @@ function VaultPickerDialog({
     if (!targetId) return;
     const targetVault = otherVaults.find((v) => v.id === targetId);
     if (!targetVault?.cek_envelope) return;
+    const unreadable = (id: string) => !decryptedEntries[id] || "_error" in decryptedEntries[id];
+    if (selectedEntries.some((e) => unreadable(e.id))) {
+      toast({ title: `Could not decrypt all entries, so nothing was ${action === "move" ? "moved" : "copied"}`, variant: "destructive" });
+      return;
+    }
     setLoading(true);
     try {
       const mek = getMEK();
@@ -755,19 +755,17 @@ function VaultPickerDialog({
       const targetCek = await unwrapCEK(targetVault.cek_envelope, mek);
 
       for (const entry of selectedEntries) {
-        const rawData = { ...(decryptedEntries[entry.id] as Record<string, unknown>) };
+        const data = { ...decryptedEntries[entry.id] } as Record<string, string>;
+        const attachments = await copyAttachments(
+          parseAttachments(data), sourceCek, targetCek, (id) => api.copyFile(id, targetId)
+        );
+        if (attachments.length > 0) data.attachments = JSON.stringify(attachments);
 
-        // Re-wrap file key with the target vault's CEK so its beneficiaries can decrypt the file
-        if (entry.entry_type === "file" && rawData.wrapped_file_key) {
-          const fileKey = await unwrapFileKey(rawData.wrapped_file_key as string, sourceCek);
-          rawData.wrapped_file_key = await wrapFileKey(fileKey, targetCek);
-        }
-
-        const encrypted = await encryptObject(rawData, targetCek);
         await api.createEntry(targetId, {
           entry_type: entry.entry_type,
-          title: (rawData.title as string) ?? entry.entry_type,
-          encrypted_data: encrypted,
+          title: data.title ?? entry.entry_type,
+          encrypted_data: await encryptObject(data, targetCek),
+          file_ids: attachments.map((a) => a.id),
         });
       }
 
@@ -779,8 +777,8 @@ function VaultPickerDialog({
       const label = action === "move" ? "moved" : "copied";
       toast({ title: `${selectedEntries.length} entr${selectedEntries.length === 1 ? "y" : "ies"} ${label} to ${targetVault.name}` });
       onDone();
-    } catch {
-      toast({ title: `Failed to ${action} entries`, variant: "destructive" });
+    } catch (err) {
+      toast({ title: err instanceof APIError ? err.message : `Failed to ${action} entries`, variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -918,59 +916,6 @@ function AddEntryForm({
   onCancel: () => void;
 }) {
   const [type, setType] = useState<EntryType>("contact");
-  const [isLoading, setIsLoading] = useState(false);
-  const [fields, setFields] = useState<Record<string, string>>({});
-  const [title, setTitle] = useState("");
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [customFields, setCustomFields] = useState<Array<{id: string; label: string; value: string}>>([]);
-
-  const fieldDefs = type === "file" ? [] : getFieldsForType(type);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) return;
-    if (type === "file" && !selectedFile) {
-      toast({ title: "Please select a file to attach", variant: "destructive" });
-      return;
-    }
-    setIsLoading(true);
-    try {
-      let payload: Record<string, string> = { type, title, ...fields };
-
-      if (type === "file" && selectedFile) {
-        const fileBytes = new Uint8Array(await selectedFile.arrayBuffer());
-        const fileKey = await generateFileKey();
-        const encryptedPayload = await encryptBytes(fileBytes, fileKey);
-        const blob = new Blob([encryptedPayload], { type: "application/octet-stream" });
-        const vaultFile = await api.uploadFile(vaultId, blob, setUploadProgress);
-        const wrappedFileKey = await wrapFileKey(fileKey, cek);
-        payload = {
-          type,
-          title,
-          description: fields.description ?? "",
-          original_name: selectedFile.name,
-          size_bytes: String(selectedFile.size),
-          storage_token: vaultFile.storage_token,
-          wrapped_file_key: wrappedFileKey,
-        };
-      }
-
-      const validCustom = customFields.filter(f => f.label.trim());
-      if (validCustom.length > 0) {
-        payload.custom_fields = JSON.stringify(validCustom.map(({label, value}) => ({label, value})));
-      }
-      const encrypted_data = await encryptObject(payload, cek);
-      await api.createEntry(vaultId, { entry_type: type, title, encrypted_data });
-      toast({ title: "Entry added", variant: "success" });
-      onDone();
-    } catch (err) {
-      toast({ title: err instanceof APIError ? (err as APIError).message : "Failed to save entry", variant: "destructive" });
-    } finally {
-      setIsLoading(false);
-      setUploadProgress(0);
-    }
-  };
 
   return (
     <Card className="mb-3">
@@ -984,7 +929,7 @@ function AddEntryForm({
               <Tooltip key={t.value} content={t.tooltip}>
                 <button
                   type="button"
-                  onClick={() => { setType(t.value); setFields({}); setSelectedFile(null); setCustomFields([]); }}
+                  onClick={() => setType(t.value)}
                   className={cn(
                     "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors",
                     type === t.value
@@ -999,208 +944,29 @@ function AddEntryForm({
           </div>
         </TooltipProvider>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <Input
-            label="Name"
-            placeholder={
-              type === "contact" ? "e.g. Dr. Sarah Johnson, John at State Farm" :
-              type === "login" ? "e.g. Netflix, Gmail, Amazon" :
-              type === "financial" ? "e.g. Chase Checking, Fidelity 401k" :
-              type === "card" ? "e.g. Visa ending in 4242" :
-              type === "identity" ? "e.g. US Passport, Driver's License" :
-              type === "crypto" ? "e.g. Coinbase, Ledger wallet" :
-              type === "file" ? "e.g. Life insurance policy" :
-              type === "note" ? "e.g. Instructions for my executor" :
-              "e.g. Gym membership, Storage unit"
-            }
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            required
-          />
-          {type === "file" ? (
-            <FileUploadSection
-              selectedFile={selectedFile}
-              onFileSelect={setSelectedFile}
-              description={fields.description ?? ""}
-              onDescriptionChange={(v) => setFields((p) => ({ ...p, description: v }))}
-              uploadProgress={isLoading ? uploadProgress : null}
-            />
-          ) : (
-            fieldDefs.map((f) => (
-              <div key={f.key}>
-                {f.type === "textarea" ? (
-                  <div className="flex flex-col gap-1">
-                    <label className="text-xs font-medium text-text-secondary">{f.label}</label>
-                    <textarea
-                      className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 min-h-[80px] resize-y"
-                      placeholder={f.placeholder}
-                      value={fields[f.key] ?? ""}
-                      onChange={(e) => setFields((p) => ({ ...p, [f.key]: e.target.value }))}
-                    />
-                  </div>
-                ) : (
-                  <Input
-                    label={f.label}
-                    type={f.type}
-                    placeholder={f.placeholder}
-                    value={fields[f.key] ?? ""}
-                    onChange={(e) => setFields((p) => ({ ...p, [f.key]: e.target.value }))}
-                  />
-                )}
-              </div>
-            ))
-          )}
-          {type !== "file" && (
-            <>
-              {customFields.map((cf, idx) => (
-                <div key={cf.id} className="flex gap-2 items-end">
-                  <div className="flex-1">
-                    <Input
-                      label="Field name"
-                      placeholder="e.g. PIN, Account ID"
-                      value={cf.label}
-                      onChange={(e) => setCustomFields(prev => prev.map((f, i) => i === idx ? {...f, label: e.target.value} : f))}
-                    />
-                  </div>
-                  <div className="flex-1">
-                    <Input
-                      label="Value"
-                      placeholder=""
-                      value={cf.value}
-                      onChange={(e) => setCustomFields(prev => prev.map((f, i) => i === idx ? {...f, value: e.target.value} : f))}
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    className="mb-1 text-text-muted hover:text-destructive"
-                    onClick={() => setCustomFields(prev => prev.filter((_, i) => i !== idx))}
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
-              <button
-                type="button"
-                className="flex items-center gap-1.5 text-xs text-primary hover:text-primary/80 font-medium"
-                onClick={() => setCustomFields(prev => [...prev, {id: crypto.randomUUID(), label: "", value: ""}])}
-              >
-                <PlusCircle className="w-3.5 h-3.5" /> Add Field
-              </button>
-            </>
-          )}
-          <div className="flex gap-2 justify-end pt-1">
-            <Button type="button" variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
-            <Button type="submit" size="sm" loading={isLoading}>Save entry</Button>
-          </div>
-        </form>
+        <EntryForm
+          vaultId={vaultId}
+          cek={cek}
+          type={type}
+          titlePlaceholder={
+            type === "contact" ? "e.g. Dr. Sarah Johnson, John at State Farm" :
+            type === "login" ? "e.g. Netflix, Gmail, Amazon" :
+            type === "financial" ? "e.g. Chase Checking, Fidelity 401k" :
+            type === "card" ? "e.g. Visa ending in 4242" :
+            type === "identity" ? "e.g. US Passport, Driver's License" :
+            type === "crypto" ? "e.g. Coinbase, Ledger wallet" :
+            type === "file" ? "e.g. Life insurance policy" :
+            type === "note" ? "e.g. Instructions for my executor" :
+            "e.g. Gym membership, Storage unit"
+          }
+          onDone={onDone}
+          onCancel={onCancel}
+        />
       </CardContent>
     </Card>
   );
 }
 
-// ---- File upload section ----
-function FileUploadSection({
-  selectedFile,
-  onFileSelect,
-  description,
-  onDescriptionChange,
-  uploadProgress,
-}: {
-  selectedFile: File | null;
-  onFileSelect: (f: File | null) => void;
-  description: string;
-  onDescriptionChange: (v: string) => void;
-  uploadProgress: number | null;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [dragging, setDragging] = useState(false);
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setDragging(false);
-    const file = e.dataTransfer.files[0];
-    if (file) onFileSelect(file);
-  };
-
-  return (
-    <div className="space-y-3">
-      <div
-        className={cn(
-          "border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors",
-          dragging ? "border-primary bg-primary/5" : "border-border hover:border-primary/50",
-        )}
-        onClick={() => inputRef.current?.click()}
-        onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={handleDrop}
-      >
-        <input
-          ref={inputRef}
-          type="file"
-          className="hidden"
-          onChange={(e) => onFileSelect(e.target.files?.[0] ?? null)}
-        />
-        {selectedFile ? (
-          <div className="flex items-center justify-center gap-2">
-            <FileIcon className="h-5 w-5 text-primary" />
-            <div className="text-left">
-              <p className="text-sm font-medium text-text-primary">{selectedFile.name}</p>
-              <p className="text-xs text-text-muted">{formatFileSize(selectedFile.size)}</p>
-            </div>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="h-6 w-6 ml-2"
-              onClick={(e) => { e.stopPropagation(); onFileSelect(null); }}
-            >
-              <X className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        ) : (
-          <div className="space-y-1">
-            <Upload className="h-6 w-6 text-text-muted mx-auto" />
-            <p className="text-sm text-text-secondary">Drop a file here or click to browse</p>
-            <p className="text-xs text-text-muted">File is encrypted locally before upload</p>
-          </div>
-        )}
-      </div>
-
-      {uploadProgress !== null && (
-        <div className="space-y-1">
-          <div className="flex justify-between text-xs text-text-muted">
-            <span>Uploading…</span>
-            <span>{uploadProgress}%</span>
-          </div>
-          <div className="h-1.5 rounded-full bg-surface-muted overflow-hidden">
-            <div
-              className="h-full bg-primary transition-all duration-300 rounded-full"
-              style={{ width: `${uploadProgress}%` }}
-            />
-          </div>
-        </div>
-      )}
-
-      <div className="flex flex-col gap-1">
-        <label className="text-xs font-medium text-text-secondary">Description (optional)</label>
-        <textarea
-          className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 min-h-[60px] resize-y"
-          placeholder="What is this file? Where can the original be found?"
-          value={description}
-          onChange={(e) => onDescriptionChange(e.target.value)}
-        />
-      </div>
-    </div>
-  );
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-// ---- Entry card ----
 function EntryCard({
   entry,
   decrypted,
@@ -1238,14 +1004,19 @@ function EntryCard({
 
   if (editing && d) {
     return (
-      <EditEntryForm
-        vaultId={vaultId}
-        entry={entry}
-        decrypted={d}
-        cek={cek}
-        onDone={() => { setEditing(false); onUpdate(); }}
-        onCancel={() => setEditing(false)}
-      />
+      <Card className="mb-3">
+        <CardContent className="pt-5">
+          <h3 className="text-sm font-medium text-text-primary mb-4">Edit entry</h3>
+          <EntryForm
+            vaultId={vaultId}
+            cek={cek}
+            type={entry.entry_type as EntryType}
+            entry={{ id: entry.id, data: d }}
+            onDone={() => { setEditing(false); onUpdate(); }}
+            onCancel={() => setEditing(false)}
+          />
+        </CardContent>
+      </Card>
     );
   }
 
@@ -1292,7 +1063,8 @@ function EntryCard({
                 <div className="fixed inset-0 z-10" onClick={(e) => { e.stopPropagation(); setMenuOpen(false); }} />
                 <div className="absolute right-0 top-7 z-20 w-36 rounded-lg border border-border bg-surface shadow-dialog py-1">
                   <button
-                    className="flex w-full items-center gap-2 px-3 py-2 text-sm text-text-primary hover:bg-surface-muted"
+                    className="flex w-full items-center gap-2 px-3 py-2 text-sm text-text-primary hover:bg-surface-muted disabled:opacity-50"
+                    disabled={!d || !!d._error}
                     onClick={(e) => { e.stopPropagation(); setEditing(true); setMenuOpen(false); }}
                   >
                     <Pencil className="h-3.5 w-3.5" /> Edit
@@ -1323,44 +1095,7 @@ function EntryCard({
 
       {expanded && d && (
         <div className="border-t border-border px-4 py-3 space-y-2 bg-surface-muted/50 rounded-b-lg">
-          {entry.entry_type === "file" ? (
-            <FileEntryView decrypted={d} cek={cek} />
-          ) : (
-            <>
-              {Object.entries(d)
-                .filter(([k]) => k !== "type" && k !== "title" && k !== "custom_fields")
-                .map(([key, value]) => {
-                  const href = key === "url" && value
-                    ? (value.startsWith("http://") || value.startsWith("https://") ? value : `https://${value}`)
-                    : null;
-                  return (
-                    <div key={key}>
-                      <p className="text-xs font-medium text-text-muted capitalize">
-                        {key.replace(/_/g, " ")}
-                      </p>
-                      {href ? (
-                        <a href={href} target="_blank" rel="noopener noreferrer" className="text-sm text-primary mt-0.5 break-all hover:underline">
-                          {value}
-                        </a>
-                      ) : (
-                        <p className="text-sm text-text-primary mt-0.5 break-all">{value}</p>
-                      )}
-                    </div>
-                  );
-                })}
-              {d.custom_fields && (() => {
-                try {
-                  const custom = JSON.parse(d.custom_fields) as Array<{label: string; value: string}>;
-                  return custom.map((cf, i) => (
-                    <div key={i}>
-                      <p className="text-xs font-medium text-text-muted">{cf.label}</p>
-                      <p className="text-sm text-text-primary mt-0.5 break-all">{cf.value}</p>
-                    </div>
-                  ));
-                } catch { return null; }
-              })()}
-            </>
-          )}
+          <EntryContent type={entry.entry_type} data={d} cek={cek} readPart={api.readFilePart} />
         </div>
       )}
 
@@ -1368,69 +1103,11 @@ function EntryCard({
         <HistoryDrawer
           vaultId={vaultId}
           entry={entry}
+          attachments={d?.attachments}
           cek={cek}
           onClose={() => setShowHistory(false)}
           onRestored={() => { setShowHistory(false); onUpdate(); }}
         />
-      )}
-    </div>
-  );
-}
-
-// ---- File entry view ----
-function FileEntryView({
-  decrypted,
-  cek,
-}: {
-  decrypted: Record<string, string>;
-  cek: Uint8Array;
-}) {
-  const [downloading, setDownloading] = useState(false);
-  const canDownload = !!(decrypted.storage_token && decrypted.wrapped_file_key);
-
-  const handleDownload = async () => {
-    if (!canDownload) return;
-    setDownloading(true);
-    try {
-      const encryptedBuffer = await api.downloadFile(decrypted.storage_token);
-      const encryptedPayload = new TextDecoder().decode(encryptedBuffer);
-      const fileKey = await unwrapFileKey(decrypted.wrapped_file_key, cek);
-      const plainBytes = await decryptBytes(encryptedPayload, fileKey);
-      const blob = new Blob([plainBytes.buffer as ArrayBuffer]);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = decrypted.original_name ?? "file";
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      toast({ title: "Download failed — could not decrypt file", variant: "destructive" });
-    } finally {
-      setDownloading(false);
-    }
-  };
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-3 p-3 rounded-lg border border-border bg-surface">
-        <FileIcon className="h-8 w-8 text-primary flex-shrink-0" />
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-text-primary truncate">
-            {decrypted.original_name ?? "Encrypted file"}
-          </p>
-          {decrypted.size_bytes && (
-            <p className="text-xs text-text-muted">{formatFileSize(Number(decrypted.size_bytes))}</p>
-          )}
-        </div>
-        <Button size="sm" variant="outline" loading={downloading} onClick={handleDownload} disabled={!canDownload} className="gap-1.5 flex-shrink-0">
-          <Download className="h-3.5 w-3.5" /> Download
-        </Button>
-      </div>
-      {decrypted.description && (
-        <div>
-          <p className="text-xs font-medium text-text-muted">Description</p>
-          <p className="text-sm text-text-primary mt-0.5">{decrypted.description}</p>
-        </div>
       )}
     </div>
   );
@@ -1441,12 +1118,14 @@ function FileEntryView({
 function HistoryDrawer({
   vaultId,
   entry,
+  attachments,
   cek,
   onClose,
   onRestored,
 }: {
   vaultId: string;
   entry: VaultEntry;
+  attachments: string | undefined;
   cek: Uint8Array;
   onClose: () => void;
   onRestored: () => void;
@@ -1478,9 +1157,14 @@ function HistoryDrawer({
     mutationFn: async (v: VaultEntryVersion) => {
       const data = decryptedVersions[v.id];
       if (!data) throw new Error("Decrypt the version first");
-      const { title, ...fields } = data;
-      const newEncrypted = await encryptObject({ type: entry.entry_type, title, ...fields }, cek);
-      await api.updateEntry(vaultId, entry.id, { encrypted_data: newEncrypted, title });
+      // The history has only text. The entry keeps the files that it has now.
+      const restored = { ...data };
+      delete restored.attachments;
+      if (attachments) restored.attachments = attachments;
+      await api.updateEntry(vaultId, entry.id, {
+        encrypted_data: await encryptObject(restored, cek),
+        title: data.title,
+      });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["entries", vaultId] });
@@ -1519,7 +1203,7 @@ function HistoryDrawer({
             <div className="flex flex-col items-center justify-center h-48 gap-2 text-center px-6">
               <History className="h-8 w-8 text-text-muted" />
               <p className="text-sm text-text-secondary">No previous versions found.</p>
-              <p className="text-xs text-text-muted">Versions are saved each time you edit an entry.</p>
+              <p className="text-xs text-text-muted">Versions are saved each time you edit an entry. They have the text, but not the files.</p>
             </div>
           )}
 
@@ -1528,7 +1212,6 @@ function HistoryDrawer({
               {versions.map((v, i) => {
                 const isOpen = expanded === v.id;
                 const d = decryptedVersions[v.id];
-                const isCurrent = i === 0;
                 return (
                   <div key={v.id}>
                     <button
@@ -1537,10 +1220,10 @@ function HistoryDrawer({
                     >
                       <div>
                         <p className="text-sm font-medium text-text-primary">
-                          {isCurrent ? "Current version" : `Version ${versions.length - i}`}
+                          {i === 0 ? "Before the last change" : `Version ${versions.length - i}`}
                         </p>
                         <p className="text-xs text-text-muted mt-0.5">
-                          {new Date(v.created_at).toLocaleString()}
+                          Replaced on {new Date(v.created_at).toLocaleString()}
                         </p>
                       </div>
                       <ChevronDown className={cn("h-4 w-4 text-text-muted transition-transform", isOpen && "rotate-180")} />
@@ -1548,25 +1231,16 @@ function HistoryDrawer({
 
                     {isOpen && d && (
                       <div className="px-4 pb-3 space-y-2 bg-surface-muted/40">
-                        {Object.entries(d)
-                          .filter(([k]) => k !== "type" && k !== "title")
-                          .map(([key, value]) => (
-                            <div key={key}>
-                              <p className="text-xs font-medium text-text-muted capitalize">{key.replace(/_/g, " ")}</p>
-                              <p className="text-sm text-text-primary break-all">{value}</p>
-                            </div>
-                          ))}
-                        {!isCurrent && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="mt-2 gap-1.5"
-                            loading={restoreMutation.isPending}
-                            onClick={() => restoreMutation.mutate(v)}
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" /> Restore this version
-                          </Button>
-                        )}
+                        <EntryFields type={entry.entry_type} data={d} />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="mt-2 gap-1.5"
+                          loading={restoreMutation.isPending}
+                          onClick={() => restoreMutation.mutate(v)}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" /> Restore this version
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -1578,244 +1252,6 @@ function HistoryDrawer({
       </div>
     </div>,
     document.body
-  );
-}
-
-// ---- Field definitions per entry type ----
-interface FieldDef {
-  key: string;
-  label: string;
-  type: string;
-  placeholder: string;
-}
-
-function getFieldsForType(type: EntryType): FieldDef[] {
-  switch (type) {
-    case "contact":
-      return [
-        { key: "relationship", label: "Relationship / Role", type: "text", placeholder: "e.g. Family doctor, Attorney, Work manager" },
-        { key: "phone", label: "Phone number", type: "text", placeholder: "e.g. (555) 123-4567" },
-        { key: "email", label: "Email", type: "text", placeholder: "e.g. sarah@example.com" },
-        { key: "address", label: "Address", type: "text", placeholder: "e.g. 123 Main St, City, State" },
-        { key: "notes", label: "Notes", type: "textarea", placeholder: "Any additional context..." },
-      ];
-    case "login":
-      return [
-        { key: "username", label: "Username / Email", type: "text", placeholder: "user@example.com" },
-        { key: "password", label: "Password", type: "password", placeholder: "••••••••" },
-        { key: "url", label: "Website URL", type: "text", placeholder: "example.com or http://192.168.1.1" },
-        { key: "notes", label: "Notes", type: "textarea", placeholder: "Any additional info..." },
-      ];
-    case "note":
-      return [
-        { key: "content", label: "Content", type: "textarea", placeholder: "Write your note here..." },
-      ];
-    case "file":
-      return []; // File type uses FileUploadSection instead
-    case "financial":
-      return [
-        { key: "institution", label: "Institution", type: "text", placeholder: "e.g. Chase Bank" },
-        { key: "account_number", label: "Account number", type: "text", placeholder: "****1234" },
-        { key: "account_type", label: "Account type", type: "text", placeholder: "e.g. Checking, Savings, Brokerage" },
-        { key: "routing_number", label: "Routing number", type: "text", placeholder: "e.g. 021000021" },
-        { key: "online_username", label: "Online username / email", type: "text", placeholder: "user@example.com" },
-        { key: "online_password", label: "Online password", type: "password", placeholder: "••••••••" },
-        { key: "notes", label: "Notes", type: "textarea", placeholder: "Access instructions, contact info..." },
-      ];
-    case "card":
-      return [
-        { key: "cardholder_name", label: "Cardholder name", type: "text", placeholder: "Jane Smith" },
-        { key: "card_number", label: "Card number", type: "text", placeholder: "1234 5678 9012 3456" },
-        { key: "expiration", label: "Expiration date", type: "text", placeholder: "MM/YY" },
-        { key: "cvv", label: "CVV", type: "text", placeholder: "123" },
-        { key: "pin", label: "PIN", type: "password", placeholder: "••••" },
-        { key: "bank", label: "Issuing bank", type: "text", placeholder: "e.g. Chase, Amex, Capital One" },
-        { key: "card_type", label: "Card type", type: "text", placeholder: "e.g. Visa, Mastercard, Amex" },
-        { key: "notes", label: "Notes", type: "textarea", placeholder: "Any additional info..." },
-      ];
-    case "identity":
-      return [
-        { key: "doc_type",        label: "Document type",    type: "text", placeholder: "e.g. Passport, Driver's License, National ID" },
-        { key: "doc_number",      label: "Document number",  type: "text", placeholder: "e.g. A12345678" },
-        { key: "issuing_country", label: "Issuing country / state", type: "text", placeholder: "e.g. United States, California" },
-        { key: "issue_date",      label: "Issue date",       type: "text", placeholder: "e.g. 2020-03-15" },
-        { key: "expiry_date",     label: "Expiry date",      type: "text", placeholder: "e.g. 2030-03-14" },
-        { key: "notes",           label: "Notes",            type: "textarea", placeholder: "Storage location, renewal reminders, etc." },
-      ];
-    case "crypto":
-      return [
-        { key: "wallet_name", label: "Wallet / Exchange", type: "text", placeholder: "e.g. Coinbase, hardware wallet" },
-        { key: "seed_phrase", label: "Seed phrase", type: "textarea", placeholder: "12 or 24 word seed phrase..." },
-        { key: "notes", label: "Notes", type: "textarea", placeholder: "Access instructions..." },
-      ];
-    default:
-      return [
-        { key: "category", label: "Category", type: "text", placeholder: "e.g. Insurance, Membership, Legal, Medical..." },
-        { key: "details", label: "Details", type: "textarea", placeholder: "Enter any information you want to pass on..." },
-      ];
-  }
-}
-
-// ---- Edit entry form ----
-function EditEntryForm({
-  vaultId,
-  entry,
-  decrypted,
-  cek,
-  onDone,
-  onCancel,
-}: {
-  vaultId: string;
-  entry: VaultEntry;
-  decrypted: Record<string, string>;
-  cek: Uint8Array;
-  onDone: () => void;
-  onCancel: () => void;
-}) {
-  const isFileEntry = entry.entry_type === "file";
-  const fieldDefs = isFileEntry ? [] : getFieldsForType(entry.entry_type as EntryType);
-  const [title, setTitle] = useState(decrypted.title ?? "");
-  const [fields, setFields] = useState<Record<string, string>>(() => {
-    if (isFileEntry) return { description: decrypted.description ?? "" };
-    const f: Record<string, string> = {};
-    for (const fd of fieldDefs) f[fd.key] = decrypted[fd.key] ?? "";
-    return f;
-  });
-  const [customFields, setCustomFields] = useState<Array<{id: string; label: string; value: string}>>(() => {
-    if (!decrypted.custom_fields) return [];
-    try {
-      const parsed = JSON.parse(decrypted.custom_fields) as Array<{label: string; value: string}>;
-      return parsed.map(f => ({...f, id: crypto.randomUUID()}));
-    } catch { return []; }
-  });
-  const [isLoading, setIsLoading] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) return;
-    setIsLoading(true);
-    try {
-      // For file entries preserve all existing file metadata, only update title + description
-      const payload: Record<string, string> = isFileEntry
-        ? { ...decrypted, title, description: fields.description ?? "" }
-        : { type: entry.entry_type, title, ...fields };
-      const validCustom = customFields.filter(f => f.label.trim());
-      if (validCustom.length > 0) {
-        payload.custom_fields = JSON.stringify(validCustom.map(({label, value}) => ({label, value})));
-      }
-      const encrypted_data = await encryptObject(payload, cek);
-      await api.updateEntry(vaultId, entry.id, { title, encrypted_data });
-      toast({ title: "Entry updated", variant: "success" });
-      onDone();
-    } catch (err) {
-      toast({ title: err instanceof APIError ? err.message : "Failed to update entry", variant: "destructive" });
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  return (
-    <Card className="mb-3">
-      <CardContent className="pt-5">
-        <h3 className="text-sm font-medium text-text-primary mb-4">Edit entry</h3>
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <Input
-            label="Title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            required
-          />
-          {isFileEntry ? (
-            <div className="space-y-2">
-              <div className="flex items-center gap-2 p-3 rounded-lg border border-border bg-surface-muted/50">
-                <FileIcon className="h-5 w-5 text-text-muted flex-shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-sm text-text-primary truncate">{decrypted.original_name ?? "Encrypted file"}</p>
-                  {decrypted.size_bytes && (
-                    <p className="text-xs text-text-muted">{formatFileSize(Number(decrypted.size_bytes))}</p>
-                  )}
-                </div>
-              </div>
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-text-secondary">Description (optional)</label>
-                <textarea
-                  className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 min-h-[60px] resize-y"
-                  placeholder="What is this file?"
-                  value={fields.description ?? ""}
-                  onChange={(e) => setFields((p) => ({ ...p, description: e.target.value }))}
-                />
-              </div>
-            </div>
-          ) : (
-            fieldDefs.map((f) => (
-              <div key={f.key}>
-                {f.type === "textarea" ? (
-                  <div className="flex flex-col gap-1">
-                    <label className="text-xs font-medium text-text-secondary">{f.label}</label>
-                    <textarea
-                      className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 min-h-[80px] resize-y"
-                      placeholder={f.placeholder}
-                      value={fields[f.key] ?? ""}
-                      onChange={(e) => setFields((p) => ({ ...p, [f.key]: e.target.value }))}
-                    />
-                  </div>
-                ) : (
-                  <Input
-                    label={f.label}
-                    type={f.type}
-                    placeholder={f.placeholder}
-                    value={fields[f.key] ?? ""}
-                    onChange={(e) => setFields((p) => ({ ...p, [f.key]: e.target.value }))}
-                  />
-                )}
-              </div>
-            ))
-          )}
-          {!isFileEntry && (
-            <>
-              {customFields.map((cf, idx) => (
-                <div key={cf.id} className="flex gap-2 items-end">
-                  <div className="flex-1">
-                    <Input
-                      label="Field name"
-                      placeholder="e.g. PIN, Account ID"
-                      value={cf.label}
-                      onChange={(e) => setCustomFields(prev => prev.map((f, i) => i === idx ? {...f, label: e.target.value} : f))}
-                    />
-                  </div>
-                  <div className="flex-1">
-                    <Input
-                      label="Value"
-                      placeholder=""
-                      value={cf.value}
-                      onChange={(e) => setCustomFields(prev => prev.map((f, i) => i === idx ? {...f, value: e.target.value} : f))}
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    className="mb-1 text-text-muted hover:text-destructive"
-                    onClick={() => setCustomFields(prev => prev.filter((_, i) => i !== idx))}
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
-              <button
-                type="button"
-                className="flex items-center gap-1.5 text-xs text-primary hover:text-primary/80 font-medium"
-                onClick={() => setCustomFields(prev => [...prev, {id: crypto.randomUUID(), label: "", value: ""}])}
-              >
-                <PlusCircle className="w-3.5 h-3.5" /> Add Field
-              </button>
-            </>
-          )}
-          <div className="flex gap-2 justify-end pt-1">
-            <Button type="button" variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
-            <Button type="submit" size="sm" loading={isLoading}>Save changes</Button>
-          </div>
-        </form>
-      </CardContent>
-    </Card>
   );
 }
 
@@ -2476,29 +1912,7 @@ function VaultPreviewModal({
                               </div>
                               {(printing || expanded) && d && (
                                 <div className="border-t border-border/40 px-4 py-4 space-y-4 bg-surface-muted">
-                                  {d._error ? (
-                                    <p className="text-sm text-destructive">{d._error}</p>
-                                  ) : entry.entry_type === "file" ? (
-                                    <FileEntryView decrypted={d} cek={cek} />
-                                  ) : (
-                                    Object.entries(d)
-                                      .filter(([k]) => k !== "type" && k !== "title")
-                                      .map(([key, value]) => {
-                                        const href = key === "url" && value
-                                          ? (value.startsWith("http://") || value.startsWith("https://") ? value : `https://${value}`)
-                                          : null;
-                                        return (
-                                          <div key={key}>
-                                            <p className="text-xs font-medium text-text-muted capitalize">{key.replace(/_/g, " ")}</p>
-                                            {href ? (
-                                              <a href={href} target="_blank" rel="noopener noreferrer" className="text-sm text-primary mt-0.5 break-all hover:underline">{value}</a>
-                                            ) : (
-                                              <p className="text-sm text-text-primary mt-0.5 break-all font-mono select-all">{value}</p>
-                                            )}
-                                          </div>
-                                        );
-                                      })
-                                  )}
+                                  <EntryContent type={entry.entry_type} data={d} cek={cek} readPart={api.readFilePart} />
                                 </div>
                               )}
                             </div>
