@@ -33,8 +33,8 @@ You run it on your own server.
 You need Docker with Docker Compose, and an SMTP account for email.
 
 ```bash
-git clone https://github.com/sonht1109/ps-vault.git dearones
-cd dearones
+git clone https://github.com/sonht1109/dear-ones.git
+cd dear-ones
 cp .env.example .env    # then set your values
 docker compose up -d --build
 ```

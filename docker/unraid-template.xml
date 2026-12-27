@@ -1,13 +1,13 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>psvault</Name>
-  <Repository>ghcr.io/sonht1109/ps-vault:latest</Repository>
+  <Repository>ghcr.io/sonht1109/dear-ones:latest</Repository>
   <Registry>https://ghcr.io</Registry>
   <Network>bridge</Network>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/sonht1109/ps-vault/issues</Support>
-  <Project>https://github.com/sonht1109/ps-vault</Project>
+  <Support>https://github.com/sonht1109/dear-ones/issues</Support>
+  <Project>https://github.com/sonht1109/dear-ones</Project>
   <Overview>Dear Ones is a self-hostable dead man's switch. Create encrypted vaults containing passwords, accounts, documents, and anything else your loved ones may need. If you stop checking in, your vaults are automatically delivered to the people you trust.
 
 Zero-knowledge encryption — your data is encrypted in your browser before it ever reaches the server. The server only stores ciphertext.
@@ -15,8 +15,8 @@ Zero-knowledge encryption — your data is encrypted in your browser before it e
 Single container — includes the web UI, API, and PostgreSQL database. No extra containers or setup required.</Overview>
   <Category>Productivity: Tools: Other:</Category>
   <WebUI>http://[IP]:[PORT:3000]/</WebUI>
-  <TemplateURL>https://raw.githubusercontent.com/sonht1109/ps-vault/main/docker/unraid-template.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/sonht1109/ps-vault/main/web/public/logo.png</Icon>
+  <TemplateURL>https://raw.githubusercontent.com/sonht1109/dear-ones/main/docker/unraid-template.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/sonht1109/dear-ones/main/web/public/logo.png</Icon>
   <ExtraParams/>
   <PostArgs/>
   <CPUset/>

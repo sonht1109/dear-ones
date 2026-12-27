@@ -18,7 +18,7 @@ services:
       - psvault
 
   api:
-    image: ghcr.io/sonht1109/ps-vault-api:latest
+    image: ghcr.io/sonht1109/dear-ones-api:latest
     container_name: psvault-api
     restart: unless-stopped
     depends_on:
@@ -63,7 +63,7 @@ services:
       - psvault
 
   web:
-    image: ghcr.io/sonht1109/ps-vault-web:latest
+    image: ghcr.io/sonht1109/dear-ones-web:latest
     container_name: psvault-web
     restart: unless-stopped
     depends_on:

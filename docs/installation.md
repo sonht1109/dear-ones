@@ -15,8 +15,8 @@ Use a current version of Chrome, Edge, Firefox or Safari.
 1. Get the code:
 
    ```bash
-   git clone https://github.com/sonht1109/ps-vault.git dearones
-   cd dearones
+   git clone https://github.com/sonht1109/dear-ones.git
+   cd dear-ones
    cp .env.example .env
    ```
 
