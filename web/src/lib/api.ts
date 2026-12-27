@@ -496,7 +496,6 @@ class APIClient {
     phone?: string;
     relationship?: string;
     verification_method?: string;
-    secret_question?: string;
     photo_data?: string;
   }): Promise<Beneficiary> {
     return this.request("/beneficiaries", {
@@ -509,7 +508,6 @@ class APIClient {
     name?: string;
     email?: string;
     relationship?: string;
-    secret_question?: string;
     photo_data?: string;
   }): Promise<Beneficiary> {
     return this.request(`/beneficiaries/${id}`, {
@@ -536,6 +534,7 @@ class APIClient {
     id: string;
     vault_id: string;
     beneficiary_id: string;
+    hint: string;
     additional_delay_days: number;
     created_at: string;
     beneficiary_name: string;
@@ -548,9 +547,17 @@ class APIClient {
     return this.request(`/vaults/${vaultID}/beneficiaries`);
   }
 
+  async updateBeneficiaryHint(vaultID: string, beneficiaryID: string, hint: string): Promise<void> {
+    await this.request(`/vaults/${vaultID}/beneficiaries/${beneficiaryID}/hint`, {
+      method: "PATCH",
+      body: JSON.stringify({ hint }),
+    });
+  }
+
   async assignBeneficiaryToVault(vaultID: string, data: {
     beneficiary_id: string;
     beneficiary_cek_envelope: string;
+    hint: string;
   }): Promise<void> {
     await this.request(`/vaults/${vaultID}/beneficiaries`, {
       method: "POST",

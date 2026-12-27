@@ -171,8 +171,6 @@ type Beneficiary struct {
 	EmailConfirmToken   NullString `db:"email_confirm_token"  json:"-"`
 	EmailConfirmExpires NullTime   `db:"email_confirm_expires" json:"-"`
 	VerificationMethod  string         `db:"verification_method"  json:"verification_method"`
-	SecretQuestionEnc   NullString `db:"secret_question_enc"  json:"secret_question,omitempty"`
-	SecretAnswerHash    NullString `db:"secret_answer_hash"   json:"-"`
 	PhotoData           NullString `db:"photo_data"           json:"photo_data,omitempty"`
 	PhoneVerified       bool           `db:"phone_verified"       json:"phone_verified"`
 	IsActive            bool           `db:"is_active"            json:"is_active"`
@@ -186,6 +184,7 @@ type VaultBeneficiary struct {
 	VaultID                string     `db:"vault_id"                     json:"vault_id"`
 	BeneficiaryID          string     `db:"beneficiary_id"               json:"beneficiary_id"`
 	BeneficiaryCEKEnvelope string     `db:"beneficiary_cek_envelope"     json:"beneficiary_cek_envelope"`
+	Hint                   string     `db:"hint"                         json:"hint"`
 	AdditionalDelayDays    int        `db:"additional_delay_days"        json:"additional_delay_days"`
 	Tier                   NullString `db:"tier"                         json:"tier,omitempty"`
 	TierUnlockedAt         NullTime   `db:"tier_unlocked_at"             json:"tier_unlocked_at,omitempty"`

@@ -198,44 +198,55 @@ export async function decryptObject<T>(payload: string, cek: Uint8Array): Promis
 
 // ─── Beneficiary Key Wrapping ─────────────────────────────────────────────────
 
-/**
- * Derive a Beneficiary Access Key (BAK) from a shared secret using Argon2id.
- * Produces a stable key from the shared secret that wraps the vault CEK.
- */
-export async function deriveBeneficiaryKey(sharedSecret: string): Promise<Uint8Array> {
+// These values are part of the v1 format. Do not change them for v1.
+const ACCESS_KEY_V1 = { iterations: 3, memoryBytes: 64 * 1024 * 1024 };
+const ACCESS_KEY_WORDS = 6; // 66 random bits
+
+/** Make a random access key that is easy to write on paper. */
+export async function generateAccessKey(): Promise<string> {
   await ensureReady();
-  // Deterministic salt from the shared secret so derivation is always reproducible
-  const saltInput = sodium.crypto_generichash(16, new TextEncoder().encode("psvault-bak-" + sharedSecret), null);
+  return Array.from(
+    { length: ACCESS_KEY_WORDS },
+    () => wordlist[sodium.randombytes_uniform(wordlist.length)]
+  ).join(" ");
+}
+
+/** Capital letters, extra spaces and hyphens must not stop a recipient. */
+export function normalizeAccessKey(accessKey: string): string {
+  return accessKey
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\s\p{Pd}]+/gu, " ")
+    .trim();
+}
+
+function deriveBeneficiaryKey(accessKey: string, salt: Uint8Array): Uint8Array {
   return sodium.crypto_pwhash(
     32,
-    new TextEncoder().encode(sharedSecret.toLowerCase().trim()),
-    saltInput,
-    DEFAULT_ARGON2_PARAMS.iterations,
-    DEFAULT_ARGON2_PARAMS.memory * 1024,
+    new TextEncoder().encode(normalizeAccessKey(accessKey)),
+    salt,
+    ACCESS_KEY_V1.iterations,
+    ACCESS_KEY_V1.memoryBytes,
     sodium.crypto_pwhash_ALG_ARGON2ID13
   );
 }
 
 /**
- * Create a beneficiary CEK envelope: CEK encrypted with the beneficiary's access key.
+ * Encrypt the CEK with the access key of one recipient.
+ * Format: v1.<random salt, hex>.<encrypted CEK>
  */
-export async function wrapCEKForBeneficiary(
-  cek: Uint8Array,
-  sharedSecret: string
-): Promise<string> {
-  const bak = await deriveBeneficiaryKey(sharedSecret);
-  return wrapCEK(cek, bak);
+export async function wrapCEKForBeneficiary(cek: Uint8Array, accessKey: string): Promise<string> {
+  await ensureReady();
+  const salt = sodium.randombytes_buf(16);
+  return `v1.${bytesToHex(salt)}.${await wrapCEK(cek, deriveBeneficiaryKey(accessKey, salt))}`;
 }
 
-/**
- * Unwrap a beneficiary CEK envelope using the shared secret.
- */
-export async function unwrapCEKForBeneficiary(
-  envelope: string,
-  sharedSecret: string
-): Promise<Uint8Array> {
-  const bak = await deriveBeneficiaryKey(sharedSecret);
-  return unwrapCEK(envelope, bak);
+/** Throws if the access key is wrong. */
+export async function unwrapCEKForBeneficiary(envelope: string, accessKey: string): Promise<Uint8Array> {
+  await ensureReady();
+  const parts = /^v1\.([0-9a-f]{32})\.([\w-]+)$/.exec(envelope);
+  if (!parts) throw new Error("Unknown access key format");
+  return unwrapCEK(parts[2], deriveBeneficiaryKey(accessKey, hexToBytes(parts[1])));
 }
 
 // ─── Recovery Key (BIP39) ────────────────────────────────────────────────────

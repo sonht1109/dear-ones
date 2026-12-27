@@ -74,15 +74,15 @@ export default function PortalPage() {
   const [sharedSecret, setSharedSecret] = useState("");
   const [unlocking, setUnlocking] = useState(false);
   const [expandedEntry, setExpandedEntry] = useState<string | null>(null);
-  const [secretQuestion, setSecretQuestion] = useState<string | null>(null);
+  const [hint, setHint] = useState<string | null>(null);
 
   const verifyMutation = useMutation({
-    mutationFn: () => portalFetch<{ verified: boolean; access_token: string; secret_question?: string }>("/portal/verify", {
+    mutationFn: () => portalFetch<{ verified: boolean; access_token: string; hint?: string }>("/portal/verify", {
       method: "POST",
       body: JSON.stringify({ token: params.token }),
     }),
     onSuccess: (data) => {
-      if (data.secret_question) setSecretQuestion(data.secret_question);
+      if (data.hint) setHint(data.hint);
       setState("unlock");
     },
     onError: (err) => {
@@ -99,6 +99,7 @@ export default function PortalPage() {
   const handleUnlock = async () => {
     if (!sharedSecret.trim()) return;
     setUnlocking(true);
+    setErrorMsg("");
     try {
       const vault = await portalFetch<{
         vault: { id: string; name: string; description?: string; cek_envelope: string; delivery_message_enc?: string };
@@ -112,7 +113,13 @@ export default function PortalPage() {
       }>>(`/portal/entries?token=${encodeURIComponent(params.token)}`);
 
       // Unwrap CEK using the shared secret (derives BAK internally via Argon2id)
-      const cek = await unwrapCEKForBeneficiary(vault.beneficiary_cek_envelope, sharedSecret);
+      let cek: Uint8Array;
+      try {
+        cek = await unwrapCEKForBeneficiary(vault.beneficiary_cek_envelope, sharedSecret);
+      } catch {
+        setErrorMsg("The access key is incorrect. Please check it and try again.");
+        return;
+      }
       setCek(cek);
 
       // Decrypt delivery message if present
@@ -139,11 +146,7 @@ export default function PortalPage() {
       setDecryptedEntries(decrypted);
       setState("vaults");
     } catch (err) {
-      if (err instanceof Error && err.message.includes("decrypt")) {
-        setErrorMsg("The access key is incorrect. Please check it and try again.");
-      } else {
-        setErrorMsg(err instanceof APIError ? err.message : "Failed to load vault.");
-      }
+      setErrorMsg(err instanceof APIError ? err.message : "Failed to load vault.");
     } finally {
       setUnlocking(false);
     }
@@ -177,7 +180,7 @@ export default function PortalPage() {
             onUnlock={handleUnlock}
             loading={unlocking}
             error={errorMsg}
-            secretQuestion={secretQuestion}
+            hint={hint}
           />
         )}
 
@@ -212,14 +215,14 @@ function UnlockForm({
   onUnlock,
   loading,
   error,
-  secretQuestion,
+  hint,
 }: {
   sharedSecret: string;
   onSecretChange: (v: string) => void;
   onUnlock: () => void;
   loading: boolean;
   error?: string;
-  secretQuestion?: string | null;
+  hint?: string | null;
 }) {
   return (
     <div className="w-full max-w-md space-y-6">
@@ -244,16 +247,17 @@ function UnlockForm({
           </p>
         </div>
 
-        {secretQuestion && (
+        {hint && (
           <div className="px-1">
             <p className="text-xs text-text-muted mb-1">Hint from the vault owner</p>
-            <p className="text-sm text-text-primary font-medium">{secretQuestion}</p>
+            <p className="text-sm text-text-primary font-medium">{hint}</p>
           </div>
         )}
 
         <PasswordInput
           label="Access key"
           placeholder="Enter the key you were given"
+          hint="Capital letters and extra spaces do not matter."
           value={sharedSecret}
           onChange={(e) => onSecretChange(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && onUnlock()}

@@ -198,7 +198,7 @@ const emailTemplates = `
   <p style="color:#555;font-size:15px;line-height:1.6;">Hi {{index . "display_name"}},</p>
   <p style="color:#555;font-size:15px;line-height:1.6;">We received a request to reset your {{index . "app_name"}} password. Click the button below to choose a new one.</p>
   <div style="background:#fefce8;border-left:4px solid #ca8a04;border-radius:6px;padding:14px 18px;margin:20px 0;">
-    <p style="color:#854d0e;font-size:13px;margin:0;line-height:1.5;"><strong>Important:</strong> Resetting your password will require you to re-enter your vault access keys, as they are tied to your password for security. Your vault data will remain intact.</p>
+    <p style="color:#854d0e;font-size:13px;margin:0;line-height:1.5;"><strong>Important:</strong> A new password does not open your existing vaults. After the reset, you need your 24-word recovery key to open them. The access keys of your recipients do not change.</p>
   </div>
   <div style="text-align:center;margin:28px 0;">
     <a href="{{index . "reset_url"}}" style="background:#3b82f6;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-size:15px;font-weight:500;display:inline-block;">Reset Password</a>
@@ -235,7 +235,7 @@ const emailTemplates = `
   <p style="color:#555;font-size:15px;line-height:1.6;">No action is needed from you right now. If the time ever comes, you'll receive an email with a secure link to access the information they've prepared for you.</p>
   <div style="background:#eff6ff;border-left:4px solid #3b82f6;border-radius:6px;padding:16px 20px;margin:24px 0;">
     <p style="color:#1e3a5f;font-size:14px;font-weight:600;margin:0 0 6px 0;">One important thing to know</p>
-    <p style="color:#1e3a5f;font-size:14px;line-height:1.6;margin:0;">{{index . "owner_name"}} will be giving you a personal <strong>access key</strong> — a short passphrase that unlocks their vault. Keep it somewhere safe, like a sealed envelope or a secure note. <strong>Without it, the vault cannot be opened.</strong> If you haven't received it yet, ask them for it directly.</p>
+    <p style="color:#1e3a5f;font-size:14px;line-height:1.6;margin:0;">{{index . "owner_name"}} will be giving you a personal <strong>access key</strong> — a few words that unlock their vault. Keep it somewhere safe, like a sealed envelope or a secure note. <strong>Without it, the vault cannot be opened.</strong> If you haven't received it yet, ask them for it directly.</p>
   </div>
   <hr style="border:none;border-top:1px solid #eee;margin:24px 0;">
   <p style="color:#aaa;font-size:12px;text-align:center;">{{index . "app_name"}}</p>
@@ -251,7 +251,7 @@ const emailTemplates = `
   <p style="color:#555;font-size:15px;line-height:1.6;">{{index . "owner_name"}} wanted you to have access to their secure vault. Click the button below to open it.</p>
   <div style="background:#fefce8;border-left:4px solid #ca8a04;border-radius:6px;padding:16px 20px;margin:24px 0;">
     <p style="color:#854d0e;font-size:14px;font-weight:600;margin:0 0 6px 0;">You'll need your access key</p>
-    <p style="color:#92400e;font-size:14px;line-height:1.6;margin:0;">To unlock the vault you'll be asked for the personal access key {{index . "owner_name"}} shared with you. Locate it before clicking through — it's the passphrase they gave you privately. Without it, the vault cannot be opened.</p>
+    <p style="color:#92400e;font-size:14px;line-height:1.6;margin:0;">To unlock the vault you'll be asked for the personal access key {{index . "owner_name"}} shared with you. Locate it before clicking through — it's the words they gave you privately. Without it, the vault cannot be opened.</p>
   </div>
   <p style="color:#888;font-size:13px;font-style:italic;">This link is personal to you and will expire on {{index . "expires_at"}}.</p>
   <div style="text-align:center;margin:32px 0;">

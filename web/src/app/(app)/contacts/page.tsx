@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { api, APIError } from "@/lib/api";
 import { getMEK, unwrapCEK, wrapCEKForBeneficiary } from "@/lib/crypto";
+import { AccessKeyForm } from "@/components/access-key-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -135,7 +136,6 @@ const addBeneficiarySchema = z.object({
   name: z.string().min(1, "Name is required").max(100),
   email: z.string().email("Please enter a valid email address"),
   relationship: z.string().max(100).optional(),
-  secret_question: z.string().max(200).optional(),
 });
 type AddBeneficiaryForm = z.infer<typeof addBeneficiarySchema>;
 
@@ -225,7 +225,6 @@ function AddBeneficiaryForm({ onClose, onAdded }: { onClose: () => void; onAdded
     mutationFn: (data: AddBeneficiaryForm) => api.createBeneficiary({
       name: data.name, email: data.email,
       relationship: data.relationship,
-      secret_question: data.secret_question || undefined,
       photo_data: photoData ?? undefined,
     }),
     onSuccess: () => { toast({ title: "Beneficiary added.", variant: "success" }); onAdded(); },
@@ -270,10 +269,6 @@ function AddBeneficiaryForm({ onClose, onAdded }: { onClose: () => void; onAdded
             </div>
             <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoFile} />
             <Input label="Relationship" placeholder="e.g. Spouse, Child, Trusted friend" error={errors.relationship?.message} {...register("relationship")} />
-            <Input label="Access key hint (optional)"
-              placeholder="e.g. The name of our family dog"
-              hint="Shown on the portal to remind them what access key to enter. Do not write the key itself here."
-              error={errors.secret_question?.message} {...register("secret_question")} />
             {alreadyTrustedContact && (
               <div className="flex items-start gap-2.5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5">
                 <Info className="h-3.5 w-3.5 text-amber-600 flex-shrink-0 mt-0.5" />
@@ -299,7 +294,6 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
   const [name, setName] = useState(b.name);
   const [email, setEmail] = useState(b.email);
   const [relationship, setRelationship] = useState(b.relationship ?? "");
-  const [secretQuestion, setSecretQuestion] = useState(b.secret_question ?? "");
   const [photoData, setPhotoData] = useState<string | null>(b.photo_data ?? null);
   const [cropSrc, setCropSrc] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -307,13 +301,7 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
   const [showVaultAccess, setShowVaultAccess] = useState(false);
   const [showGrantForm, setShowGrantForm] = useState(false);
   const [grantVaultId, setGrantVaultId] = useState("");
-  const [grantAccessKey, setGrantAccessKey] = useState("");
-  const [isGranting, setIsGranting] = useState(false);
-  const [grantError, setGrantError] = useState("");
   const [changeKeyVaultId, setChangeKeyVaultId] = useState<string | null>(null);
-  const [newAccessKey, setNewAccessKey] = useState("");
-  const [isChangingKey, setIsChangingKey] = useState(false);
-  const [changeKeyError, setChangeKeyError] = useState("");
 
   const { data: assignedVaultsData, refetch: refetchVaults } = useQuery({
     queryKey: ["beneficiary-vaults", b.id],
@@ -337,41 +325,15 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
     onError: (err) => toast({ title: err instanceof APIError ? err.message : "Failed to remove", variant: "destructive" }),
   });
 
-  async function handleGrant() {
-    if (!grantVaultId || !grantAccessKey.trim()) return;
-    setIsGranting(true); setGrantError("");
-    try {
-      const vault = allVaults.find((v) => v.id === grantVaultId);
-      if (!vault) throw new Error("Vault not found");
-      const mek = await getMEK();
-      if (!mek) throw new Error("Session expired. Please log in again.");
-      const cek = await unwrapCEK(vault.cek_envelope, mek);
-      const envelope = await wrapCEKForBeneficiary(cek, grantAccessKey.trim());
-      await api.assignBeneficiaryToVault(grantVaultId, { beneficiary_id: b.id, beneficiary_cek_envelope: envelope });
-      toast({ title: "Vault access granted", variant: "success" });
-      setShowGrantForm(false); setGrantVaultId(""); setGrantAccessKey("");
-      void refetchVaults();
-    } catch (err) {
-      setGrantError(err instanceof APIError ? err.message : "Failed to grant access.");
-    } finally { setIsGranting(false); }
-  }
-
-  async function handleChangeKey(vaultId: string) {
-    if (!newAccessKey.trim()) return;
-    const fullVault = allVaults.find((v) => v.id === vaultId);
-    if (!fullVault) { setChangeKeyError("Vault not found."); return; }
-    setIsChangingKey(true); setChangeKeyError("");
-    try {
-      const mek = getMEK();
-      if (!mek) throw new Error("Session expired. Please log in again.");
-      const cek = await unwrapCEK(fullVault.cek_envelope, mek);
-      const envelope = await wrapCEKForBeneficiary(cek, newAccessKey.trim());
-      await api.assignBeneficiaryToVault(fullVault.id, { beneficiary_id: b.id, beneficiary_cek_envelope: envelope });
-      toast({ title: "Access key updated", variant: "success" });
-      setChangeKeyVaultId(null); setNewAccessKey("");
-    } catch (err) {
-      setChangeKeyError(err instanceof APIError ? err.message : "Failed to update access key.");
-    } finally { setIsChangingKey(false); }
+  async function saveAccessKey(vaultId: string, accessKey: string, hint: string) {
+    const vault = allVaults.find((v) => v.id === vaultId);
+    if (!vault) throw new Error("Vault not found. Reload the page.");
+    const mek = getMEK();
+    if (!mek) throw new Error("Session expired. Please log in again.");
+    const cek = await unwrapCEK(vault.cek_envelope, mek);
+    const envelope = await wrapCEKForBeneficiary(cek, accessKey);
+    await api.assignBeneficiaryToVault(vaultId, { beneficiary_id: b.id, beneficiary_cek_envelope: envelope, hint });
+    void refetchVaults();
   }
 
   const deleteMutation = useMutation({
@@ -390,7 +352,6 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
     mutationFn: () => api.updateBeneficiary(b.id, {
       name: name.trim(), email: email.trim(),
       relationship: relationship.trim() || undefined,
-      secret_question: secretQuestion.trim() || undefined,
       photo_data: photoData ?? undefined,
     }),
     onSuccess: () => {
@@ -434,10 +395,6 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
           </div>
           <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoFile} />
           <Input label="Relationship" value={relationship} onChange={(e) => setRelationship(e.target.value)} placeholder="e.g. Spouse, Child" />
-          <Input label="Access key hint (optional)" value={secretQuestion}
-            onChange={(e) => setSecretQuestion(e.target.value)}
-            placeholder="e.g. The name of our family dog"
-            hint="Shown on the portal to remind them what access key to enter. Do not write the key itself here." />
           <div className="flex gap-2 justify-end">
             <Button variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
             <Button loading={updateMutation.isPending} onClick={() => updateMutation.mutate()}>Save changes</Button>
@@ -465,7 +422,7 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
             {b.relationship && <span className="text-xs text-text-muted">{b.relationship}</span>}
             <button
               className="flex items-center gap-1 mt-1 text-xs text-text-secondary hover:text-text-primary transition-colors"
-              onClick={() => { setShowVaultAccess((v) => !v); if (showVaultAccess) { setShowGrantForm(false); setGrantError(""); } }}
+              onClick={() => { setShowVaultAccess((v) => !v); if (showVaultAccess) setShowGrantForm(false); }}
             >
               <Lock className="h-3 w-3 flex-shrink-0" />
               <span>Vault access</span>
@@ -521,7 +478,7 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
                       <div className="flex items-center gap-1 flex-shrink-0">
                         <Button size="icon" variant="ghost" className="h-7 w-7 text-text-muted hover:text-text-primary"
                           title={`Change access key for "${vault.name}"`}
-                          onClick={() => { setChangeKeyVaultId(changeKeyVaultId === vault.id ? null : vault.id); setNewAccessKey(""); setChangeKeyError(""); }}>
+                          onClick={() => setChangeKeyVaultId(changeKeyVaultId === vault.id ? null : vault.id)}>
                           <Key className="h-3.5 w-3.5" />
                         </Button>
                         <Button size="icon" variant="ghost" className="h-7 w-7 text-text-muted hover:text-destructive"
@@ -533,15 +490,18 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
                       </div>
                     </div>
                     {changeKeyVaultId === vault.id && (
-                      <div className="mt-2 pl-6 space-y-2">
-                        <input type="password" placeholder="New access key"
-                          className="w-full text-sm rounded-md border border-border bg-surface px-3 py-1.5 text-text-primary outline-none focus:ring-2 focus:ring-primary/30"
-                          value={newAccessKey} onChange={(e) => setNewAccessKey(e.target.value)} autoFocus />
-                        {changeKeyError && <p className="text-xs text-destructive">{changeKeyError}</p>}
-                        <div className="flex gap-2">
-                          <Button variant="ghost" size="sm" onClick={() => { setChangeKeyVaultId(null); setNewAccessKey(""); setChangeKeyError(""); }}>Cancel</Button>
-                          <Button size="sm" loading={isChangingKey} disabled={!newAccessKey.trim()} onClick={() => handleChangeKey(vault.id)}>Update key</Button>
-                        </div>
+                      <div className="mt-2 pl-6">
+                        <AccessKeyForm
+                          submitLabel="Update key"
+                          initialHint={vault.hint}
+                          about={[b.name, b.email, vault.name]}
+                          onCancel={() => setChangeKeyVaultId(null)}
+                          onSubmit={async (accessKey, hint) => {
+                            await saveAccessKey(vault.id, accessKey, hint);
+                            toast({ title: "Access key updated", variant: "success" });
+                            setChangeKeyVaultId(null);
+                          }}
+                        />
                       </div>
                     )}
                   </div>
@@ -567,17 +527,18 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
                   ))}
                 </select>
               </div>
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-text-secondary">Access key</label>
-                <input type="password" placeholder="The shared passphrase for this beneficiary"
-                  className="w-full text-sm rounded-md border border-border bg-surface px-3 py-1.5 text-text-primary outline-none focus:ring-2 focus:ring-primary/30"
-                  value={grantAccessKey} onChange={(e) => setGrantAccessKey(e.target.value)} />
-              </div>
-              {grantError && <p className="text-xs text-destructive">{grantError}</p>}
-              <div className="flex gap-2 justify-end">
-                <Button variant="ghost" size="sm" onClick={() => { setShowGrantForm(false); setGrantVaultId(""); setGrantAccessKey(""); setGrantError(""); }}>Cancel</Button>
-                <Button size="sm" loading={isGranting} disabled={!grantVaultId || !grantAccessKey.trim()} onClick={handleGrant}>Grant access</Button>
-              </div>
+              <AccessKeyForm
+                submitLabel="Grant access"
+                about={[b.name, b.email, availableVaults.find((v) => v.id === grantVaultId)?.name ?? ""]}
+                disabled={!grantVaultId}
+                onCancel={() => { setShowGrantForm(false); setGrantVaultId(""); }}
+                onSubmit={async (accessKey, hint) => {
+                  await saveAccessKey(grantVaultId, accessKey, hint);
+                  toast({ title: "Vault access granted", variant: "success" });
+                  setShowGrantForm(false);
+                  setGrantVaultId("");
+                }}
+              />
             </div>
           )}
         </div>

@@ -11,7 +11,7 @@ You run it on your own server.
 ## How it works
 
 1. You make a vault and add entries. Your browser encrypts them before upload.
-2. You add recipients. You give each one an access key, for example on paper.
+2. You add recipients. The app suggests a different access key for each person and vault: six random words. You give the key to that person, for example on paper.
 3. You check in at the interval that you set, from 1 to 365 days.
 4. If you miss a check-in, you get three reminders. Then the switch starts.
 5. You can still stop it during the abort window.
@@ -21,7 +21,7 @@ You run it on your own server.
 
 - Entries: logins, notes, files, contacts, bank accounts, cards, identity documents, crypto wallets and custom entries
 - Version history, tags, favorites, and a preview of what the recipient sees
-- A hint for each recipient, to help them remember the access key
+- A different access key and hint for each recipient and vault. The app refuses keys that are easy to guess.
 - Trusted contacts, who get a warning and can stop a false alarm
 - Pause with an automatic restart
 - Two-factor login (TOTP) with backup codes, passkeys, and a recovery key
@@ -67,6 +67,6 @@ Some internal names still start with `psvault`, for example the environment vari
 
 Dear Ones is a modified version of [P.S. Vault](https://github.com/anieto/ps-vault) by anieto. The changes started on 2026-12-27. The author of P.S. Vault does not endorse or support this version.
 
-Main changes: a new name and logo, web only (no mobile apps or push service), no death reports, no import from password managers, a login that never sends the password to the server, and fixes for pause, sign-up, account recovery and backup.
+Main changes: a new name and logo, web only (no mobile apps or push service), no death reports, no import from password managers, a login that never sends the password to the server, stronger access keys with a hint for each vault, and fixes for pause, sign-up, account recovery and backup.
 
 The license is the [GNU Affero General Public License v3.0](LICENSE). If you change the code and other people use your server, you must give them the source code of your version. Set `PSVAULT_SOURCE_URL` to show the correct link in the footer.

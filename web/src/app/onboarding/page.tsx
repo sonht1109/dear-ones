@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "@/store/auth";
 import { ShieldEllipsis as Shield, CheckCircle2, ArrowRight, LockKeyhole as Vault, Users, Bell, Key, Lock, KeyRound, Copy, Eye, ShieldCheck } from "lucide-react";
+import { AccessKeyForm } from "@/components/access-key-form";
 import { Button } from "@/components/ui/button";
 import { Input, NumberInput } from "@/components/ui/input";
 import { api, APIError } from "@/lib/api";
@@ -314,10 +315,6 @@ function AddBeneficiaryStep({ onNext, onSkip }: { onNext: (id: string) => void; 
   );
 }
 
-const accessKeySchema = z.object({
-  accessKey: z.string().min(8, "Access key must be at least 8 characters"),
-});
-
 function GrantAccessStep({
   vaultId,
   beneficiaryId,
@@ -329,32 +326,30 @@ function GrantAccessStep({
   onNext: () => void;
   onSkip: () => void;
 }) {
-  const { register, handleSubmit, formState: { errors } } = useForm({
-    resolver: zodResolver(accessKeySchema),
-    defaultValues: { accessKey: "" },
+  const { data: vault } = useQuery({
+    queryKey: ["vault", vaultId],
+    queryFn: () => api.getVault(vaultId!),
+    enabled: !!vaultId,
   });
+  const { data: beneficiaries } = useQuery({
+    queryKey: ["beneficiaries"],
+    queryFn: () => api.listBeneficiaries(),
+  });
+  const beneficiary = beneficiaries?.find((b) => b.id === beneficiaryId);
 
-  const mutation = useMutation({
-    mutationFn: async ({ accessKey }: { accessKey: string }) => {
-      if (!vaultId || !beneficiaryId) throw new Error("Missing vault or beneficiary");
-      const mek = getMEK();
-      if (!mek) throw new Error("Session expired. Please sign in again.");
-      const vault = await api.getVault(vaultId);
-      const cek = await unwrapCEK(vault.cek_envelope, mek);
-      const beneficiaryCekEnvelope = await wrapCEKForBeneficiary(cek, accessKey);
-      await api.assignBeneficiaryToVault(vaultId, {
-        beneficiary_id: beneficiaryId,
-        beneficiary_cek_envelope: beneficiaryCekEnvelope,
-      });
-    },
-    onSuccess: () => {
-      toast({ title: "Access granted!", variant: "success" });
-      onNext();
-    },
-    onError: (err) => {
-      toast({ title: err instanceof APIError ? err.message : (err as Error).message, variant: "destructive" });
-    },
-  });
+  async function handleGrant(accessKey: string, hint: string) {
+    if (!vault || !beneficiaryId) throw new Error("Missing vault or beneficiary");
+    const mek = getMEK();
+    if (!mek) throw new Error("Session expired. Please sign in again.");
+    const cek = await unwrapCEK(vault.cek_envelope, mek);
+    await api.assignBeneficiaryToVault(vault.id, {
+      beneficiary_id: beneficiaryId,
+      beneficiary_cek_envelope: await wrapCEKForBeneficiary(cek, accessKey),
+      hint,
+    });
+    toast({ title: "Access granted!", variant: "success" });
+    onNext();
+  }
 
   // If either step was skipped, show an informational step
   if (!vaultId || !beneficiaryId) {
@@ -398,24 +393,14 @@ function GrantAccessStep({
         <p>Write it down and store it somewhere secure, like a sealed letter or a password manager. Your beneficiary will need it to access the vault.</p>
       </div>
 
-      <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-4">
-        <Input
-          label="Access key"
-          type="text"
-          placeholder="e.g. BlueOcean-2847-Sunrise"
-          hint="Use something memorable but not obvious. Min 8 characters."
-          error={errors.accessKey?.message}
-          {...register("accessKey")}
-        />
-        <div className="flex gap-2">
-          <Button type="button" variant="ghost" className="flex-1" onClick={onSkip}>
-            Skip for now
-          </Button>
-          <Button type="submit" className="flex-1 gap-1" loading={mutation.isPending}>
-            Grant access <ArrowRight className="h-4 w-4" />
-          </Button>
-        </div>
-      </form>
+      <AccessKeyForm
+        submitLabel="Grant access"
+        cancelLabel="Skip for now"
+        about={[beneficiary?.name ?? "", beneficiary?.email ?? "", vault?.name ?? ""]}
+        disabled={!vault}
+        onSubmit={handleGrant}
+        onCancel={onSkip}
+      />
     </div>
   );
 }

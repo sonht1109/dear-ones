@@ -106,6 +106,7 @@ export interface BeneficiaryVaultItem {
   id: string;
   name: string;
   icon: string;
+  hint: string;
   tier?: string | null;
 }
 
@@ -116,7 +117,6 @@ export interface Beneficiary {
   email: string;
   phone: string | null;
   relationship: string | null;
-  secret_question: string | null;
   photo_data: string | null;
   email_confirmed: boolean;
   verification_method: "secret" | "otp" | "both";

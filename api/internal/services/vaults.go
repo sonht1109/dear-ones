@@ -354,7 +354,6 @@ type CreateBeneficiaryInput struct {
 	Phone              string
 	Relationship       string
 	VerificationMethod string
-	SecretQuestion     string
 	PhotoData          string
 }
 
@@ -363,7 +362,6 @@ type UpdateBeneficiaryInput struct {
 	Email          string
 	Phone          string
 	Relationship   string
-	SecretQuestion string
 	PhotoData      string
 }
 
@@ -383,10 +381,6 @@ func (s *BeneficiaryService) Create(ctx context.Context, userID string, input Cr
 	if input.Relationship != "" {
 		b.Relationship.String = input.Relationship
 		b.Relationship.Valid = true
-	}
-	if input.SecretQuestion != "" {
-		b.SecretQuestionEnc.String = input.SecretQuestion
-		b.SecretQuestionEnc.Valid = true
 	}
 	if input.PhotoData != "" {
 		b.PhotoData.String = input.PhotoData
@@ -468,8 +462,6 @@ func (s *BeneficiaryService) Update(ctx context.Context, id, userID string, inpu
 	b.Phone.Valid = input.Phone != ""
 	b.Relationship.String = input.Relationship
 	b.Relationship.Valid = input.Relationship != ""
-	b.SecretQuestionEnc.String = input.SecretQuestion
-	b.SecretQuestionEnc.Valid = input.SecretQuestion != ""
 	b.PhotoData.String = input.PhotoData
 	b.PhotoData.Valid = input.PhotoData != ""
 

@@ -32,7 +32,7 @@ func (h *BeneficiariesHandler) Create(w http.ResponseWriter, r *http.Request) {
 		Phone              string `json:"phone"`
 		Relationship       string `json:"relationship"`
 		VerificationMethod string `json:"verification_method"`
-		SecretQuestion     string `json:"secret_question"`
+		PhotoData          string `json:"photo_data"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respond.Error(w, apierr.ErrInvalidInput)
@@ -51,7 +51,7 @@ func (h *BeneficiariesHandler) Create(w http.ResponseWriter, r *http.Request) {
 		Phone:              req.Phone,
 		Relationship:       req.Relationship,
 		VerificationMethod: req.VerificationMethod,
-		SecretQuestion:     req.SecretQuestion,
+		PhotoData:          req.PhotoData,
 	})
 	if err != nil {
 		respond.Error(w, err)
@@ -81,7 +81,6 @@ func (h *BeneficiariesHandler) Update(w http.ResponseWriter, r *http.Request) {
 		Email          string `json:"email"`
 		Phone          string `json:"phone"`
 		Relationship   string `json:"relationship"`
-		SecretQuestion string `json:"secret_question"`
 		PhotoData      string `json:"photo_data"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -94,7 +93,6 @@ func (h *BeneficiariesHandler) Update(w http.ResponseWriter, r *http.Request) {
 		Email:          req.Email,
 		Phone:          req.Phone,
 		Relationship:   req.Relationship,
-		SecretQuestion: req.SecretQuestion,
 		PhotoData:      req.PhotoData,
 	})
 	if err != nil {
@@ -146,6 +144,7 @@ func (h *BeneficiariesHandler) AssignVaultBeneficiary(w http.ResponseWriter, r *
 	var req struct {
 		BeneficiaryID          string `json:"beneficiary_id"`
 		BeneficiaryCEKEnvelope string `json:"beneficiary_cek_envelope"`
+		Hint                   string `json:"hint"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respond.Error(w, apierr.ErrInvalidInput)
@@ -156,11 +155,27 @@ func (h *BeneficiariesHandler) AssignVaultBeneficiary(w http.ResponseWriter, r *
 		return
 	}
 
-	if err := h.svc.AssignToVault(r.Context(), vaultID, req.BeneficiaryID, userID, req.BeneficiaryCEKEnvelope); err != nil {
+	if err := h.svc.AssignToVault(r.Context(), vaultID, req.BeneficiaryID, userID, req.BeneficiaryCEKEnvelope, req.Hint); err != nil {
 		respond.Error(w, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, map[string]string{"status": "assigned"})
+}
+
+func (h *BeneficiariesHandler) UpdateHint(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Hint string `json:"hint"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respond.Error(w, apierr.ErrInvalidInput)
+		return
+	}
+	if err := h.svc.UpdateHint(r.Context(), chi.URLParam(r, "vaultID"), chi.URLParam(r, "beneficiaryID"),
+		middleware.UserIDFromContext(r.Context()), req.Hint); err != nil {
+		respond.Error(w, err)
+		return
+	}
+	respond.JSON(w, http.StatusOK, map[string]string{"status": "updated"})
 }
 
 func (h *BeneficiariesHandler) RemoveVaultBeneficiary(w http.ResponseWriter, r *http.Request) {

@@ -77,7 +77,7 @@ function ResetPasswordForm() {
       <div className="flex items-start gap-2.5 rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-3 mb-5">
         <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
         <p className="text-xs text-amber-800 leading-relaxed">
-          Resetting your password means your vault encryption keys will be re-derived. You&apos;ll need to re-enter any access keys you&apos;ve shared with beneficiaries after signing back in.
+          A new password does not open your existing vaults. After the reset, you need your 24-word recovery key to open them. The access keys of your beneficiaries do not change.
         </p>
       </div>
 

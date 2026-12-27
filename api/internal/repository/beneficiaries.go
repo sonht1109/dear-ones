@@ -14,6 +14,7 @@ type VaultBeneficiaryDetail struct {
 	ID                   string            `db:"id"                      json:"id"`
 	VaultID              string            `db:"vault_id"                json:"vault_id"`
 	BeneficiaryID        string            `db:"beneficiary_id"          json:"beneficiary_id"`
+	Hint                 string            `db:"hint"                    json:"hint"`
 	AdditionalDelayDays  int               `db:"additional_delay_days"   json:"additional_delay_days"`
 	CreatedAt            time.Time         `db:"created_at"              json:"created_at"`
 	BeneficiaryName      string            `db:"beneficiary_name"        json:"beneficiary_name"`
@@ -33,11 +34,11 @@ func (r *BeneficiaryRepo) Create(ctx context.Context, b *models.Beneficiary) err
 		INSERT INTO beneficiaries (
 			id, user_id, name, email, phone, relationship, notes_enc,
 			email_confirm_token, email_confirm_expires, verification_method,
-			secret_question_enc, secret_answer_hash, photo_data
+			photo_data
 		) VALUES (
 			:id, :user_id, :name, :email, :phone, :relationship, :notes_enc,
 			:email_confirm_token, :email_confirm_expires, :verification_method,
-			:secret_question_enc, :secret_answer_hash, :photo_data
+			:photo_data
 		)`, b)
 	return err
 }
@@ -88,8 +89,6 @@ func (r *BeneficiaryRepo) Update(ctx context.Context, b *models.Beneficiary) err
 			email_confirm_token = :email_confirm_token,
 			email_confirm_expires = :email_confirm_expires,
 			verification_method = :verification_method,
-			secret_question_enc = :secret_question_enc,
-			secret_answer_hash = :secret_answer_hash,
 			photo_data = :photo_data,
 			phone_verified = :phone_verified,
 			is_active = :is_active,
@@ -107,12 +106,23 @@ func (r *BeneficiaryRepo) Delete(ctx context.Context, id, userID string) error {
 
 func (r *BeneficiaryRepo) AssignToVault(ctx context.Context, vb *models.VaultBeneficiary) error {
 	_, err := r.db.NamedExecContext(ctx, `
-		INSERT INTO vault_beneficiaries (id, vault_id, beneficiary_id, beneficiary_cek_envelope, additional_delay_days)
-		VALUES (:id, :vault_id, :beneficiary_id, :beneficiary_cek_envelope, :additional_delay_days)
+		INSERT INTO vault_beneficiaries (id, vault_id, beneficiary_id, beneficiary_cek_envelope, hint)
+		VALUES (:id, :vault_id, :beneficiary_id, :beneficiary_cek_envelope, :hint)
 		ON CONFLICT (vault_id, beneficiary_id) DO UPDATE SET
 			beneficiary_cek_envelope = EXCLUDED.beneficiary_cek_envelope,
-			additional_delay_days = EXCLUDED.additional_delay_days`, vb)
+			hint = EXCLUDED.hint`, vb)
 	return err
+}
+
+func (r *BeneficiaryRepo) UpdateHint(ctx context.Context, vaultID, beneficiaryID, hint string) (bool, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE vault_beneficiaries SET hint = $3 WHERE vault_id = $1 AND beneficiary_id = $2`,
+		vaultID, beneficiaryID, hint)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 func (r *BeneficiaryRepo) RemoveFromVault(ctx context.Context, vaultID, beneficiaryID string) error {
@@ -132,7 +142,7 @@ func (r *BeneficiaryRepo) GetVaultAssignments(ctx context.Context, vaultID strin
 func (r *BeneficiaryRepo) GetVaultAssignmentsWithInfo(ctx context.Context, vaultID string) ([]*VaultBeneficiaryDetail, error) {
 	result := make([]*VaultBeneficiaryDetail, 0)
 	err := r.db.SelectContext(ctx, &result, `
-		SELECT vb.id, vb.vault_id, vb.beneficiary_id, vb.additional_delay_days, vb.created_at,
+		SELECT vb.id, vb.vault_id, vb.beneficiary_id, vb.hint, vb.additional_delay_days, vb.created_at,
 		       b.name AS beneficiary_name, b.email AS beneficiary_email, b.email_confirmed,
 		       b.photo_data AS beneficiary_photo_data,
 		       vb.tier, vb.tier_unlocked_at
@@ -149,12 +159,13 @@ type BeneficiaryVaultItem struct {
 	Name string  `db:"name" json:"name"`
 	Icon string  `db:"icon" json:"icon"`
 	Tier *string `db:"tier" json:"tier,omitempty"`
+	Hint string  `db:"hint" json:"hint"`
 }
 
 func (r *BeneficiaryRepo) GetVaultsByBeneficiary(ctx context.Context, beneficiaryID, userID string) ([]*BeneficiaryVaultItem, error) {
 	items := make([]*BeneficiaryVaultItem, 0)
 	err := r.db.SelectContext(ctx, &items, `
-		SELECT v.id, v.name, v.icon, vb.tier
+		SELECT v.id, v.name, v.icon, vb.tier, vb.hint
 		FROM vaults v
 		JOIN vault_beneficiaries vb ON vb.vault_id = v.id
 		WHERE vb.beneficiary_id = $1

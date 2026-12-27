@@ -48,6 +48,7 @@ import {
   PlusCircle,
 } from "lucide-react";
 import { api, APIError } from "@/lib/api";
+import { AccessKeyForm, MAX_HINT_LENGTH } from "@/components/access-key-form";
 import { Button } from "@/components/ui/button";
 import { Input, PasswordInput } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -617,6 +618,7 @@ export default function VaultDetailPage() {
         {showAssignBeneficiary && cek && (
           <AssignBeneficiaryForm
             vaultId={params.id}
+              vaultName={vault?.name ?? ""}
             cek={cek}
             onDone={() => {
               setShowAssignBeneficiary(false);
@@ -639,10 +641,11 @@ export default function VaultDetailPage() {
                 key={vb.beneficiary_id}
                 vaultBeneficiary={vb}
                 vaultId={params.id}
+                vaultName={vault?.name ?? ""}
                 cek={cek}
                 isCascading={vault?.access_mode === "cascading"}
                 onRemoved={() => queryClient.invalidateQueries({ queryKey: ["vault-beneficiaries", params.id] })}
-                onTierChanged={() => queryClient.invalidateQueries({ queryKey: ["vault-beneficiaries", params.id] })}
+                onChanged={() => queryClient.invalidateQueries({ queryKey: ["vault-beneficiaries", params.id] })}
               />
             ))}
           </div>
@@ -2008,11 +2011,13 @@ function AccessModeControl({ vault, onUpdated }: { vault: Vault; onUpdated: () =
 // ---- Assign beneficiary form ----
 function AssignBeneficiaryForm({
   vaultId,
+  vaultName,
   cek,
   onDone,
   onCancel,
 }: {
   vaultId: string;
+  vaultName: string;
   cek: Uint8Array;
   onDone: () => void;
   onCancel: () => void;
@@ -2031,26 +2036,17 @@ function AssignBeneficiaryForm({
   const available = beneficiaries?.filter((b) => !assignedIds.has(b.id)) ?? [];
 
   const [selectedId, setSelectedId] = useState("");
-  const [accessKey, setAccessKey] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+  const selected = available.find((b) => b.id === selectedId);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedId || !accessKey.trim()) return;
-    setIsLoading(true);
-    try {
-      const envelope = await wrapCEKForBeneficiary(cek, accessKey.trim());
-      await api.assignBeneficiaryToVault(vaultId, {
-        beneficiary_id: selectedId,
-        beneficiary_cek_envelope: envelope,
-      });
-      toast({ title: "Access granted", variant: "success" });
-      onDone();
-    } catch (err) {
-      toast({ title: err instanceof APIError ? err.message : "Failed to grant access", variant: "destructive" });
-    } finally {
-      setIsLoading(false);
-    }
+  const handleGrant = async (accessKey: string, hint: string) => {
+    const envelope = await wrapCEKForBeneficiary(cek, accessKey);
+    await api.assignBeneficiaryToVault(vaultId, {
+      beneficiary_id: selectedId,
+      beneficiary_cek_envelope: envelope,
+      hint,
+    });
+    toast({ title: "Access granted", variant: "success" });
+    onDone();
   };
 
   return (
@@ -2060,7 +2056,7 @@ function AssignBeneficiaryForm({
         <p className="text-xs text-text-muted mb-4">
           Choose a beneficiary and set an access key. Share the access key with them directly — it&apos;s never stored on our servers.
         </p>
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <div className="space-y-3">
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-text-secondary">Beneficiary</label>
             <select
@@ -2084,24 +2080,14 @@ function AssignBeneficiaryForm({
               </p>
             )}
           </div>
-          <Input
-            label="Access key"
-            type="text"
-            placeholder="e.g. a word or phrase you share with them privately"
-            value={accessKey}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAccessKey(e.target.value)}
-            required
+          <AccessKeyForm
+            submitLabel="Grant access"
+            about={[selected?.name ?? "", selected?.email ?? "", vaultName]}
+            disabled={!selectedId}
+            onSubmit={handleGrant}
+            onCancel={onCancel}
           />
-          <p className="text-xs text-text-muted -mt-1">
-            This key is used to encrypt their copy of the vault key. Remember to share it with them out-of-band (in person, Signal, etc.).
-          </p>
-          <div className="flex gap-2 justify-end pt-1">
-            <Button type="button" variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
-            <Button type="submit" size="sm" loading={isLoading} disabled={!selectedId || !accessKey.trim()}>
-              Grant access
-            </Button>
-          </div>
-        </form>
+        </div>
       </CardContent>
     </Card>
   );
@@ -2112,6 +2098,7 @@ type VaultBeneficiaryInfo = {
   id: string;
   vault_id: string;
   beneficiary_id: string;
+  hint: string;
   additional_delay_days: number;
   created_at: string;
   beneficiary_name: string;
@@ -2137,21 +2124,22 @@ const TIER_COLORS: Record<string, string> = {
 function VaultBeneficiaryRow({
   vaultBeneficiary: vb,
   vaultId,
+  vaultName,
   cek,
   isCascading,
   onRemoved,
-  onTierChanged,
+  onChanged,
 }: {
   vaultBeneficiary: VaultBeneficiaryInfo;
   vaultId: string;
+  vaultName: string;
   cek: Uint8Array | null;
   isCascading: boolean;
   onRemoved: () => void;
-  onTierChanged: () => void;
+  onChanged: () => void;
 }) {
   const [rekey, setRekey] = useState(false);
-  const [newKey, setNewKey] = useState("");
-  const [rekeyLoading, setRekeyLoading] = useState(false);
+  const [hintDraft, setHintDraft] = useState<string | null>(null);
   const [tierLoading, setTierLoading] = useState(false);
 
   const removeMutation = useMutation({
@@ -2165,32 +2153,24 @@ function VaultBeneficiaryRow({
     },
   });
 
-  const handleRekey = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!cek || !newKey.trim()) return;
-    setRekeyLoading(true);
-    try {
-      const envelope = await wrapCEKForBeneficiary(cek, newKey.trim());
-      await api.assignBeneficiaryToVault(vaultId, {
-        beneficiary_id: vb.beneficiary_id,
-        beneficiary_cek_envelope: envelope,
-      });
-      toast({ title: "Access key updated", variant: "success" });
-      setRekey(false);
-      setNewKey("");
-    } catch (err) {
-      toast({ title: err instanceof APIError ? err.message : "Failed to update key", variant: "destructive" });
-    } finally {
-      setRekeyLoading(false);
-    }
-  };
+  const hintMutation = useMutation({
+    mutationFn: (hint: string) => api.updateBeneficiaryHint(vaultId, vb.beneficiary_id, hint),
+    onSuccess: () => {
+      toast({ title: "Hint updated", variant: "success" });
+      setHintDraft(null);
+      onChanged();
+    },
+    onError: (err) => {
+      toast({ title: err instanceof APIError ? err.message : "Failed to update the hint", variant: "destructive" });
+    },
+  });
 
   const handleTierChange = async (tier: "primary" | "secondary" | "tertiary" | null) => {
     setTierLoading(true);
     try {
       await api.setBeneficiaryTier(vaultId, vb.beneficiary_id, { tier });
       toast({ title: tier ? `Set to ${TIER_LABELS[tier]}` : "Tier cleared", variant: "success" });
-      onTierChanged();
+      onChanged();
     } catch (err) {
       toast({ title: err instanceof APIError ? err.message : "Failed to set tier", variant: "destructive" });
     } finally {
@@ -2233,7 +2213,7 @@ function VaultBeneficiaryRow({
             variant="ghost"
             className="h-8 w-8 text-text-muted hover:text-text-primary"
             title="Change access key"
-            onClick={() => setRekey((v) => !v)}
+            onClick={() => { setRekey((v) => !v); setHintDraft(null); }}
           >
             <Key className="h-3.5 w-3.5" />
           </Button>
@@ -2253,24 +2233,58 @@ function VaultBeneficiaryRow({
           </Button>
         </div>
       </div>
+      {!rekey && (
+        <div className="border-t border-border px-4 py-2.5 bg-surface-muted/30">
+          {hintDraft === null ? (
+            <div className="flex items-center gap-2">
+              <p className="text-xs text-text-muted truncate">{vb.hint ? `Hint: ${vb.hint}` : "No hint"}</p>
+              <button className="text-xs text-primary hover:underline flex-shrink-0" onClick={() => setHintDraft(vb.hint)}>
+                {vb.hint ? "Edit hint" : "Add hint"}
+              </button>
+            </div>
+          ) : (
+            <form
+              className="space-y-2"
+              onSubmit={(e) => { e.preventDefault(); hintMutation.mutate(hintDraft); }}
+            >
+              <Input
+                id={`hint-${vb.id}`}
+                label="Hint"
+                maxLength={MAX_HINT_LENGTH}
+                value={hintDraft}
+                onChange={(e) => setHintDraft(e.target.value)}
+                hint="It is not encrypted, so do not write the key here. The access key does not change."
+                autoFocus
+              />
+              <div className="flex gap-2 justify-end">
+                <Button type="button" size="sm" variant="ghost" onClick={() => setHintDraft(null)}>Cancel</Button>
+                <Button type="submit" size="sm" loading={hintMutation.isPending}>Save hint</Button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
       {rekey && cek && (
-        <form onSubmit={handleRekey} className="border-t border-border px-4 py-3 bg-surface-muted/50 flex gap-2 items-end">
-          <div className="flex-1">
-            <Input
-              label="New access key"
-              type="text"
-              placeholder="New key to share with beneficiary"
-              value={newKey}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewKey(e.target.value)}
-            />
-          </div>
-          <Button type="submit" size="sm" loading={rekeyLoading} disabled={!newKey.trim()} className="mb-0.5">
-            Update
-          </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => { setRekey(false); setNewKey(""); }} className="mb-0.5">
-            Cancel
-          </Button>
-        </form>
+        <div className="border-t border-border px-4 py-3 bg-surface-muted/50">
+          <p className="text-xs text-text-muted mb-3">The old key stops working when you save the new one.</p>
+          <AccessKeyForm
+            submitLabel="Update key"
+            initialHint={vb.hint}
+            about={[vb.beneficiary_name, vb.beneficiary_email, vaultName]}
+            onCancel={() => setRekey(false)}
+            onSubmit={async (accessKey, hint) => {
+              const envelope = await wrapCEKForBeneficiary(cek, accessKey);
+              await api.assignBeneficiaryToVault(vaultId, {
+                beneficiary_id: vb.beneficiary_id,
+                beneficiary_cek_envelope: envelope,
+                hint,
+              });
+              toast({ title: "Access key updated", variant: "success" });
+              setRekey(false);
+              onChanged();
+            }}
+          />
+        </div>
       )}
       {isCascading && (
         <div className="border-t border-border px-4 py-2.5 bg-surface-muted/30 flex items-center gap-2 flex-wrap">

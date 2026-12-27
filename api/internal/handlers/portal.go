@@ -24,9 +24,7 @@ type PortalHandler struct {
 // Verify handles beneficiary identity verification before granting portal access.
 func (h *PortalHandler) Verify(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Token        string `json:"token"`
-		SecretAnswer string `json:"secret_answer"`
-		OTPCode      string `json:"otp_code"`
+		Token string `json:"token"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respond.Error(w, apierr.ErrInvalidInput)
@@ -45,19 +43,17 @@ func (h *PortalHandler) Verify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Resolve the secret question hint (if set) to show on the unlock form
-	secretQuestion := ""
+	// The hint is only a help. The recipient can open the vault without it.
+	hint := ""
 	if vb, err := h.svcs.Beneficiaries.GetVaultBeneficiary(r.Context(), dt.VaultBeneficiaryID); err == nil && vb != nil {
-		if b, err := h.svcs.Beneficiaries.GetBeneficiaryByID(r.Context(), vb.BeneficiaryID); err == nil && b != nil && b.SecretQuestionEnc.Valid {
-			secretQuestion = b.SecretQuestionEnc.String
-		}
+		hint = vb.Hint
 	}
 
 	if dt.IsVerified {
 		respond.JSON(w, http.StatusOK, map[string]interface{}{
 			"verified":        true,
 			"access_token":    req.Token,
-			"secret_question": secretQuestion,
+			"hint":            hint,
 		})
 		return
 	}
@@ -70,7 +66,7 @@ func (h *PortalHandler) Verify(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, map[string]interface{}{
 		"verified":        true,
 		"access_token":    req.Token,
-		"secret_question": secretQuestion,
+		"hint":            hint,
 	})
 }
 

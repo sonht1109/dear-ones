@@ -2,12 +2,21 @@ package services
 
 import (
 	"context"
+	"net/http"
+	"regexp"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/ps-vault/ps-vault/internal/apierr"
 	"github.com/ps-vault/ps-vault/internal/models"
 	"github.com/ps-vault/ps-vault/internal/repository"
 )
+
+const maxHintLength = 200
+
+// The format is version, salt (16 bytes, hex) and the encrypted vault key (72 bytes, base64url).
+var accessKeyEnvelope = regexp.MustCompile(`^v1\.[0-9a-f]{32}\.[A-Za-z0-9_-]{96}$`)
 
 // GetDeliveryToken retrieves a delivery token by its hash.
 func (s *BeneficiaryService) GetDeliveryToken(ctx context.Context, tokenHash string) (*models.DeliveryToken, error) {
@@ -24,15 +33,6 @@ func (s *BeneficiaryService) VerifyDeliveryToken(ctx context.Context, tokenID, i
 		return apierr.ErrInternal
 	}
 	return nil
-}
-
-// GetBeneficiaryByID retrieves a beneficiary by ID (no ownership check — for internal/portal use only).
-func (s *BeneficiaryService) GetBeneficiaryByID(ctx context.Context, id string) (*models.Beneficiary, error) {
-	b, err := s.repos.Beneficiaries.GetByID(ctx, id)
-	if err != nil {
-		return nil, apierr.ErrInternal
-	}
-	return b, nil
 }
 
 // GetVaultBeneficiary retrieves a vault-beneficiary assignment by ID.
@@ -77,7 +77,14 @@ func (s *BeneficiaryService) GetVaultsByBeneficiary(ctx context.Context, benefic
 }
 
 // AssignToVault assigns a beneficiary to a vault with their CEK envelope.
-func (s *BeneficiaryService) AssignToVault(ctx context.Context, vaultID, beneficiaryID, userID, cekEnvelope string) error {
+func (s *BeneficiaryService) AssignToVault(ctx context.Context, vaultID, beneficiaryID, userID, cekEnvelope, hint string) error {
+	if !accessKeyEnvelope.MatchString(cekEnvelope) {
+		return apierr.New(http.StatusBadRequest, "invalid_envelope", "The access key data is not valid. Reload the page and try again.")
+	}
+	hint, err := cleanHint(hint)
+	if err != nil {
+		return err
+	}
 	vault, err := s.repos.Vaults.GetByIDAndUser(ctx, vaultID, userID)
 	if err != nil {
 		return apierr.ErrInternal
@@ -97,7 +104,39 @@ func (s *BeneficiaryService) AssignToVault(ctx context.Context, vaultID, benefic
 		VaultID:                vaultID,
 		BeneficiaryID:          beneficiaryID,
 		BeneficiaryCEKEnvelope: cekEnvelope,
+		Hint:                   hint,
 	})
+}
+
+// UpdateHint changes the hint and keeps the access key.
+func (s *BeneficiaryService) UpdateHint(ctx context.Context, vaultID, beneficiaryID, userID, hint string) error {
+	hint, err := cleanHint(hint)
+	if err != nil {
+		return err
+	}
+	vault, err := s.repos.Vaults.GetByIDAndUser(ctx, vaultID, userID)
+	if err != nil {
+		return apierr.ErrInternal
+	}
+	if vault == nil {
+		return apierr.ErrNotFound
+	}
+	found, err := s.repos.Beneficiaries.UpdateHint(ctx, vaultID, beneficiaryID, hint)
+	if err != nil {
+		return apierr.ErrInternal
+	}
+	if !found {
+		return apierr.ErrNotFound
+	}
+	return nil
+}
+
+func cleanHint(hint string) (string, error) {
+	hint = strings.TrimSpace(hint)
+	if utf8.RuneCountInString(hint) > maxHintLength {
+		return "", apierr.New(http.StatusBadRequest, "hint_too_long", "The hint can have at most 200 characters")
+	}
+	return hint, nil
 }
 
 // RemoveFromVault removes a beneficiary from a vault (verifies vault ownership).
