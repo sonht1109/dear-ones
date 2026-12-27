@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_APP_NAME } from "@/lib/brand";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -27,7 +28,7 @@ import { Input, PasswordInput, PasswordStrengthMeter, NumberInput } from "@/comp
 import {
   getMEK,
   storeMEK,
-  deriveKEK,
+  derivePasswordKeys,
   wrapMEK,
   getCryptoSession,
   storeCryptoSession,
@@ -367,10 +368,10 @@ function SwitchSection() {
                 <div>
                   <p className="text-sm font-medium text-text-primary">Test your switch</p>
                   <p className="text-xs text-text-muted mt-0.5">
-                    Dry-runs all 5 stages using your current settings — reminder 1, reminder 2, final warning, trigger, and abort. Emails and push notifications go to you only. Your timer and status are not affected.
+                    Dry-runs all 5 stages using your current settings — reminder 1, reminder 2, final warning, trigger, and abort. Emails go to you only. Your timer and status are not affected.
                   </p>
                   <p className="text-xs text-text-muted mt-1">
-                    Tests: email delivery, template rendering, one-click check-in links, and push notifications. Does not test timing queries or beneficiary delivery.
+                    Tests: email delivery, template rendering, and one-click check-in links. Does not test timing queries or beneficiary delivery.
                   </p>
                 </div>
                 <Button
@@ -379,7 +380,7 @@ function SwitchSection() {
                   className="flex-shrink-0"
                   loading={testMutation.isPending}
                   onClick={() => {
-                    if (window.confirm("Run a full switch test? You'll receive 5 [TEST] emails and push notifications — one for each stage. Your switch state and timer will not change.")) {
+                    if (window.confirm("Run a full switch test? You'll receive 5 [TEST] emails — one for each stage. Your switch state and timer will not change.")) {
                       testMutation.mutate();
                     }
                   }}
@@ -535,7 +536,7 @@ function PauseForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
 
   const mutation = useMutation({
     mutationFn: (data: { resume_at?: string }) =>
-      api.pauseSwitch(data.resume_at ? { resume_at: data.resume_at } : {}),
+      api.pauseSwitch(data.resume_at ? { resume_at: new Date(data.resume_at).toISOString() } : {}),
     onSuccess: () => {
       toast({ title: "Switch paused", variant: "default" });
       onDone();
@@ -555,7 +556,7 @@ function PauseForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
         <Input
           label="Resume date (optional)"
           type="datetime-local"
-          hint="Leave blank to pause indefinitely"
+          hint="Leave blank to pause for the maximum time. The switch then starts again automatically."
           {...register("resume_at")}
         />
         <div className="flex gap-2">
@@ -978,13 +979,18 @@ function ChangeEmailForm({
   });
 
   const mutation = useMutation({
-    mutationFn: (data: ChangeEmailFormValues) => api.changeEmail(data.new_email, data.current_password),
+    mutationFn: async (data: ChangeEmailFormValues) => {
+      const session = getCryptoSession();
+      if (!session) throw new Error("Session expired. Please sign in again.");
+      const { authKey } = await derivePasswordKeys(data.current_password, session.mekSalt, JSON.parse(session.argon2Params));
+      return api.changeEmail(data.new_email, authKey);
+    },
     onSuccess: () => {
       setSent(true);
       reset();
     },
     onError: (err) => {
-      toast({ title: err instanceof APIError ? err.message : "Failed to request email change", variant: "destructive" });
+      toast({ title: err instanceof Error ? err.message : "Failed to request email change", variant: "destructive" });
     },
   });
 
@@ -1064,15 +1070,15 @@ function ChangePasswordForm() {
       const session = getCryptoSession();
       if (!session) throw new Error("Session expired. Please sign in again.");
 
-      // Derive new KEK from the new password (same mek_salt — it never rotates)
+      // The salt stays the same, so the other devices can still find it.
       const params: Argon2Params = JSON.parse(session.argon2Params);
-      const newKek = await deriveKEK(data.new_password, session.mekSalt, params);
+      const currentKeys = await derivePasswordKeys(data.current_password, session.mekSalt, params);
+      const newKeys = await derivePasswordKeys(data.new_password, session.mekSalt, params);
 
       // Re-wrap the MEK with the new KEK — vault CEK envelopes are unchanged
-      const newMEKEnvelope = await wrapMEK(mek, newKek);
+      const newMEKEnvelope = await wrapMEK(mek, newKeys.kek);
 
-      // Send new password + new mek_envelope to server
-      await api.changePassword(data.current_password, data.new_password, newMEKEnvelope);
+      await api.changePassword(currentKeys.authKey, newKeys.authKey, newMEKEnvelope);
 
       // Update session storage with new envelope
       storeMEK(mek);
@@ -1288,7 +1294,7 @@ function PasskeysSection() {
 // ---- Recovery Key Section ----
 function RecoveryKeySection() {
   const { data: branding } = useQuery({ queryKey: ["branding"], queryFn: () => api.getBranding(), staleTime: Infinity });
-  const appName = branding?.app_name || "P.S. Vault";
+  const appName = branding?.app_name || DEFAULT_APP_NAME;
   const [step, setStep] = useState<"idle" | "show" | "confirm" | "done">("idle");
   const [mnemonic, setMnemonic] = useState<string>("");
   const [showMnemonic, setShowMnemonic] = useState(false);

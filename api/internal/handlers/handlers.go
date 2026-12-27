@@ -16,12 +16,9 @@ type Handlers struct {
 	Switch          *SwitchHandler
 	Files           *FilesHandler
 	Portal          *PortalHandler
-	DeathReport         *DeathReportHandler
 	BeneficiaryAccess   *BeneficiaryAccessHandler
 	Admin           *AdminHandler
 	Health          *HealthHandler
-	Push            *PushHandler
-	WellKnown       *WellKnownHandler
 	Passkeys        *PasskeysHandler
 }
 
@@ -36,12 +33,9 @@ func New(cfg *config.Config, svcs *services.Services) *Handlers {
 		Switch:          &SwitchHandler{svc: svcs.Switch},
 		Files:           &FilesHandler{cfg: cfg, svc: svcs.Files, vaultSvc: svcs.Vaults},
 		Portal:          &PortalHandler{cfg: cfg, svcs: svcs},
-		DeathReport:         &DeathReportHandler{cfg: cfg, svcs: svcs},
 		BeneficiaryAccess:   &BeneficiaryAccessHandler{svcs: svcs},
 		Admin:           &AdminHandler{svc: svcs.Admin},
 		Health:          &HealthHandler{},
-		Push:            &PushHandler{svc: svcs.Push},
-		WellKnown:       &WellKnownHandler{cfg: cfg},
 		Passkeys:        &PasskeysHandler{cfg: cfg, waSvc: svcs.WebAuthn, authSvc: svcs.Auth},
 	}
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_APP_NAME } from "@/lib/brand";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -11,7 +12,6 @@ import {
   Settings,
   LogOut,
   ShieldEllipsis,
-  ArrowDownToLine,
   ShieldAlert,
   Sun,
   Moon,
@@ -28,7 +28,6 @@ const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/vaults", label: "Vaults", icon: Vault },
   { href: "/contacts", label: "Contacts", icon: Users },
-  { href: "/import", label: "Import", icon: ArrowDownToLine },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -45,7 +44,7 @@ export function Sidebar() {
     queryFn: () => api.getBranding(),
     staleTime: Infinity,
   });
-  const appName = branding?.app_name || "P.S. Vault";
+  const appName = branding?.app_name || DEFAULT_APP_NAME;
 
   return (
     <aside className="flex h-full w-60 flex-col border-r border-border bg-surface">
@@ -54,7 +53,7 @@ export function Sidebar() {
         {branding?.app_name ? (
           <ShieldEllipsis className="h-5 w-5 text-primary" aria-hidden />
         ) : (
-          <img src="/logo.png" alt={appName} className="h-9 w-9 rounded-md" />
+          <img src="/logo.svg" alt={appName} className="h-9 w-9 rounded-md" />
         )}
         <span className="text-base font-semibold text-text-primary">{appName}</span>
       </div>
@@ -148,7 +147,6 @@ export function MobileNav() {
   ];
 
   const moreItems = [
-    { href: "/import", label: "Import", icon: ArrowDownToLine },
     ...(user?.role === "admin" ? [adminNavItem] : []),
   ];
 

@@ -209,6 +209,22 @@ const emailTemplates = `
 </div></body></html>
 {{end}}
 
+{{define "recover_account_subject"}}Recover your account — {{index . "app_name"}}{{end}}
+{{define "recover_account_body"}}
+<!DOCTYPE html><html><body style="font-family:Inter,sans-serif;background:#F9F8F6;padding:40px 0;">
+<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:40px;box-shadow:0 1px 4px rgba(0,0,0,.06);">
+  <h1 style="color:#1e1e1e;font-size:22px;font-weight:600;margin-bottom:8px;">Recover your account</h1>
+  <p style="color:#555;font-size:15px;line-height:1.6;">Hi {{index . "display_name"}},</p>
+  <p style="color:#555;font-size:15px;line-height:1.6;">We received a request to recover your {{index . "app_name"}} account. Have your 24-word recovery key ready, then click the button below to choose a new password.</p>
+  <div style="text-align:center;margin:32px 0;">
+    <a href="{{index . "recover_url"}}" style="background:#3b82f6;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-size:15px;font-weight:500;display:inline-block;">Recover My Account</a>
+  </div>
+  <p style="color:#888;font-size:13px;">This link expires in 24 hours. We never ask for your recovery key by email. If you did not request this, you can safely ignore this email.</p>
+  <hr style="border:none;border-top:1px solid #eee;margin:24px 0;">
+  <p style="color:#aaa;font-size:12px;text-align:center;">{{index . "app_name"}}</p>
+</div></body></html>
+{{end}}
+
 {{define "beneficiary_added_subject"}}You've been added as a beneficiary{{end}}
 {{define "beneficiary_added_body"}}
 <!DOCTYPE html><html><body style="font-family:Inter,sans-serif;background:#F9F8F6;padding:40px 0;">
@@ -301,121 +317,6 @@ const emailTemplates = `
     <a href="{{index . "link"}}" style="background:#3b82f6;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-size:15px;font-weight:500;display:inline-block;">View My Status</a>
   </div>
   <p style="color:#888;font-size:13px;">This link expires in 30 minutes and can only be used once. If you did not request this, you can safely ignore this email.</p>
-  <hr style="border:none;border-top:1px solid #eee;margin:24px 0;">
-  <p style="color:#aaa;font-size:12px;text-align:center;">{{index . "app_name"}}</p>
-</div></body></html>
-{{end}}
-
-{{define "death_report_magic_link_subject"}}Your verification link — report a passing{{end}}
-{{define "death_report_magic_link_body"}}
-<!DOCTYPE html><html><body style="font-family:Inter,sans-serif;background:#F9F8F6;padding:40px 0;">
-<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:40px;box-shadow:0 1px 4px rgba(0,0,0,.06);">
-  <h1 style="color:#1e1e1e;font-size:22px;font-weight:600;margin-bottom:8px;">Report a passing for {{index . "owner_name"}}</h1>
-  <p style="color:#555;font-size:15px;line-height:1.6;">You requested a link to report the passing of <strong>{{index . "owner_name"}}</strong> in {{index . "app_name"}}. Click the button below to continue.</p>
-  <div style="text-align:center;margin:32px 0;">
-    <a href="{{index . "link"}}" style="background:#3b82f6;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-size:15px;font-weight:500;display:inline-block;">Continue Report</a>
-  </div>
-  <p style="color:#888;font-size:13px;">This link expires in 30 minutes. If you did not request this, you can safely ignore this email.</p>
-  <hr style="border:none;border-top:1px solid #eee;margin:24px 0;">
-  <p style="color:#aaa;font-size:12px;text-align:center;">{{index . "app_name"}}</p>
-</div></body></html>
-{{end}}
-
-{{define "death_report_cleared_subject"}}Death report cleared — your check-in confirmed you're okay{{end}}
-{{define "death_report_cleared_body"}}
-<!DOCTYPE html><html><body style="font-family:Inter,sans-serif;background:#F9F8F6;padding:40px 0;">
-<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:40px;box-shadow:0 1px 4px rgba(0,0,0,.06);border-left:4px solid #22c55e;">
-  <h1 style="color:#1e1e1e;font-size:22px;font-weight:600;margin-bottom:8px;">Death report cleared</h1>
-  <p style="color:#555;font-size:15px;line-height:1.6;">Hi {{index . "display_name"}},</p>
-  <p style="color:#555;font-size:15px;line-height:1.6;">A death report filed by <strong>{{index . "reporter_name"}}</strong> has been automatically cleared because you checked in to {{index . "app_name"}}. No vault access was granted.</p>
-  <p style="color:#888;font-size:13px;">If you did not expect this report, no action is needed — you're all set.</p>
-  <hr style="border:none;border-top:1px solid #eee;margin:24px 0;">
-  <p style="color:#aaa;font-size:12px;text-align:center;">{{index . "app_name"}}</p>
-</div></body></html>
-{{end}}
-
-{{define "death_report_dismissed_subject"}}Update: the vault owner has confirmed they're okay{{end}}
-{{define "death_report_dismissed_body"}}
-<!DOCTYPE html><html><body style="font-family:Inter,sans-serif;background:#F9F8F6;padding:40px 0;">
-<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:40px;box-shadow:0 1px 4px rgba(0,0,0,.06);border-left:4px solid #22c55e;">
-  <h1 style="color:#1e1e1e;font-size:22px;font-weight:600;margin-bottom:8px;">Good news — they're okay</h1>
-  <p style="color:#555;font-size:15px;line-height:1.6;">The vault owner has confirmed they are alive and well. The report you submitted has been dismissed and no access has been granted.</p>
-  <p style="color:#888;font-size:13px;">Thank you for looking out for them. If you have concerns, please reach out to them directly.</p>
-  <hr style="border:none;border-top:1px solid #eee;margin:24px 0;">
-  <p style="color:#aaa;font-size:12px;text-align:center;">{{index . "app_name"}}</p>
-</div></body></html>
-{{end}}
-
-{{define "death_report_trusted_verify_subject"}}Action required: you can help verify {{index . "owner_name"}} is okay{{end}}
-{{define "death_report_trusted_verify_body"}}
-<!DOCTYPE html><html><body style="font-family:Inter,sans-serif;background:#F9F8F6;padding:40px 0;">
-<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:40px;box-shadow:0 1px 4px rgba(0,0,0,.06);border-left:4px solid #3b82f6;">
-  <h1 style="color:#1e1e1e;font-size:22px;font-weight:600;margin-bottom:8px;">A passing has been reported — can you help?</h1>
-  <p style="color:#555;font-size:15px;line-height:1.6;">Hi {{index . "contact_name"}},</p>
-  <p style="color:#555;font-size:15px;line-height:1.6;"><strong>{{index . "reporter_name"}}</strong> has filed a report that <strong>{{index . "owner_name"}}</strong> has passed away. As a trusted contact, you have the ability to dismiss this report if you know they are alive and well.</p>
-  <p style="color:#555;font-size:15px;line-height:1.6;">{{index . "owner_name"}} has until <strong>{{index . "deadline"}}</strong> to respond directly. If you know they are okay, you can dismiss this report now:</p>
-  <div style="text-align:center;margin:32px 0;">
-    <a href="{{index . "action_url"}}" style="background:#3b82f6;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-size:15px;font-weight:500;display:inline-block;">They're Okay — Dismiss This Report</a>
-  </div>
-  <p style="color:#888;font-size:13px;">Only dismiss if you have direct knowledge they are alive and well.</p>
-  <hr style="border:none;border-top:1px solid #eee;margin:24px 0;">
-  <p style="color:#aaa;font-size:12px;text-align:center;">{{index . "app_name"}}</p>
-</div></body></html>
-{{end}}
-
-{{define "death_report_trusted_corroborate_subject"}}A passing has been reported — your confirmation is requested{{end}}
-{{define "death_report_trusted_corroborate_body"}}
-<!DOCTYPE html><html><body style="font-family:Inter,sans-serif;background:#F9F8F6;padding:40px 0;">
-<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:40px;box-shadow:0 1px 4px rgba(0,0,0,.06);border-left:4px solid #f59e0b;">
-  <h1 style="color:#1e1e1e;font-size:22px;font-weight:600;margin-bottom:8px;">Can you confirm this report?</h1>
-  <p style="color:#555;font-size:15px;line-height:1.6;">Hi {{index . "contact_name"}},</p>
-  <p style="color:#555;font-size:15px;line-height:1.6;"><strong>{{index . "reporter_name"}}</strong> has reported that <strong>{{index . "owner_name"}}</strong> has passed away. As a trusted contact, you can corroborate this report if you believe it to be true.</p>
-  <p style="color:#555;font-size:15px;line-height:1.6;">Confirming will shorten the response window. {{index . "owner_name"}} has until <strong>{{index . "deadline"}}</strong> to respond directly.</p>
-  <div style="text-align:center;margin:32px 0;">
-    <a href="{{index . "action_url"}}" style="background:#f59e0b;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-size:15px;font-weight:500;display:inline-block;">Confirm This Report</a>
-  </div>
-  <p style="color:#888;font-size:13px;">Only confirm if you have direct knowledge of the passing. This action cannot be undone.</p>
-  <hr style="border:none;border-top:1px solid #eee;margin:24px 0;">
-  <p style="color:#aaa;font-size:12px;text-align:center;">{{index . "app_name"}}</p>
-</div></body></html>
-{{end}}
-
-{{define "death_report_trusted_cleared_subject"}}A trusted contact has confirmed you're okay{{end}}
-{{define "death_report_trusted_cleared_body"}}
-<!DOCTYPE html><html><body style="font-family:Inter,sans-serif;background:#F9F8F6;padding:40px 0;">
-<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:40px;box-shadow:0 1px 4px rgba(0,0,0,.06);border-left:4px solid #22c55e;">
-  <h1 style="color:#1e1e1e;font-size:22px;font-weight:600;margin-bottom:8px;">Death report dismissed</h1>
-  <p style="color:#555;font-size:15px;line-height:1.6;">Hi {{index . "display_name"}},</p>
-  <p style="color:#555;font-size:15px;line-height:1.6;">A death report filed against your account has been dismissed by your trusted contact <strong>{{index . "contact_name"}}</strong>, who confirmed you are alive and well. No vault access was granted and your check-in timer has been reset.</p>
-  <p style="color:#888;font-size:13px;">If you did not expect this, sign in to review your account activity.</p>
-  <hr style="border:none;border-top:1px solid #eee;margin:24px 0;">
-  <p style="color:#aaa;font-size:12px;text-align:center;">{{index . "app_name"}}</p>
-</div></body></html>
-{{end}}
-
-{{define "death_report_corroborated_subject"}}A trusted contact has confirmed the report of your passing{{end}}
-{{define "death_report_corroborated_body"}}
-<!DOCTYPE html><html><body style="font-family:Inter,sans-serif;background:#F9F8F6;padding:40px 0;">
-<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:40px;box-shadow:0 1px 4px rgba(0,0,0,.06);border-left:4px solid #f59e0b;">
-  <h1 style="color:#1e1e1e;font-size:22px;font-weight:600;">If you're reading this, please act now.</h1>
-  <p style="color:#555;font-size:15px;line-height:1.6;">Hi {{index . "display_name"}},</p>
-  <p style="color:#555;font-size:15px;line-height:1.6;">Your trusted contact <strong>{{index . "contact_name"}}</strong> has corroborated a death report filed against your account. The response window has been shortened — sign in immediately to dismiss this report.</p>
-  <hr style="border:none;border-top:1px solid #eee;margin:24px 0;">
-  <p style="color:#aaa;font-size:12px;text-align:center;">{{index . "app_name"}}</p>
-</div></body></html>
-{{end}}
-
-{{define "death_report_owner_subject"}}Someone has reported your passing — please respond{{end}}
-{{define "death_report_owner_body"}}
-<!DOCTYPE html><html><body style="font-family:Inter,sans-serif;background:#F9F8F6;padding:40px 0;">
-<div style="max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:40px;box-shadow:0 1px 4px rgba(0,0,0,.06);border-left:4px solid #f59e0b;">
-  <h1 style="color:#1e1e1e;font-size:22px;font-weight:600;">If you're reading this, please let us know you're okay.</h1>
-  <p style="color:#555;font-size:15px;line-height:1.6;">Hi {{index . "display_name"}},</p>
-  <p style="color:#555;font-size:15px;line-height:1.6;"><strong>{{index . "reporter_name"}}</strong> has reported your passing and is requesting access to your vaults. If you are reading this, please click below immediately to let your contacts know you're okay.</p>
-  <p style="color:#555;font-size:15px;line-height:1.6;">You have until <strong>{{index . "response_deadline"}}</strong> to respond.</p>
-  <div style="text-align:center;margin:32px 0;">
-    <a href="{{index . "verify_url"}}" style="background:#3b82f6;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-size:15px;font-weight:500;display:inline-block;">I'm Okay — Dismiss This Report</a>
-  </div>
   <hr style="border:none;border-top:1px solid #eee;margin:24px 0;">
   <p style="color:#aaa;font-size:12px;text-align:center;">{{index . "app_name"}}</p>
 </div></body></html>

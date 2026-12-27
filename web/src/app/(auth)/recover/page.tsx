@@ -14,7 +14,7 @@ import { api, APIError } from "@/lib/api";
 import {
   validateRecoveryMnemonic,
   unwrapMEKWithRecoveryKey,
-  deriveKEK,
+  derivePasswordKeys,
   wrapMEK,
 } from "@/lib/crypto";
 import type { Argon2Params } from "@/types";
@@ -152,11 +152,11 @@ function SetNewPassword({ token }: { token: string }) {
 
       // 3. Derive new KEK from the new password, re-wrap the MEK
       const params: Argon2Params = JSON.parse(argon2_params);
-      const newKek = await deriveKEK(data.password, mek_salt, params);
-      const newMEKEnvelope = await wrapMEK(mek, newKek);
+      const newKeys = await derivePasswordKeys(data.password, mek_salt, params);
+      const newMEKEnvelope = await wrapMEK(mek, newKeys.kek);
 
       // 4. Submit new password + re-wrapped MEK envelope to server
-      await api.recoverComplete(token, data.password, newMEKEnvelope);
+      await api.recoverComplete(token, newKeys.authKey, newMEKEnvelope);
 
       setDone(true);
     } catch (err) {

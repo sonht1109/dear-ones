@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"regexp"
 	"time"
 
 	"github.com/ps-vault/ps-vault/internal/apierr"
@@ -20,34 +21,37 @@ type AuthHandler struct {
 	svc *services.AuthService
 }
 
+var authKeyPattern = regexp.MustCompile("^[0-9a-f]{64}$")
+
+var errInvalidAuthKey = apierr.New(http.StatusBadRequest, "invalid_auth_key",
+	"The login data is not valid. Reload the page and try again.")
+
+// validAuthKey makes sure that a client sends a derived key and not the password.
+func validAuthKey(key string) bool {
+	return authKeyPattern.MatchString(key)
+}
+
 type registerRequest struct {
 	Email       string `json:"email"`
 	DisplayName string `json:"display_name"`
-	Password    string `json:"password"`
+	AuthKey     string `json:"auth_key"`
 	InviteCode  string `json:"invite_code"`
 	MEKSalt     string `json:"mek_salt"`
 	MEKEnvelope string `json:"mek_envelope"`
 }
 
 type loginRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-	MFACode  string `json:"mfa_code"`
+	Email   string `json:"email"`
+	AuthKey string `json:"auth_key"`
+	MFACode string `json:"mfa_code"`
 }
 
 type authResponse struct {
 	AccessToken  string      `json:"access_token"`
-	RefreshToken string      `json:"refresh_token,omitempty"`
 	User         interface{} `json:"user"`
 	MEKSalt      string      `json:"mek_salt"`
 	MEKEnvelope  string      `json:"mek_envelope"`
 	Argon2Params string      `json:"argon2_params"`
-}
-
-// isMobileClient returns true when the request comes from the mobile app.
-// Mobile clients send X-Client: mobile because httpOnly cookies don't work in React Native.
-func isMobileClient(r *http.Request) bool {
-	return r.Header.Get("X-Client") == "mobile"
 }
 
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
@@ -57,14 +61,13 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Email == "" || req.Password == "" || req.DisplayName == "" {
+	if req.Email == "" || req.DisplayName == "" {
 		respond.Error(w, apierr.New(http.StatusBadRequest, "missing_fields",
-			"Email, display name, and password are required"))
+			"Email and display name are required"))
 		return
 	}
-	if len(req.Password) < 12 {
-		respond.Error(w, apierr.New(http.StatusBadRequest, "weak_password",
-			"Password must be at least 12 characters"))
+	if !validAuthKey(req.AuthKey) {
+		respond.Error(w, errInvalidAuthKey)
 		return
 	}
 
@@ -77,13 +80,12 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	pair, err := h.svc.Register(r.Context(), services.RegisterInput{
 		Email:       req.Email,
 		DisplayName: req.DisplayName,
-		Password:    req.Password,
+		AuthKey:     req.AuthKey,
 		InviteCode:  req.InviteCode,
 		MEKSalt:     req.MEKSalt,
 		MEKEnvelope: req.MEKEnvelope,
 		IPAddress:   r.RemoteAddr,
 		UserAgent:   r.UserAgent(),
-		IsMobile:    isMobileClient(r),
 	})
 	if err != nil {
 		log.Printf("register error (type=%T): %+v", err, err)
@@ -98,11 +100,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		MEKEnvelope:  pair.MEKEnvelope,
 		Argon2Params: pair.Argon2Params,
 	}
-	if isMobileClient(r) {
-		resp.RefreshToken = pair.RefreshToken
-	} else {
-		h.setRefreshCookie(w, pair.RefreshToken)
-	}
+	h.setRefreshCookie(w, pair.RefreshToken)
 	respond.JSON(w, http.StatusCreated, resp)
 }
 
@@ -113,23 +111,19 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	clientType := r.Header.Get("X-Client")
-	if clientType == "" {
-		clientType = "web"
+	if !validAuthKey(req.AuthKey) {
+		respond.Error(w, errInvalidAuthKey)
+		return
 	}
-	pair, mfaRequired, err := h.svc.Login(r.Context(), services.LoginInput{
-		Email:      req.Email,
-		Password:   req.Password,
-		MFACode:    req.MFACode,
-		IPAddress:  r.RemoteAddr,
-		UserAgent:  r.UserAgent(),
-		ClientType: clientType,
+
+	pair, err := h.svc.Login(r.Context(), services.LoginInput{
+		Email:     req.Email,
+		AuthKey:   req.AuthKey,
+		MFACode:   req.MFACode,
+		IPAddress: r.RemoteAddr,
+		UserAgent: r.UserAgent(),
 	})
 	if err != nil {
-		if mfaRequired {
-			respond.Error(w, apierr.ErrMFARequired)
-			return
-		}
 		respond.Error(w, err)
 		return
 	}
@@ -141,12 +135,42 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		MEKEnvelope:  pair.MEKEnvelope,
 		Argon2Params: pair.Argon2Params,
 	}
-	if isMobileClient(r) {
-		resp.RefreshToken = pair.RefreshToken
-	} else {
-		h.setRefreshCookie(w, pair.RefreshToken)
-	}
+	h.setRefreshCookie(w, pair.RefreshToken)
 	respond.JSON(w, http.StatusOK, resp)
+}
+
+// LoginParams gives the browser the salt for an account, before the login.
+func (h *AuthHandler) LoginParams(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Email string `json:"email"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Email == "" {
+		respond.Error(w, apierr.ErrInvalidInput)
+		return
+	}
+	mekSalt, argon2Params, err := h.svc.LoginParams(r.Context(), req.Email)
+	respondKeyParams(w, mekSalt, argon2Params, err)
+}
+
+// ResetParams gives the browser the salt for the owner of a reset link.
+func (h *AuthHandler) ResetParams(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Token string `json:"token"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Token == "" {
+		respond.Error(w, apierr.ErrInvalidInput)
+		return
+	}
+	mekSalt, argon2Params, err := h.svc.ResetParams(r.Context(), req.Token)
+	respondKeyParams(w, mekSalt, argon2Params, err)
+}
+
+func respondKeyParams(w http.ResponseWriter, mekSalt, argon2Params string, err error) {
+	if err != nil {
+		respond.Error(w, err)
+		return
+	}
+	respond.JSON(w, http.StatusOK, map[string]string{"mek_salt": mekSalt, "argon2_params": argon2Params})
 }
 
 func (h *AuthHandler) RecoverStart(w http.ResponseWriter, r *http.Request) {
@@ -184,24 +208,23 @@ func (h *AuthHandler) RecoverValidate(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) RecoverComplete(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Token          string `json:"token"`
-		Password       string `json:"password"`
+		AuthKey        string `json:"auth_key"`
 		NewMEKEnvelope string `json:"new_mek_envelope"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respond.Error(w, apierr.ErrInvalidInput)
 		return
 	}
-	if req.Token == "" || req.Password == "" || req.NewMEKEnvelope == "" {
+	if req.Token == "" || req.NewMEKEnvelope == "" {
 		respond.Error(w, apierr.New(http.StatusBadRequest, "missing_fields",
-			"token, password, and new_mek_envelope are required"))
+			"token and new_mek_envelope are required"))
 		return
 	}
-	if len(req.Password) < 12 {
-		respond.Error(w, apierr.New(http.StatusBadRequest, "weak_password",
-			"Password must be at least 12 characters"))
+	if !validAuthKey(req.AuthKey) {
+		respond.Error(w, errInvalidAuthKey)
 		return
 	}
-	if err := h.svc.RecoverComplete(r.Context(), req.Token, req.Password, req.NewMEKEnvelope); err != nil {
+	if err := h.svc.RecoverComplete(r.Context(), req.Token, req.AuthKey, req.NewMEKEnvelope); err != nil {
 		respond.Error(w, err)
 		return
 	}
@@ -225,48 +248,23 @@ func (h *AuthHandler) SetRecoveryKey(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
-	if isMobileClient(r) {
-		var body struct {
-			RefreshToken string `json:"refresh_token"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err == nil && body.RefreshToken != "" {
-			h.svc.Logout(r.Context(), sha256hex(body.RefreshToken))
-		}
-	} else {
-		if cookie, err := r.Cookie("refresh_token"); err == nil {
-			h.svc.Logout(r.Context(), sha256hex(cookie.Value))
-		}
-		h.clearRefreshCookie(w)
+	if cookie, err := r.Cookie("refresh_token"); err == nil {
+		h.svc.Logout(r.Context(), sha256hex(cookie.Value))
 	}
+	h.clearRefreshCookie(w)
 	respond.NoContent(w)
 }
 
 func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
-	var rawToken string
-
-	if isMobileClient(r) {
-		var body struct {
-			RefreshToken string `json:"refresh_token"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.RefreshToken == "" {
-			respond.Error(w, apierr.ErrUnauthorized)
-			return
-		}
-		rawToken = body.RefreshToken
-	} else {
-		cookie, err := r.Cookie("refresh_token")
-		if err != nil {
-			respond.Error(w, apierr.ErrUnauthorized)
-			return
-		}
-		rawToken = cookie.Value
+	cookie, err := r.Cookie("refresh_token")
+	if err != nil {
+		respond.Error(w, apierr.ErrUnauthorized)
+		return
 	}
 
-	pair, err := h.svc.Refresh(r.Context(), rawToken, r.RemoteAddr, r.UserAgent())
+	pair, err := h.svc.Refresh(r.Context(), cookie.Value, r.RemoteAddr, r.UserAgent())
 	if err != nil {
-		if !isMobileClient(r) {
-			h.clearRefreshCookie(w)
-		}
+		h.clearRefreshCookie(w)
 		respond.Error(w, err)
 		return
 	}
@@ -275,11 +273,7 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 		AccessToken: pair.AccessToken,
 		User:        safeUser(pair.User),
 	}
-	if isMobileClient(r) {
-		resp.RefreshToken = pair.RefreshToken
-	} else {
-		h.setRefreshCookie(w, pair.RefreshToken)
-	}
+	h.setRefreshCookie(w, pair.RefreshToken)
 	respond.JSON(w, http.StatusOK, resp)
 }
 
@@ -377,23 +371,23 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 
 func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Token    string `json:"token"`
-		Password string `json:"password"`
+		Token   string `json:"token"`
+		AuthKey string `json:"auth_key"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respond.Error(w, apierr.ErrInvalidInput)
 		return
 	}
-	if req.Token == "" || req.Password == "" {
-		respond.Error(w, apierr.New(http.StatusBadRequest, "missing_fields", "Token and password are required"))
+	if req.Token == "" {
+		respond.Error(w, apierr.New(http.StatusBadRequest, "missing_fields", "Token is required"))
 		return
 	}
-	if len(req.Password) < 12 {
-		respond.Error(w, apierr.New(http.StatusBadRequest, "weak_password", "Password must be at least 12 characters"))
+	if !validAuthKey(req.AuthKey) {
+		respond.Error(w, errInvalidAuthKey)
 		return
 	}
 
-	if err := h.svc.ResetPassword(r.Context(), req.Token, req.Password); err != nil {
+	if err := h.svc.ResetPassword(r.Context(), req.Token, req.AuthKey); err != nil {
 		respond.Error(w, err)
 		return
 	}
@@ -417,7 +411,7 @@ func (h *AuthHandler) setRefreshCookie(w http.ResponseWriter, token string) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     "refresh_token",
 		Value:    token,
-		Path:     "/api/v1/auth",
+		Path:     "/api/v1",
 		HttpOnly: true,
 		Secure:   h.cfg.Env == "production",
 		SameSite: http.SameSiteStrictMode,
@@ -429,7 +423,7 @@ func (h *AuthHandler) clearRefreshCookie(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     "refresh_token",
 		Value:    "",
-		Path:     "/api/v1/auth",
+		Path:     "/api/v1",
 		HttpOnly: true,
 		MaxAge:   -1,
 	})

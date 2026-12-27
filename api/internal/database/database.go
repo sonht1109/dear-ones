@@ -2,6 +2,7 @@ package database
 
 import (
 	"embed"
+	"errors"
 	"fmt"
 
 	"github.com/golang-migrate/migrate/v4"
@@ -13,6 +14,8 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/ps-vault/ps-vault/internal/config"
 )
+
+const lastPSVaultMigration = 28
 
 //go:embed migrations/*.sql
 var migrationsFS embed.FS
@@ -69,6 +72,17 @@ func Migrate(db *sqlx.DB, dbType string) error {
 		}
 	default:
 		return fmt.Errorf("unsupported database type: %s", dbType)
+	}
+
+	// P.S. Vault accounts cannot log in here. Stop before the migrator writes to the database.
+	if version, _, err := m.Version(); err == nil && version <= lastPSVaultMigration {
+		var users int
+		if err := db.Get(&users, "SELECT COUNT(*) FROM users"); err != nil {
+			return fmt.Errorf("counting accounts: %w", err)
+		}
+		if users > 0 {
+			return errors.New("this database has P.S. Vault accounts, but Dear Ones needs an empty database. Nothing was changed")
+		}
 	}
 
 	if err := m.Up(); err != nil && err != migrate.ErrNoChange {

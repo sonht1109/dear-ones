@@ -23,7 +23,7 @@ func (r *PasskeyRepo) Create(ctx context.Context, p *models.Passkey) error {
 }
 
 func (r *PasskeyRepo) ListByUser(ctx context.Context, userID string) ([]models.Passkey, error) {
-	var passkeys []models.Passkey
+	passkeys := make([]models.Passkey, 0) // the web app needs [] and not null
 	err := r.db.SelectContext(ctx, &passkeys,
 		`SELECT id, user_id, name, credential_id, public_key, aaguid, sign_count, transports, created_at, last_used_at
 		 FROM passkeys WHERE user_id = $1 ORDER BY created_at ASC`, userID)

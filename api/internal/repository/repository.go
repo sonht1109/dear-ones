@@ -15,8 +15,6 @@ type Repos struct {
 	EmailQueue    *EmailQueueRepo
 	Files         *FileRepo
 	SystemConfig  *SystemConfigRepo
-	PushTokens    *PushTokenRepo
-	DeathReports  *DeathReportRepo
 	Passkeys      *PasskeyRepo
 }
 
@@ -33,8 +31,6 @@ func New(db *sqlx.DB) *Repos {
 		EmailQueue:    NewEmailQueueRepo(db),
 		Files:         &FileRepo{db: db},
 		SystemConfig:  &SystemConfigRepo{db: db},
-		PushTokens:    &PushTokenRepo{db: db},
-		DeathReports:  &DeathReportRepo{db: db},
 		Passkeys:      &PasskeyRepo{db: db},
 	}
 }

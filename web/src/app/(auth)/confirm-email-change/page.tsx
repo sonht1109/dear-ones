@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_APP_NAME } from "@/lib/brand";
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -24,7 +25,7 @@ function ConfirmEmailChangeContent() {
     queryFn: () => api.getBranding(),
     staleTime: Infinity,
   });
-  const appName = branding?.app_name || "P.S. Vault";
+  const appName = branding?.app_name || DEFAULT_APP_NAME;
   const [status, setStatus] = useState<"loading" | "success" | "error">("loading");
 
   useEffect(() => {

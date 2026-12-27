@@ -27,7 +27,7 @@ func New(cfg *config.Config, h *handlers.Handlers) http.Handler {
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   []string{cfg.BaseURL},
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-Request-ID", "X-Client"},
+		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-Request-ID"},
 		ExposedHeaders:   []string{"Link"},
 		AllowCredentials: true,
 		MaxAge:           300,
@@ -38,8 +38,6 @@ func New(cfg *config.Config, h *handlers.Handlers) http.Handler {
 
 	// Health check (no auth)
 	r.Get("/health", h.Health.Check)
-	// Android App Links verification
-	r.Get("/.well-known/assetlinks.json", h.WellKnown.AssetLinks)
 	// Public branding (no auth — needed before login)
 	r.Get("/api/v1/branding", h.Admin.GetBranding)
 
@@ -55,6 +53,7 @@ func New(cfg *config.Config, h *handlers.Handlers) http.Handler {
 			r.Post("/auth/passkeys/authenticate/finish", h.Passkeys.FinishAuthentication)
 			r.Get("/auth/verify-email", h.Auth.VerifyEmail)
 			r.Post("/auth/forgot-password", h.Auth.ForgotPassword)
+			r.Post("/auth/reset-password/params", h.Auth.ResetParams)
 			r.Post("/auth/reset-password", h.Auth.ResetPassword)
 			r.Post("/auth/resend-verification", h.Auth.ResendVerification)
 			r.Get("/auth/confirm-email-change", h.Auth.ConfirmEmailChange)
@@ -65,10 +64,11 @@ func New(cfg *config.Config, h *handlers.Handlers) http.Handler {
 			r.Get("/auth/recover/validate", h.Auth.RecoverValidate)
 			r.Post("/auth/recover/complete", h.Auth.RecoverComplete)
 		})
-		// Token refresh — programmatically called by clients; higher limit
+		// Requests without a password guess: higher limit
 		r.Group(func(r chi.Router) {
 			r.Use(httprate.LimitByIP(120, time.Minute))
 			r.Post("/auth/refresh", h.Auth.Refresh)
+			r.Post("/auth/login-params", h.Auth.LoginParams)
 		})
 
 		// Authenticated endpoints
@@ -101,11 +101,6 @@ func New(cfg *config.Config, h *handlers.Handlers) http.Handler {
 			r.Patch("/users/me/passkeys/{passkeyID}", h.Passkeys.Rename)
 			r.Delete("/users/me/passkeys/{passkeyID}", h.Passkeys.Delete)
 
-			// Push tokens (mobile)
-			r.Post("/users/me/push-token", h.Push.Register)
-			r.Delete("/users/me/push-token", h.Push.Delete)
-			r.Post("/users/me/push-test", h.Push.Test)
-
 			// Switch
 			r.Get("/switch", h.Switch.Get)
 			r.Patch("/switch", h.Switch.Update)
@@ -116,9 +111,6 @@ func New(cfg *config.Config, h *handlers.Handlers) http.Handler {
 			r.Post("/switch/revoke-deliveries", h.Switch.RevokeDeliveries)
 			r.Get("/switch/history", h.Switch.History)
 			r.Post("/switch/test", h.Switch.Test)
-
-			// Death report (authenticated — owner views active report)
-			r.Get("/report/active", h.DeathReport.Active)
 
 			// Vaults
 			r.Get("/vaults", h.Vaults.List)
@@ -202,17 +194,6 @@ func New(cfg *config.Config, h *handlers.Handlers) http.Handler {
 		r.Group(func(r chi.Router) {
 			r.Use(httprate.LimitByIP(30, time.Minute))
 			r.Get("/switch/checkin/email", h.Switch.CheckInByEmailToken)
-		})
-
-		// Death report — public, token-based
-		r.Group(func(r chi.Router) {
-			r.Use(httprate.LimitByIP(10, time.Minute))
-			r.Post("/report/initiate", h.DeathReport.Initiate)
-			r.Get("/report/token", h.DeathReport.ValidateToken)
-			r.Post("/report/submit", h.DeathReport.Submit)
-			r.Post("/report/verify-life", h.DeathReport.VerifyLife)
-			r.Post("/report/trusted-verify", h.DeathReport.TrustedVerifyLife)
-			r.Post("/report/trusted-corroborate", h.DeathReport.TrustedCorroborate)
 		})
 
 		// Access request (invite-only mode)

@@ -305,19 +305,19 @@ func (h *UsersHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 func (h *UsersHandler) ChangeEmail(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		NewEmail        string `json:"new_email"`
-		CurrentPassword string `json:"current_password"`
+		NewEmail       string `json:"new_email"`
+		CurrentAuthKey string `json:"current_auth_key"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respond.Error(w, apierr.ErrInvalidInput)
 		return
 	}
-	if req.NewEmail == "" || req.CurrentPassword == "" {
-		respond.Error(w, apierr.New(http.StatusBadRequest, "missing_fields", "new_email and current_password are required"))
+	if req.NewEmail == "" || !validAuthKey(req.CurrentAuthKey) {
+		respond.Error(w, apierr.New(http.StatusBadRequest, "missing_fields", "new_email and current_auth_key are required"))
 		return
 	}
 	userID := middleware.UserIDFromContext(r.Context())
-	if err := h.svc.RequestEmailChange(r.Context(), userID, req.CurrentPassword, req.NewEmail); err != nil {
+	if err := h.svc.RequestEmailChange(r.Context(), userID, req.CurrentAuthKey, req.NewEmail); err != nil {
 		respond.Error(w, err)
 		return
 	}
@@ -326,26 +326,26 @@ func (h *UsersHandler) ChangeEmail(w http.ResponseWriter, r *http.Request) {
 
 func (h *UsersHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		CurrentPassword string `json:"current_password"`
-		NewPassword     string `json:"new_password"`
-		NewMEKEnvelope  string `json:"new_mek_envelope"`
+		CurrentAuthKey string `json:"current_auth_key"`
+		NewAuthKey     string `json:"new_auth_key"`
+		NewMEKEnvelope string `json:"new_mek_envelope"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respond.Error(w, apierr.ErrInvalidInput)
 		return
 	}
-	if req.CurrentPassword == "" || req.NewPassword == "" || req.NewMEKEnvelope == "" {
+	if !validAuthKey(req.CurrentAuthKey) || !validAuthKey(req.NewAuthKey) || req.NewMEKEnvelope == "" {
 		respond.Error(w, apierr.New(http.StatusBadRequest, "missing_fields",
-			"current_password, new_password, and new_mek_envelope are required"))
-		return
-	}
-	if len(req.NewPassword) < 12 {
-		respond.Error(w, apierr.New(http.StatusBadRequest, "weak_password", "Password must be at least 12 characters"))
+			"current_auth_key, new_auth_key, and new_mek_envelope are required"))
 		return
 	}
 
 	userID := middleware.UserIDFromContext(r.Context())
-	if err := h.svc.ChangePassword(r.Context(), userID, req.CurrentPassword, req.NewPassword, req.NewMEKEnvelope); err != nil {
+	var refreshToken string
+	if cookie, err := r.Cookie("refresh_token"); err == nil {
+		refreshToken = cookie.Value
+	}
+	if err := h.svc.ChangePassword(r.Context(), userID, req.CurrentAuthKey, req.NewAuthKey, req.NewMEKEnvelope, refreshToken); err != nil {
 		respond.Error(w, err)
 		return
 	}

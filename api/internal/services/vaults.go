@@ -488,8 +488,6 @@ type TrustedContactInput struct {
 	PhotoData            string
 	NotifyOnFinalWarning bool
 	CanAbort             bool
-	CanVerifyLife        bool
-	CanCorroborateDeath  bool
 }
 
 func (s *BeneficiaryService) ListTrustedContacts(ctx context.Context, userID string) ([]*models.TrustedContact, error) {
@@ -508,8 +506,6 @@ func (s *BeneficiaryService) CreateTrustedContact(ctx context.Context, userID st
 		Email:                input.Email,
 		NotifyOnFinalWarning: input.NotifyOnFinalWarning,
 		CanAbort:             input.CanAbort,
-		CanVerifyLife:        input.CanVerifyLife,
-		CanCorroborateDeath:  input.CanCorroborateDeath,
 	}
 	if input.Phone != "" {
 		tc.Phone = models.NullString{NullString: sql.NullString{String: input.Phone, Valid: true}}
@@ -535,8 +531,6 @@ func (s *BeneficiaryService) UpdateTrustedContact(ctx context.Context, id, userI
 	tc.Email = input.Email
 	tc.NotifyOnFinalWarning = input.NotifyOnFinalWarning
 	tc.CanAbort = input.CanAbort
-	tc.CanVerifyLife = input.CanVerifyLife
-	tc.CanCorroborateDeath = input.CanCorroborateDeath
 	if input.Phone != "" {
 		tc.Phone = models.NullString{NullString: sql.NullString{String: input.Phone, Valid: true}}
 	} else {

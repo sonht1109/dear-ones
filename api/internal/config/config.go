@@ -11,23 +11,23 @@ type Config struct {
 	Env  string
 	Port string
 
-	BaseURL           string
-	AppName           string
-	JWTSecret         string
-	EncryptionPepper  string
+	BaseURL          string
+	AppName          string
+	JWTSecret        string
+	EncryptionPepper string
 
-	DBType string
-	DBURL  string
+	DBType     string
+	DBURL      string
 	SQLitePath string
 
-	StorageBackend    string
-	StorageLocalPath  string
-	MaxFileSizeMB     int64
-	S3Endpoint        string
-	S3Bucket          string
-	S3Region          string
-	S3AccessKey       string
-	S3SecretKey       string
+	StorageBackend   string
+	StorageLocalPath string
+	MaxFileSizeMB    int64
+	S3Endpoint       string
+	S3Bucket         string
+	S3Region         string
+	S3AccessKey      string
+	S3SecretKey      string
 
 	SMTPHost     string
 	SMTPPort     int
@@ -36,19 +36,6 @@ type Config struct {
 	SMTPTLS      string
 	SMTPFrom     string
 	SMTPFromName string
-
-	SMSProvider      string
-	TwilioAccountSID string
-	TwilioAuthToken  string
-	TwilioFromNumber string
-
-	ServerHealthEmail string
-	ServerHealthAlertHours int
-
-	PushRelayURL    string
-	PushRelaySecret string
-
-	AndroidFingerprints string // comma-separated SHA-256 cert fingerprints for App Links
 
 	RegistrationMode string
 	AdminEmail       string
@@ -62,7 +49,7 @@ func Load() (*Config, error) {
 		Env:              getEnv("PSVAULT_ENV", "production"),
 		Port:             getEnv("PSVAULT_API_PORT", "8080"),
 		BaseURL:          getEnv("PSVAULT_BASE_URL", "http://localhost:3000"),
-		AppName:          getEnv("PSVAULT_APP_NAME", "P.S. Vault"),
+		AppName:          getEnv("PSVAULT_APP_NAME", "Dear Ones"),
 		JWTSecret:        getEnv("PSVAULT_JWT_SECRET", ""),
 		EncryptionPepper: getEnv("PSVAULT_ENCRYPTION_PEPPER", ""),
 
@@ -85,20 +72,7 @@ func Load() (*Config, error) {
 		SMTPPass:     getEnv("PSVAULT_SMTP_PASS", ""),
 		SMTPTLS:      getEnv("PSVAULT_SMTP_TLS", "starttls"),
 		SMTPFrom:     getEnv("PSVAULT_SMTP_FROM", ""),
-		SMTPFromName: getEnv("PSVAULT_SMTP_FROM_NAME", "P.S. Vault"),
-
-		SMSProvider:      getEnv("PSVAULT_SMS_PROVIDER", ""),
-		TwilioAccountSID: getEnv("PSVAULT_TWILIO_ACCOUNT_SID", ""),
-		TwilioAuthToken:  getEnv("PSVAULT_TWILIO_AUTH_TOKEN", ""),
-		TwilioFromNumber: getEnv("PSVAULT_TWILIO_FROM_NUMBER", ""),
-
-		ServerHealthEmail:      getEnv("PSVAULT_SERVER_HEALTH_EMAIL", ""),
-		ServerHealthAlertHours: getEnvInt("PSVAULT_SERVER_HEALTH_ALERT_HOURS", 4),
-
-		PushRelayURL:    getEnv("PSVAULT_PUSH_RELAY_URL", ""),
-		PushRelaySecret: getEnv("PSVAULT_PUSH_RELAY_SECRET", ""),
-
-		AndroidFingerprints: getEnv("PSVAULT_ANDROID_FINGERPRINTS", ""),
+		SMTPFromName: getEnv("PSVAULT_SMTP_FROM_NAME", "Dear Ones"),
 
 		RegistrationMode: getEnv("PSVAULT_REGISTRATION_MODE", "invite"),
 		AdminEmail:       getEnv("PSVAULT_ADMIN_EMAIL", ""),

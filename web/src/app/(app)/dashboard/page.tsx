@@ -14,7 +14,6 @@ import {
   KeyRound,
   ShieldCheck,
   X,
-  Heart,
 } from "lucide-react";
 import { api, APIError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -63,12 +62,6 @@ export default function DashboardPage() {
   const { data: beneficiariesData } = useQuery({
     queryKey: ["beneficiaries"],
     queryFn: () => api.listBeneficiaries(),
-  });
-
-  const { data: activeDeathReport } = useQuery({
-    queryKey: ["death-report-active"],
-    queryFn: () => api.getActiveDeathReport(),
-    refetchInterval: 60_000,
   });
 
   const vaultsLoaded = (vaultsData as Vault[] | undefined) ?? [];
@@ -132,23 +125,6 @@ export default function DashboardPage() {
           {getDashboardSubtitle(sw, allDone)}
         </p>
       </div>
-
-      {/* Death report banner */}
-      {activeDeathReport && (
-        <div className="flex items-start gap-3 p-4 rounded-xl bg-amber-50 border border-amber-200">
-          <Heart className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-amber-900">A death report has been filed</p>
-            <p className="text-sm text-amber-700 mt-0.5">
-              <strong>{activeDeathReport.reporter_name}</strong> has reported your passing.
-              Checking in or clicking the &ldquo;I&rsquo;m Okay&rdquo; link in your email will clear this report.
-              You must respond before{" "}
-              <strong>{new Date(activeDeathReport.response_deadline).toLocaleString()}</strong>{" "}
-              or your vaults will be released to your beneficiaries.
-            </p>
-          </div>
-        </div>
-      )}
 
       {/* Security nudges */}
       <SecurityNudges />
@@ -353,7 +329,6 @@ function SwitchStatusCard({ sw }: { sw?: SwitchSettings }) {
     onSuccess: () => {
       toast({ title: "Checked in — timer reset.", variant: "success" });
       queryClient.invalidateQueries({ queryKey: ["switch"] });
-      queryClient.invalidateQueries({ queryKey: ["death-report-active"] });
     },
     onError: (err) => {
       toast({ title: err instanceof APIError ? err.message : "Check-in failed", variant: "destructive" });

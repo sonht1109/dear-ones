@@ -10,7 +10,7 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // P.S. Vault design system — driven by CSS variables for dark mode
+        // Design system — driven by CSS variables for dark mode
         background: "var(--color-background)",
         surface: "var(--color-surface)",
         "surface-muted": "var(--color-surface-muted)",

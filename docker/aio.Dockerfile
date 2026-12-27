@@ -93,7 +93,7 @@ ENV PSVAULT_ENV=production \
     PSVAULT_STORAGE_LOCAL_PATH=/data/files \
     PSVAULT_MAX_FILE_SIZE_MB=100 \
     PSVAULT_REGISTRATION_MODE=invite \
-    PSVAULT_APP_NAME="P.S. Vault" \
+    PSVAULT_APP_NAME="Dear Ones" \
     PORT=3000 \
     HOSTNAME=0.0.0.0
 

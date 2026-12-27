@@ -1,5 +1,7 @@
 "use client";
 
+import { SourceNotice } from "@/components/source-notice";
+import { DEFAULT_APP_NAME } from "@/lib/brand";
 import { useState, useEffect } from "react";
 import { flushSync } from "react-dom";
 import DOMPurify from "dompurify";
@@ -57,7 +59,7 @@ export default function PortalPage() {
     queryFn: () => api.getBranding(),
     staleTime: Infinity,
   });
-  const appName = branding?.app_name || "P.S. Vault";
+  const appName = branding?.app_name || DEFAULT_APP_NAME;
   const [state, setState] = useState<PortalState>("verifying");
   const [errorMsg, setErrorMsg] = useState("");
   const [vaultData, setVaultData] = useState<{
@@ -154,7 +156,7 @@ export default function PortalPage() {
         {branding?.app_name ? (
           <Shield className="h-5 w-5 text-primary" aria-hidden />
         ) : (
-          <img src="/logo.png" alt={appName} className="h-7 w-7 rounded-md ring-1 ring-accent-600/60" />
+          <img src="/logo.svg" alt={appName} className="h-7 w-7 rounded-md" />
         )}
         <span className="text-base font-semibold text-text-primary">{appName}</span>
         <span className="text-text-muted mx-1">·</span>
@@ -198,6 +200,7 @@ export default function PortalPage() {
 
       <footer className="py-5 text-center text-xs text-text-muted">
         {appName} · Your information is end-to-end encrypted and decrypted only in your browser.
+        <SourceNotice className="mt-2" />
       </footer>
     </div>
   );

@@ -244,8 +244,12 @@ func (s *AdminService) GetConfig(ctx context.Context) (map[string]string, error)
 	return s.repos.SystemConfig.GetAll(ctx)
 }
 
-func (s *AdminService) DefaultRegistrationMode() string {
-	return s.cfg.RegistrationMode
+// RegistrationMode returns "open" when no account exists, so that the admin can sign up.
+func (s *AdminService) RegistrationMode(ctx context.Context) string {
+	if n, err := s.repos.Users.Count(ctx); err == nil && n == 0 {
+		return "open"
+	}
+	return registrationMode(ctx, s.repos, s.cfg)
 }
 
 // SeedDefaults writes env-var-backed settings into system_config so that

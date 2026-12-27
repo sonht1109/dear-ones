@@ -16,6 +16,14 @@ func resolveAppName(ctx context.Context, repos *repository.Repos, cfg *config.Co
 	return cfg.AppName
 }
 
+// registrationMode returns the mode from the admin panel, or else from the environment.
+func registrationMode(ctx context.Context, repos *repository.Repos, cfg *config.Config) string {
+	if v, err := repos.SystemConfig.Get(ctx, "registration_mode"); err == nil && v != "" {
+		return v
+	}
+	return cfg.RegistrationMode
+}
+
 // Services bundles all service instances.
 type Services struct {
 	Auth          *AuthService
@@ -28,20 +36,15 @@ type Services struct {
 	Cascade       *CascadeService
 	Admin         *AdminService
 	Files         *FileService
-	Push          *PushService
-	DeathReport   *DeathReportService
 	WebAuthn      *WebAuthnService
 }
 
 func New(cfg *config.Config, repos *repository.Repos) (*Services, error) {
 	email := NewEmailService(cfg)
-	push := NewPushService(cfg, repos)
 
-	switchSvc := &SwitchService{cfg: cfg, repos: repos, email: email, push: push}
+	switchSvc := &SwitchService{cfg: cfg, repos: repos, email: email}
 	delivery := &DeliveryService{cfg: cfg, repos: repos, email: email}
 	switchSvc.delivery = delivery
-	deathReportSvc := &DeathReportService{cfg: cfg, repos: repos, email: email, push: push}
-	switchSvc.deathReport = deathReportSvc
 
 	webAuthn, err := NewWebAuthnService(cfg, repos)
 	if err != nil {
@@ -59,8 +62,6 @@ func New(cfg *config.Config, repos *repository.Repos) (*Services, error) {
 		Cascade:       &CascadeService{cfg: cfg, repos: repos, email: email},
 		Admin:         &AdminService{cfg: cfg, repos: repos, email: email},
 		Files:         &FileService{cfg: cfg, repos: repos},
-		Push:          push,
-		DeathReport:   deathReportSvc,
 		WebAuthn:      webAuthn,
 	}, nil
 }

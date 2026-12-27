@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_APP_NAME } from "@/lib/brand";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal, flushSync } from "react-dom";
 import DOMPurify from "dompurify";
@@ -51,7 +52,7 @@ import { Button } from "@/components/ui/button";
 import { Input, PasswordInput } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/components/ui/toaster";
-import { getMEK, getCryptoSession, storeMEK, deriveKEK, unwrapMEK, unwrapCEK, encryptObject, decryptObject, wrapCEKForBeneficiary, generateFileKey, encryptBytes, wrapFileKey, unwrapFileKey, decryptBytes } from "@/lib/crypto";
+import { getMEK, getCryptoSession, storeMEK, derivePasswordKeys, unwrapMEK, unwrapCEK, encryptObject, decryptObject, wrapCEKForBeneficiary, generateFileKey, encryptBytes, wrapFileKey, unwrapFileKey, decryptBytes } from "@/lib/crypto";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
 import { Tooltip, TooltipProvider } from "@/components/ui/tooltip";
 import { useForm } from "react-hook-form";
@@ -245,7 +246,7 @@ export default function VaultDetailPage() {
       if (!session) throw new Error("no session");
       const { mekEnvelope, mekSalt, argon2Params: argon2ParamsStr } = session;
       const argon2Params = JSON.parse(argon2ParamsStr);
-      const kek = await deriveKEK(unlockPassword, mekSalt, argon2Params);
+      const { kek } = await derivePasswordKeys(unlockPassword, mekSalt, argon2Params);
       const mek = await unwrapMEK(mekEnvelope, kek);
       storeMEK(mek);
       setLocked(false);
@@ -2321,7 +2322,7 @@ function VaultPreviewModal({
   onClose: () => void;
 }) {
   const { data: branding } = useQuery({ queryKey: ["branding"], queryFn: () => api.getBranding(), staleTime: Infinity });
-  const appName = branding?.app_name || "P.S. Vault";
+  const appName = branding?.app_name || DEFAULT_APP_NAME;
   const [expandedEntry, setExpandedEntry] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
@@ -2373,7 +2374,7 @@ function VaultPreviewModal({
         {branding?.app_name ? (
           <ShieldEllipsis className="h-5 w-5 text-primary" aria-hidden />
         ) : (
-          <img src="/logo.png" alt={appName} className="h-7 w-7 rounded-md ring-1 ring-accent-600/60" />
+          <img src="/logo.svg" alt={appName} className="h-7 w-7 rounded-md" />
         )}
         <span className="text-base font-semibold text-text-primary">{appName}</span>
         <span className="text-text-muted mx-1">·</span>

@@ -37,7 +37,6 @@ export interface SwitchSettings {
   reminder2_hours_before: number;
   final_warning_hours_before: number;
   abort_window_hours: number;
-  death_report_response_hours: number;
   max_pause_days: number;
   preferred_checkin_hour: number | null;
   status: "inactive" | "active" | "paused" | "triggered" | "delivered";
@@ -135,8 +134,6 @@ export interface TrustedContact {
   photo_data?: string | null;
   notify_on_final_warning: boolean;
   can_abort: boolean;
-  can_verify_life: boolean;
-  can_corroborate_death: boolean;
   created_at: string;
 }
 
@@ -183,6 +180,11 @@ export interface EncryptedPayload {
 }
 
 // Auth response includes crypto fields needed to derive the MEK client-side
+export interface KeyParams {
+  mek_salt: string;
+  argon2_params: string;
+}
+
 export interface AuthResponse {
   access_token: string;
   user: User;

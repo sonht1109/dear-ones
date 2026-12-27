@@ -1,22 +1,22 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>psvault</Name>
-  <Repository>ghcr.io/anieto/ps-vault:latest</Repository>
+  <Repository>ghcr.io/sonht1109/ps-vault:latest</Repository>
   <Registry>https://ghcr.io</Registry>
   <Network>bridge</Network>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/anieto/ps-vault/issues</Support>
-  <Project>https://github.com/anieto/ps-vault</Project>
-  <Overview>P.S. Vault is a self-hostable dead man's switch. Create encrypted vaults containing passwords, accounts, documents, and anything else your loved ones may need. If you stop checking in, your vaults are automatically delivered to the people you trust.
+  <Support>https://github.com/sonht1109/ps-vault/issues</Support>
+  <Project>https://github.com/sonht1109/ps-vault</Project>
+  <Overview>Dear Ones is a self-hostable dead man's switch. Create encrypted vaults containing passwords, accounts, documents, and anything else your loved ones may need. If you stop checking in, your vaults are automatically delivered to the people you trust.
 
 Zero-knowledge encryption — your data is encrypted in your browser before it ever reaches the server. The server only stores ciphertext.
 
 Single container — includes the web UI, API, and PostgreSQL database. No extra containers or setup required.</Overview>
   <Category>Productivity: Tools: Other:</Category>
   <WebUI>http://[IP]:[PORT:3000]/</WebUI>
-  <TemplateURL>https://raw.githubusercontent.com/anieto/ps-vault/main/docker/unraid-template.xml</TemplateURL>
-  <Icon>https://raw.githubusercontent.com/anieto/ps-vault/main/web/public/logo.png</Icon>
+  <TemplateURL>https://raw.githubusercontent.com/sonht1109/ps-vault/main/docker/unraid-template.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/sonht1109/ps-vault/main/web/public/logo.png</Icon>
   <ExtraParams/>
   <PostArgs/>
   <CPUset/>
@@ -26,11 +26,11 @@ Single container — includes the web UI, API, and PostgreSQL database. No extra
   <Description>Self-hostable encrypted vault with dead man's switch. Zero-knowledge encryption. Single container includes web UI, API, and database. Delivers encrypted vaults to trusted beneficiaries if you stop checking in.</Description>
 
   <Config Name="Web Port" Target="3000" Default="3000" Mode="tcp"
-    Description="Port to access the P.S. Vault web interface."
+    Description="Port to access the Dear Ones web interface."
     Type="Port" Display="always" Required="true" Mask="false">3000</Config>
 
   <Config Name="Base URL" Target="PSVAULT_BASE_URL" Default="" Mode=""
-    Description="The public URL where P.S. Vault is accessible, e.g. https://vault.yourdomain.com (no trailing slash)."
+    Description="The public URL where Dear Ones is accessible, e.g. https://vault.yourdomain.com (no trailing slash)."
     Type="Variable" Display="always" Required="true" Mask="false"></Config>
 
   <Config Name="JWT Secret" Target="PSVAULT_JWT_SECRET" Default="" Mode=""
@@ -73,9 +73,9 @@ Single container — includes the web UI, API, and PostgreSQL database. No extra
     Description="Email of the first admin account. Auto-promoted on first registration."
     Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
 
-  <Config Name="App Name" Target="PSVAULT_APP_NAME" Default="P.S. Vault" Mode=""
+  <Config Name="App Name" Target="PSVAULT_APP_NAME" Default="Dear Ones" Mode=""
     Description="Display name for the application."
-    Type="Variable" Display="advanced" Required="false" Mask="false">P.S. Vault</Config>
+    Type="Variable" Display="advanced" Required="false" Mask="false">Dear Ones</Config>
 
   <Config Name="Max File Size (MB)" Target="PSVAULT_MAX_FILE_SIZE_MB" Default="100" Mode=""
     Description="Maximum file upload size in megabytes."

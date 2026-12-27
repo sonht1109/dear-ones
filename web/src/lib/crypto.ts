@@ -1,10 +1,12 @@
 /**
- * P.S. Vault client-side cryptography — v0.2.0
+ * Client-side cryptography — v0.2.0
  *
  * Key hierarchy:
- *   random mek_salt (server-generated, returned on login/register)
+ *   random mek_salt (made by the browser at registration)
  *   + User Password
- *   → Argon2id (libsodium crypto_pwhash) → KEK (Key Encryption Key)
+ *   → Argon2id (libsodium crypto_pwhash) → root key, split into:
+ *       KEK (Key Encryption Key): opens the MEK, never leaves the browser
+ *       auth key: proves the login to the server
  *
  *   random MEK (generated at registration)
  *   → XChaCha20-Poly1305(MEK, KEK) → mek_envelope (stored on server in users table)
@@ -21,7 +23,8 @@
  *   24-word BIP39 mnemonic → 32-byte REK
  *   → XChaCha20-Poly1305(MEK, REK) → recovery_key_envelope (stored on server)
  *
- * The server never receives the MEK, KEK, REK, CEK, or any plaintext.
+ * The server never receives the password, MEK, KEK, REK, CEK, or any plaintext.
+ * The auth key does not give the KEK, because both come from a one-way function.
  * Password changes only require re-wrapping the MEK (CEK envelopes are unchanged).
  */
 
@@ -68,37 +71,46 @@ export async function generateMEKSalt(): Promise<string> {
 
 // ─── Key Derivation (Argon2id) ───────────────────────────────────────────────
 
+export interface PasswordKeys {
+  kek: Uint8Array; // opens the MEK, must stay in the browser
+  authKey: string; // hex, the server gets this in place of the password
+}
+
+const KDF_CONTEXT = "dearones"; // libsodium needs exactly 8 characters
+
 /**
- * Derive the Key Encryption Key (KEK) from the user's password using Argon2id.
- * The KEK is used to wrap/unwrap the MEK. It never leaves the client.
+ * Derive the KEK and the auth key from the password.
+ * A change here locks out all existing accounts.
  */
-export async function deriveKEK(
+export async function derivePasswordKeys(
   password: string,
   mekSaltHex: string,
   params: Argon2Params = DEFAULT_ARGON2_PARAMS
-): Promise<Uint8Array> {
+): Promise<PasswordKeys> {
   await ensureReady();
   const salt = hexToBytes(mekSaltHex);
-  return sodium.crypto_pwhash(
-    params.key_length,
-    new TextEncoder().encode(password),
+  // Weak values from the server would make it easy to guess the password from the auth key.
+  if (
+    salt.length !== 16 ||
+    params.memory < DEFAULT_ARGON2_PARAMS.memory ||
+    params.iterations < DEFAULT_ARGON2_PARAMS.iterations
+  ) {
+    throw new Error("The server sent unsafe key settings. Nothing was sent.");
+  }
+
+  const root = sodium.crypto_pwhash(
+    sodium.crypto_kdf_KEYBYTES,
+    // Different keyboards can send the same accented letter as different bytes.
+    new TextEncoder().encode(password.normalize("NFKC")),
     salt,
     params.iterations,
     params.memory * 1024, // libsodium expects bytes
     sodium.crypto_pwhash_ALG_ARGON2ID13
   );
-}
-
-/**
- * Derive the Key Verification Hash from the user's password.
- * Sent to the server on registration/login to verify the password
- * without revealing the KEK or MEK.
- */
-export async function deriveKVH(password: string, pepper: string): Promise<string> {
-  await ensureReady();
-  const combined = new TextEncoder().encode(password + pepper + "kvh");
-  const hash = sodium.crypto_generichash(32, combined, null);
-  return bytesToHex(hash);
+  return {
+    kek: sodium.crypto_kdf_derive_from_key(32, 1, KDF_CONTEXT, root),
+    authKey: bytesToHex(sodium.crypto_kdf_derive_from_key(32, 2, KDF_CONTEXT, root)),
+  };
 }
 
 // ─── MEK Management ─────────────────────────────────────────────────────────

@@ -13,7 +13,7 @@ import { api, APIError } from "@/lib/api";
 import {
   generateMEKSalt,
   generateMEK,
-  deriveKEK,
+  derivePasswordKeys,
   wrapMEK,
   storeMEK,
   storeCryptoSession,
@@ -53,14 +53,14 @@ export default function RegisterPage() {
       // 1. Generate crypto material client-side before contacting the server
       const mekSalt = await generateMEKSalt();
       const mek = await generateMEK();
-      const kek = await deriveKEK(data.password, mekSalt);
+      const { kek, authKey } = await derivePasswordKeys(data.password, mekSalt);
       const mekEnvelope = await wrapMEK(mek, kek);
 
       // 2. Register — server stores mek_salt and mek_envelope, returns them back for confirmation
       const result = await api.register({
         email: data.email,
         display_name: data.display_name,
-        password: data.password,
+        auth_key: authKey,
         invite_code: data.invite_code,
         mek_salt: mekSalt,
         mek_envelope: mekEnvelope,

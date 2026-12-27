@@ -1,5 +1,6 @@
 "use client";
 
+import { SourceNotice } from "@/components/source-notice";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { Sidebar, MobileNav } from "@/components/layout/sidebar";
@@ -88,6 +89,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <main className="flex-1 overflow-y-auto pb-24 md:pb-0">
         <div className="max-w-4xl mx-auto px-4 py-6 md:px-8">
           {children}
+          <SourceNotice className="mt-10" />
         </div>
       </main>
 

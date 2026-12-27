@@ -21,21 +21,9 @@ web/.env.local
 web/next-env.d.ts
 web/tsconfig.tsbuildinfo
 
-# Mobile
-mobile/node_modules/
-mobile/.expo/
-mobile/dist/
-
-# Scripts
-scripts/node_modules/
-scripts/package-lock.json
-
-# Workers
-workers/*/node_modules/
-workers/*/package-lock.json
-
 # Docker
 docker/data/
+backups/
 
 # OS
 .DS_Store

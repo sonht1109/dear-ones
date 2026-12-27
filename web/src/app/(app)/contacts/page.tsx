@@ -24,8 +24,6 @@ import {
   Phone,
   Bell,
   Ban,
-  HeartPulse,
-  Skull,
   CheckCircle2,
 } from "lucide-react";
 import { api, APIError } from "@/lib/api";
@@ -640,7 +638,6 @@ function PermissionToggle({ checked, onChange, icon: Icon, label, description }:
 interface TCFormValues {
   name: string; email: string; phone: string;
   notify_on_final_warning: boolean; can_abort: boolean;
-  can_verify_life: boolean; can_corroborate_death: boolean;
 }
 
 function defaultTCValues(tc?: TrustedContact): TCFormValues {
@@ -648,8 +645,6 @@ function defaultTCValues(tc?: TrustedContact): TCFormValues {
     name: tc?.name ?? "", email: tc?.email ?? "", phone: tc?.phone ?? "",
     notify_on_final_warning: tc?.notify_on_final_warning ?? false,
     can_abort: tc?.can_abort ?? false,
-    can_verify_life: tc?.can_verify_life ?? false,
-    can_corroborate_death: tc?.can_corroborate_death ?? false,
   };
 }
 
@@ -727,12 +722,6 @@ function TCForm({ initial, submitLabel, onSubmit, onCancel, loading, onEmailChan
             <PermissionToggle checked={values.can_abort} onChange={(v) => set("can_abort", v)}
               icon={Ban} label="Can abort the switch"
               description="Can stop the switch from triggering via a one-time abort link sent to them." />
-            <PermissionToggle checked={values.can_verify_life} onChange={(v) => set("can_verify_life", v)}
-              icon={HeartPulse} label="Can confirm you're alive"
-              description="Can dismiss a beneficiary's death report, stopping the process if you're alive." />
-            <PermissionToggle checked={values.can_corroborate_death} onChange={(v) => set("can_corroborate_death", v)}
-              icon={Skull} label="Can corroborate a death report"
-              description="Their first confirmation reduces the response window from 24 to 12 hours." />
           </div>
         </div>
         {crossLinkNotice}
@@ -755,8 +744,7 @@ function TrustedContactCard({ contact: tc }: { contact: TrustedContact }) {
         name: values.name.trim(), email: values.email.trim(),
         phone: values.phone.trim() || undefined,
         notify_on_final_warning: values.notify_on_final_warning,
-        can_abort: values.can_abort, can_verify_life: values.can_verify_life,
-        can_corroborate_death: values.can_corroborate_death,
+        can_abort: values.can_abort,
         photo_data: photoData ?? undefined,
       }),
     onSuccess: () => {
@@ -776,8 +764,6 @@ function TrustedContactCard({ contact: tc }: { contact: TrustedContact }) {
   const activePerms = [
     tc.notify_on_final_warning && { icon: Bell, label: "Notified before trigger" },
     tc.can_abort && { icon: Ban, label: "Can abort" },
-    tc.can_verify_life && { icon: HeartPulse, label: "Can verify life" },
-    tc.can_corroborate_death && { icon: Skull, label: "Can corroborate death" },
   ].filter(Boolean) as { icon: React.ElementType; label: string }[];
 
   if (editing) {
@@ -864,8 +850,7 @@ function TrustedContactsTab() {
         name: values.name.trim(), email: values.email.trim(),
         phone: values.phone.trim() || undefined,
         notify_on_final_warning: values.notify_on_final_warning,
-        can_abort: values.can_abort, can_verify_life: values.can_verify_life,
-        can_corroborate_death: values.can_corroborate_death,
+        can_abort: values.can_abort,
         photo_data: photoData ?? undefined,
       }),
     onSuccess: () => {
@@ -885,7 +870,7 @@ function TrustedContactsTab() {
         <p className="text-xs text-text-secondary leading-relaxed">
           Trusted contacts are people who are <span className="font-medium text-text-primary">notified or can intervene</span> when
           your Emergency Switch fires — but they <span className="font-medium text-text-primary">don&apos;t receive vault access</span>.
-          Think of them as overseers who can verify you&apos;re alive, stop a false alarm, or confirm your passing to speed up delivery.
+          Think of them as people who can check on you and stop a false alarm.
         </p>
         <p className="text-xs text-text-muted">
           The same person can be both a trusted contact and a beneficiary — add them in both tabs if needed.
@@ -947,8 +932,8 @@ function EmptyTrustedContacts({ onAddClick }: { onAddClick: () => void }) {
         <div className="text-center">
           <p className="text-sm font-medium text-text-primary">No trusted contacts yet</p>
           <p className="text-xs text-text-muted mt-1 max-w-sm">
-            Optional but recommended — a trusted contact can stop a false alarm or confirm
-            your passing to speed up vault delivery.
+            Optional but recommended — a trusted contact can check on you and
+            stop a false alarm.
           </p>
         </div>
         <Button onClick={onAddClick} className="gap-2">

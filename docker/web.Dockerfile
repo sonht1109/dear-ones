@@ -2,8 +2,8 @@
 FROM --platform=$BUILDPLATFORM node:22-alpine AS deps
 
 WORKDIR /app
-COPY web/package.json ./
-RUN npm install
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
 
 # Build stage
 FROM --platform=$BUILDPLATFORM node:22-alpine AS builder
@@ -16,6 +16,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 
 ARG NEXT_PUBLIC_API_URL=/api/v1
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+ARG NEXT_PUBLIC_SOURCE_URL=
+ENV NEXT_PUBLIC_SOURCE_URL=${NEXT_PUBLIC_SOURCE_URL}
 
 RUN npm run build
 

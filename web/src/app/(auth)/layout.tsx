@@ -1,5 +1,7 @@
 "use client";
 
+import { DEFAULT_APP_NAME } from "@/lib/brand";
+import { SourceNotice } from "@/components/source-notice";
 import { useQuery } from "@tanstack/react-query";
 import { ShieldEllipsis } from "lucide-react";
 import { api } from "@/lib/api";
@@ -14,7 +16,7 @@ export default function AuthLayout({
     queryFn: () => api.getBranding(),
     staleTime: Infinity,
   });
-  const appName = branding?.app_name || "P.S. Vault";
+  const appName = branding?.app_name || DEFAULT_APP_NAME;
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 py-12 gradient-app overflow-y-auto">
@@ -27,8 +29,8 @@ export default function AuthLayout({
           </div>
         ) : (
           <>
-            <img src="/logo.png" alt="P.S. Vault" className="h-20 w-20 rounded-xl ring-2 ring-accent-600/60" />
-            <span className="text-3xl font-semibold text-text-primary">P.S. Vault</span>
+            <img src="/logo.svg" alt="" className="h-20 w-20 rounded-xl" />
+            <span className="text-3xl font-semibold text-text-primary">{appName}</span>
           </>
         )}
         <p className="text-base text-text-muted">Your final message, safely delivered.</p>
@@ -46,17 +48,7 @@ export default function AuthLayout({
       </p>
 
       {/* Attribution */}
-      <p className="mt-3 text-xs text-text-muted/60">
-        Powered by{" "}
-        <a
-          href="https://psvault.dev"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline underline-offset-2 hover:text-text-muted transition-colors"
-        >
-          P.S. Vault
-        </a>
-      </p>
+      <SourceNotice className="mt-3" />
     </div>
   );
 }

@@ -273,15 +273,11 @@ func (h *AdminHandler) GetBranding(w http.ResponseWriter, r *http.Request) {
 	if loginCountsAsCheckin == "" {
 		loginCountsAsCheckin = "true"
 	}
-	regMode := cfg["registration_mode"]
-	if regMode == "" {
-		regMode = h.svc.DefaultRegistrationMode()
-	}
 	respond.JSON(w, http.StatusOK, map[string]string{
 		"app_name":                cfg["app_name_override"],
 		"accent_color":            cfg["app_accent_color"],
 		"login_counts_as_checkin": loginCountsAsCheckin,
-		"registration_mode":       regMode,
+		"registration_mode":       h.svc.RegistrationMode(r.Context()),
 	})
 }
 

@@ -1,10 +1,12 @@
 "use client";
 
+import { SourceNotice } from "@/components/source-notice";
+import { DEFAULT_APP_NAME } from "@/lib/brand";
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { api, APIError } from "@/lib/api";
-import { AlertCircle, CheckCircle2, ShieldEllipsis, Vault, Heart } from "lucide-react";
+import { AlertCircle, CheckCircle2, ShieldEllipsis, Vault } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Image from "next/image";
@@ -21,7 +23,7 @@ function AccessContent() {
     queryFn: () => api.getBranding(),
     staleTime: Infinity,
   });
-  const appName = branding?.app_name || "P.S. Vault";
+  const appName = branding?.app_name || DEFAULT_APP_NAME;
 
   type Step = "email" | "sent" | "loading_token" | "portal" | "error";
   const [step, setStep] = useState<Step>(token ? "loading_token" : "email");
@@ -83,8 +85,8 @@ function AccessContent() {
           </div>
         ) : (
           <>
-            <Image src="/logo.png" alt="P.S. Vault" width={80} height={80} className="rounded-xl ring-2 ring-accent-600/60" />
-            <span className="text-3xl font-semibold text-text-primary">P.S. Vault</span>
+            <Image src="/logo.svg" alt="" width={80} height={80} className="rounded-xl" />
+            <span className="text-3xl font-semibold text-text-primary">{appName}</span>
           </>
         )}
         <p className="text-base text-text-muted">Your final message, safely delivered.</p>
@@ -168,17 +170,6 @@ function AccessContent() {
                       {owner.email_confirmed ? "Confirmed" : "Pending confirmation"}
                     </span>
                   </div>
-
-                  <Link href="/report">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="w-full gap-1.5 text-amber-700 border-amber-200 hover:bg-amber-50"
-                    >
-                      <Heart className="h-3.5 w-3.5" />
-                      Report a passing
-                    </Button>
-                  </Link>
                 </div>
               ))}
             </div>
@@ -200,6 +191,7 @@ function AccessContent() {
           </div>
         )}
       </div>
+      <SourceNotice className="mt-6" />
     </div>
   );
 }

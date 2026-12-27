@@ -73,15 +73,15 @@ func (h *PasskeysHandler) FinishRegistration(w http.ResponseWriter, r *http.Requ
 // BeginAuthentication starts the passkey authentication ceremony (unauthenticated — password gating).
 func (h *PasskeysHandler) BeginAuthentication(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Email    string `json:"email"`
-		Password string `json:"password"`
+		Email   string `json:"email"`
+		AuthKey string `json:"auth_key"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Email == "" || req.Password == "" {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Email == "" || !validAuthKey(req.AuthKey) {
 		respond.Error(w, apierr.ErrInvalidInput)
 		return
 	}
 
-	user, err := h.authSvc.VerifyCredentials(r.Context(), req.Email, req.Password, r.RemoteAddr)
+	user, err := h.authSvc.VerifyCredentials(r.Context(), req.Email, req.AuthKey, r.RemoteAddr)
 	if err != nil {
 		respond.Error(w, err)
 		return

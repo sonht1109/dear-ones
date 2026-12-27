@@ -10,6 +10,7 @@ import type {
   TrustedContact,
   AuthResponse,
   RecoverValidateResponse,
+  KeyParams,
 } from "@/types";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
@@ -97,7 +98,7 @@ class APIClient {
   async register(data: {
     email: string;
     display_name: string;
-    password: string;
+    auth_key: string;
     invite_code?: string;
     mek_salt: string;
     mek_envelope: string;
@@ -108,9 +109,16 @@ class APIClient {
     });
   }
 
+  async getLoginParams(email: string): Promise<KeyParams> {
+    return this.request("/auth/login-params", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  }
+
   async login(data: {
     email: string;
-    password: string;
+    auth_key: string;
     mfa_code?: string;
   }): Promise<AuthResponse> {
     return this.request("/auth/login", {
@@ -133,10 +141,17 @@ class APIClient {
     });
   }
 
-  async resetPassword(token: string, password: string): Promise<void> {
+  async getResetParams(token: string): Promise<KeyParams> {
+    return this.request("/auth/reset-password/params", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    });
+  }
+
+  async resetPassword(token: string, authKey: string): Promise<void> {
     await this.request("/auth/reset-password", {
       method: "POST",
-      body: JSON.stringify({ token, password }),
+      body: JSON.stringify({ token, auth_key: authKey }),
     });
   }
 
@@ -197,7 +212,7 @@ class APIClient {
 
   async passkeyBeginAuthentication(data: {
     email: string;
-    password: string;
+    auth_key: string;
   }): Promise<{
     challenge_id: string;
     assertion_options: { publicKey: Record<string, unknown> };
@@ -246,12 +261,12 @@ class APIClient {
     });
   }
 
-  async changePassword(currentPassword: string, newPassword: string, newMEKEnvelope: string): Promise<void> {
+  async changePassword(currentAuthKey: string, newAuthKey: string, newMEKEnvelope: string): Promise<void> {
     await this.request("/users/me/change-password", {
       method: "POST",
       body: JSON.stringify({
-        current_password: currentPassword,
-        new_password: newPassword,
+        current_auth_key: currentAuthKey,
+        new_auth_key: newAuthKey,
         new_mek_envelope: newMEKEnvelope,
       }),
     });
@@ -277,10 +292,10 @@ class APIClient {
     return this.request(`/auth/recover/validate?token=${encodeURIComponent(token)}`);
   }
 
-  async recoverComplete(token: string, password: string, newMEKEnvelope: string): Promise<void> {
+  async recoverComplete(token: string, authKey: string, newMEKEnvelope: string): Promise<void> {
     await this.request("/auth/recover/complete", {
       method: "POST",
-      body: JSON.stringify({ token, password, new_mek_envelope: newMEKEnvelope }),
+      body: JSON.stringify({ token, auth_key: authKey, new_mek_envelope: newMEKEnvelope }),
     });
   }
 
@@ -313,7 +328,6 @@ class APIClient {
     reminder2_hours_before: number;
     final_warning_hours_before: number;
     abort_window_hours: number;
-    death_report_response_hours: number;
     max_pause_days: number;
     is_active: boolean;
     preferred_checkin_hour: number;
@@ -573,8 +587,6 @@ class APIClient {
     photo_data?: string;
     notify_on_final_warning?: boolean;
     can_abort?: boolean;
-    can_verify_life?: boolean;
-    can_corroborate_death?: boolean;
   }): Promise<TrustedContact> {
     return this.request("/trusted-contacts", {
       method: "POST",
@@ -589,8 +601,6 @@ class APIClient {
     photo_data?: string;
     notify_on_final_warning: boolean;
     can_abort: boolean;
-    can_verify_life: boolean;
-    can_corroborate_death: boolean;
   }): Promise<TrustedContact> {
     return this.request(`/trusted-contacts/${id}`, {
       method: "PATCH",
@@ -746,10 +756,10 @@ class APIClient {
     });
   }
 
-  async changeEmail(newEmail: string, currentPassword: string) {
+  async changeEmail(newEmail: string, currentAuthKey: string) {
     return this.request("/users/me/change-email", {
       method: "POST",
-      body: JSON.stringify({ new_email: newEmail, current_password: currentPassword }),
+      body: JSON.stringify({ new_email: newEmail, current_auth_key: currentAuthKey }),
     });
   }
 
@@ -797,62 +807,6 @@ class APIClient {
 
   async getBranding(): Promise<{ app_name: string; accent_color: string; login_counts_as_checkin: string; registration_mode: string }> {
     return this.request("/branding");
-  }
-
-  // ─── Death Report ─────────────────────────────────────────────────────────
-
-  async initiateDeathReport(email: string): Promise<{ message: string }> {
-    return this.request("/report/initiate", {
-      method: "POST",
-      body: JSON.stringify({ email }),
-    });
-  }
-
-  async validateDeathReportToken(token: string): Promise<{ owner_name: string }> {
-    return this.request(`/report/token?token=${encodeURIComponent(token)}`);
-  }
-
-  async submitDeathReport(data: {
-    token: string;
-    date_of_passing?: string;
-    notes?: string;
-  }): Promise<{ status: string }> {
-    return this.request("/report/submit", {
-      method: "POST",
-      body: JSON.stringify(data),
-    });
-  }
-
-  async verifyLife(token: string): Promise<{ status: string }> {
-    return this.request("/report/verify-life", {
-      method: "POST",
-      body: JSON.stringify({ token }),
-    });
-  }
-
-  async trustedVerifyLife(token: string): Promise<{ status: string }> {
-    return this.request("/report/trusted-verify", {
-      method: "POST",
-      body: JSON.stringify({ token }),
-    });
-  }
-
-  async trustedCorroborate(token: string): Promise<{ status: string }> {
-    return this.request("/report/trusted-corroborate", {
-      method: "POST",
-      body: JSON.stringify({ token }),
-    });
-  }
-
-  async getActiveDeathReport(): Promise<{
-    id: string;
-    reporter_email: string;
-    reporter_name: string;
-    status: string;
-    response_deadline: string;
-    created_at: string;
-  } | null> {
-    return this.request("/report/active");
   }
 
   async submitAccessRequest(name: string, email: string, message: string): Promise<{ status: string }> {

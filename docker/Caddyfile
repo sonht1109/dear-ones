@@ -1,4 +1,4 @@
-# Caddyfile for P.S. Vault
+# Caddyfile for Dear Ones
 # Replace yourdomain.com with your actual domain or use :80 for HTTP-only
 
 {$DOMAIN:yourdomain.com} {

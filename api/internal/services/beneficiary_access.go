@@ -38,7 +38,7 @@ func (s *BeneficiaryService) InitiateAccess(ctx context.Context, email string) e
 		return nil
 	}
 
-	tokenHash := hashAccessToken(raw)
+	tokenHash := hashToken(raw)
 	t := &models.BeneficiaryAccessToken{
 		ID:        uuid.New().String(),
 		Email:     email,
@@ -61,7 +61,7 @@ func (s *BeneficiaryService) InitiateAccess(ctx context.Context, email string) e
 
 // GetPortalInfo validates a raw access token and returns the beneficiary's portal data.
 func (s *BeneficiaryService) GetPortalInfo(ctx context.Context, rawToken string) (*BeneficiaryPortalInfo, error) {
-	t, err := s.repos.Beneficiaries.GetAccessTokenByHash(ctx, hashAccessToken(rawToken))
+	t, err := s.repos.Beneficiaries.GetAccessTokenByHash(ctx, hashToken(rawToken))
 	if err != nil || t == nil {
 		return nil, fmt.Errorf("invalid or expired link")
 	}
@@ -76,7 +76,7 @@ func (s *BeneficiaryService) GetPortalInfo(ctx context.Context, rawToken string)
 
 	beneficiaryName := bens[0].Name
 
-	var owners []BeneficiaryOwnerEntry
+	owners := make([]BeneficiaryOwnerEntry, 0)
 	for _, b := range bens {
 		owner, err := s.repos.Users.GetByID(ctx, b.UserID)
 		if err != nil || owner == nil {
@@ -96,8 +96,4 @@ func (s *BeneficiaryService) GetPortalInfo(ctx context.Context, rawToken string)
 		Email:           t.Email,
 		Owners:          owners,
 	}, nil
-}
-
-func hashAccessToken(raw string) string {
-	return hashDeathToken(raw) // same SHA-256 hex pattern
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { SourceNotice } from "@/components/source-notice";
+import { DEFAULT_APP_NAME } from "@/lib/brand";
 import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -19,7 +21,7 @@ function AbortContent() {
     queryFn: () => api.getBranding(),
     staleTime: Infinity,
   });
-  const appName = branding?.app_name || "P.S. Vault";
+  const appName = branding?.app_name || DEFAULT_APP_NAME;
 
   async function handleAbort() {
     if (!token) {
@@ -97,6 +99,7 @@ function AbortContent() {
           </div>
         )}
       </div>
+      <SourceNotice className="mt-6" />
     </div>
   );
 }

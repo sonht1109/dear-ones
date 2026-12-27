@@ -42,7 +42,6 @@ type User struct {
 	Email               string     `db:"email"                 json:"email"`
 	DisplayName         string     `db:"display_name"          json:"display_name"`
 	PasswordHash        string     `db:"password_hash"         json:"-"`
-	KeyVerificationHash string     `db:"key_verification_hash" json:"-"`
 	Argon2Params        string     `db:"argon2_params"         json:"-"` // JSON — params for client-side Argon2id KEK derivation
 	MEKSalt             string     `db:"mek_salt"              json:"-"` // hex — random salt for Argon2id KEK derivation
 	MEKEnvelope         string     `db:"mek_envelope"          json:"-"` // base64url — MEK wrapped with KEK (XChaCha20-Poly1305)
@@ -76,8 +75,6 @@ type Session struct {
 	ExpiresAt         time.Time  `db:"expires_at"          json:"expires_at"`
 	CreatedAt         time.Time  `db:"created_at"          json:"created_at"`
 	LastUsedAt        time.Time  `db:"last_used_at"        json:"last_used_at"`
-	ClientType        string     `db:"client_type"         json:"client_type"`
-	ExpiryNotifiedAt  *time.Time `db:"expiry_notified_at"  json:"-"`
 }
 
 // SwitchSettings represents the Emergency Release Switch configuration for a user.
@@ -90,7 +87,6 @@ type SwitchSettings struct {
 	Reminder2HoursBefore     int            `db:"reminder2_hours_before"      json:"reminder2_hours_before"`
 	FinalWarningHoursBefore  int            `db:"final_warning_hours_before"  json:"final_warning_hours_before"`
 	AbortWindowHours         int            `db:"abort_window_hours"          json:"abort_window_hours"`
-	DeathReportResponseHours int            `db:"death_report_response_hours" json:"death_report_response_hours"`
 	MaxPauseDays             int            `db:"max_pause_days"              json:"max_pause_days"`
 	PreferredCheckinHour     NullInt32      `db:"preferred_checkin_hour"      json:"preferred_checkin_hour,omitempty"`
 	Status                   string         `db:"status"                      json:"status"`
@@ -206,8 +202,6 @@ type TrustedContact struct {
 	Phone                 NullString `db:"phone"                   json:"phone,omitempty"`
 	NotifyOnFinalWarning  bool       `db:"notify_on_final_warning" json:"notify_on_final_warning"`
 	CanAbort              bool       `db:"can_abort"               json:"can_abort"`
-	CanVerifyLife         bool       `db:"can_verify_life"         json:"can_verify_life"`
-	CanCorroborateDeath   bool       `db:"can_corroborate_death"   json:"can_corroborate_death"`
 	PhotoData             NullString `db:"photo_data"              json:"photo_data,omitempty"`
 	AbortTokenHash        NullString `db:"abort_token_hash"        json:"-"`
 	AbortTokenExpires     NullTime   `db:"abort_token_expires"     json:"-"`
@@ -270,15 +264,6 @@ type EmailQueueEntry struct {
 	CreatedAt     time.Time  `db:"created_at"      json:"created_at"`
 }
 
-// PushToken represents a device push notification token for a user.
-type PushToken struct {
-	ID        string    `db:"id"         json:"id"`
-	UserID    string    `db:"user_id"    json:"user_id"`
-	Token     string    `db:"token"      json:"token"`
-	Platform  string    `db:"platform"   json:"platform"`
-	CreatedAt time.Time `db:"created_at" json:"created_at"`
-}
-
 // InviteCode represents a single-use registration invite.
 type InviteCode struct {
 	ID        string         `db:"id"         json:"id"`
@@ -290,50 +275,6 @@ type InviteCode struct {
 	CreatedAt time.Time      `db:"created_at" json:"created_at"`
 }
 
-// DeathReportToken is a single-use magic link token sent to a beneficiary's email
-// to verify their identity before they can submit a death report.
-type DeathReportToken struct {
-	ID             string     `db:"id"              json:"id"`
-	TokenHash      string     `db:"token_hash"      json:"-"`
-	ReporterEmail  string     `db:"reporter_email"  json:"reporter_email"`
-	OwnerID        string     `db:"owner_id"        json:"owner_id"`
-	BeneficiaryID  NullString `db:"beneficiary_id"  json:"beneficiary_id,omitempty"`
-	ExpiresAt      time.Time  `db:"expires_at"      json:"expires_at"`
-	UsedAt         NullTime   `db:"used_at"         json:"used_at,omitempty"`
-	CreatedAt      time.Time  `db:"created_at"      json:"created_at"`
-}
-
-// DeathReport is a beneficiary-initiated report of the vault owner's passing.
-type DeathReport struct {
-	ID                   string     `db:"id"                     json:"id"`
-	ReporterEmail        string     `db:"reporter_email"         json:"reporter_email"`
-	OwnerID              string     `db:"owner_id"               json:"owner_id"`
-	BeneficiaryID        NullString `db:"beneficiary_id"         json:"beneficiary_id,omitempty"`
-	Status               string     `db:"status"                 json:"status"`
-	ResponseDeadline     time.Time  `db:"response_deadline"      json:"response_deadline"`
-	HalfwayAlertSent     bool       `db:"halfway_alert_sent"     json:"halfway_alert_sent"`
-	VerifyTokenHash      NullString `db:"verify_token_hash"      json:"-"`
-	VerifyTokenExpires   NullTime   `db:"verify_token_expires"   json:"-"`
-	DateOfPassing        NullString `db:"date_of_passing"        json:"date_of_passing,omitempty"`
-	Notes                NullString `db:"notes"                  json:"notes,omitempty"`
-	CreatedAt            time.Time  `db:"created_at"             json:"created_at"`
-	ResolvedAt           NullTime   `db:"resolved_at"            json:"resolved_at,omitempty"`
-}
-
-// DeathReportTrustedAction records a token sent to a trusted contact when a death report is filed.
-// Action is either "verify_life" (contact can dismiss the report) or "corroborate" (shortens deadline).
-type DeathReportTrustedAction struct {
-	ID             string    `db:"id"              json:"id"`
-	DeathReportID  string    `db:"death_report_id" json:"death_report_id"`
-	ContactID      string    `db:"contact_id"      json:"contact_id"`
-	ContactEmail   string    `db:"contact_email"   json:"contact_email"`
-	ContactName    string    `db:"contact_name"    json:"contact_name"`
-	Action         string    `db:"action"          json:"action"`
-	TokenHash      string    `db:"token_hash"      json:"-"`
-	TokenExpires   time.Time `db:"token_expires"   json:"token_expires"`
-	UsedAt         NullTime  `db:"used_at"         json:"used_at,omitempty"`
-	CreatedAt      time.Time `db:"created_at"      json:"created_at"`
-}
 
 // Passkey represents a WebAuthn credential registered by a user.
 type Passkey struct {

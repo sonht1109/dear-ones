@@ -78,7 +78,7 @@ func main() {
 	// Start server
 	serverErr := make(chan error, 1)
 	go func() {
-		log.Printf("P.S. Vault API listening on %s", addr)
+		log.Printf("Dear Ones API listening on %s", addr)
 		serverErr <- srv.ListenAndServe()
 	}()
 

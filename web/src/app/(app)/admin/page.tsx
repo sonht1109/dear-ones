@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_APP_NAME } from "@/lib/brand";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -64,19 +65,6 @@ export default function AdminPage() {
       <BrandingSection />
       <EmailQueueSection />
       <AuditLogSection />
-
-      {/* Attribution */}
-      <p className="text-center text-xs text-text-muted/60 pb-4">
-        Powered by{" "}
-        <a
-          href="https://psvault.dev"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="underline underline-offset-2 hover:text-text-muted transition-colors"
-        >
-          P.S. Vault
-        </a>
-      </p>
     </div>
   );
 }
@@ -773,7 +761,7 @@ function BrandingSection() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input
                   label="App name override"
-                  placeholder="P.S. Vault"
+                  placeholder={DEFAULT_APP_NAME}
                   hint="Leave blank to use the default"
                   value={appName}
                   onChange={(e) => setAppName(e.target.value)}
@@ -805,7 +793,7 @@ function BrandingSection() {
           ) : (
             <div className="flex items-center justify-between">
               <div className="space-y-1">
-                <InfoRow label="App name" value={config.app_name_override || "P.S. Vault (default)"} />
+                <InfoRow label="App name" value={config.app_name_override || DEFAULT_APP_NAME + " (default)"} />
                 <div className="flex items-center gap-4 py-0.5">
                   <span className="text-xs text-text-muted whitespace-nowrap w-44 flex-shrink-0">Accent color</span>
                   <div className="flex items-center gap-2">

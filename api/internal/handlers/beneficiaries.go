@@ -232,8 +232,6 @@ func (h *TrustedContactsHandler) Create(w http.ResponseWriter, r *http.Request) 
 		PhotoData             string `json:"photo_data"`
 		NotifyOnFinalWarning  bool   `json:"notify_on_final_warning"`
 		CanAbort              bool   `json:"can_abort"`
-		CanVerifyLife         bool   `json:"can_verify_life"`
-		CanCorroborateDeath   bool   `json:"can_corroborate_death"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respond.Error(w, apierr.ErrInvalidInput)
@@ -251,8 +249,6 @@ func (h *TrustedContactsHandler) Create(w http.ResponseWriter, r *http.Request) 
 		PhotoData:            req.PhotoData,
 		NotifyOnFinalWarning: req.NotifyOnFinalWarning,
 		CanAbort:             req.CanAbort,
-		CanVerifyLife:        req.CanVerifyLife,
-		CanCorroborateDeath:  req.CanCorroborateDeath,
 	})
 	if err != nil {
 		respond.Error(w, err)
@@ -272,8 +268,6 @@ func (h *TrustedContactsHandler) Update(w http.ResponseWriter, r *http.Request) 
 		PhotoData             string `json:"photo_data"`
 		NotifyOnFinalWarning  bool   `json:"notify_on_final_warning"`
 		CanAbort              bool   `json:"can_abort"`
-		CanVerifyLife         bool   `json:"can_verify_life"`
-		CanCorroborateDeath   bool   `json:"can_corroborate_death"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respond.Error(w, apierr.ErrInvalidInput)
@@ -287,8 +281,6 @@ func (h *TrustedContactsHandler) Update(w http.ResponseWriter, r *http.Request) 
 		PhotoData:            req.PhotoData,
 		NotifyOnFinalWarning: req.NotifyOnFinalWarning,
 		CanAbort:             req.CanAbort,
-		CanVerifyLife:        req.CanVerifyLife,
-		CanCorroborateDeath:  req.CanCorroborateDeath,
 	})
 	if err != nil {
 		respond.Error(w, err)

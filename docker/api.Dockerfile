@@ -5,9 +5,9 @@ RUN apk add --no-cache gcc musl-dev sqlite-dev
 
 WORKDIR /build
 
-COPY api/go.mod ./
+COPY api/go.mod api/go.sum ./
+RUN go mod download
 COPY api/ ./
-RUN go mod tidy
 RUN CGO_ENABLED=1 GOOS=linux go build -ldflags="-w -s" -o ps-vault-api ./cmd/server
 
 # Final stage

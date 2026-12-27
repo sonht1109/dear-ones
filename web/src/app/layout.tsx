@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { DEFAULT_APP_NAME } from "@/lib/brand";
 import { Providers } from "@/components/providers";
 
 const inter = Inter({
@@ -15,12 +16,12 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: {
-    template: "%s — P.S. Vault",
-    default: "P.S. Vault",
+    template: `%s — ${DEFAULT_APP_NAME}`,
+    default: DEFAULT_APP_NAME,
   },
   description: "Your final message, safely delivered.",
   robots: { index: false, follow: false },
-  icons: { icon: "/logo.png", apple: "/logo.png" },
+  icons: { icon: "/logo.svg", apple: "/logo.png" },
 };
 
 export default function RootLayout({

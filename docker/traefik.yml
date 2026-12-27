@@ -1,4 +1,4 @@
-# Traefik dynamic configuration for P.S. Vault
+# Traefik dynamic configuration for Dear Ones
 # Use with docker-compose.traefik.yml
 
 http:

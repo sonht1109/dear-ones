@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_APP_NAME } from "@/lib/brand";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -56,7 +57,7 @@ export default function OnboardingPage() {
     queryFn: () => api.getBranding(),
     staleTime: Infinity,
   });
-  const appName = branding?.app_name || "P.S. Vault";
+  const appName = branding?.app_name || DEFAULT_APP_NAME;
   const [vaultId, setVaultId] = useState<string | null>(null);
   const [beneficiaryId, setBeneficiaryId] = useState<string | null>(null);
 
@@ -621,7 +622,7 @@ function MFAStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void })
 
 function RecoveryKeyStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void }) {
   const { data: branding } = useQuery({ queryKey: ["branding"], queryFn: () => api.getBranding(), staleTime: Infinity });
-  const appName = branding?.app_name || "P.S. Vault";
+  const appName = branding?.app_name || DEFAULT_APP_NAME;
   const [phase, setPhase] = useState<"intro" | "show" | "confirm">("intro");
   const [mnemonic, setMnemonic] = useState<string>("");
   const [revealed, setRevealed] = useState(false);

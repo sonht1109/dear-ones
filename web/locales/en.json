@@ -1,8 +1,8 @@
 {
   "app": {
-    "name": "P.S. Vault",
+    "name": "Dear Ones",
     "tagline": "Your final message, safely delivered.",
-    "disclaimer": "P.S. Vault is a personal tool for sharing information with loved ones. It is not a substitute for a legal will or estate plan."
+    "disclaimer": "Dear Ones is a personal tool for sharing information with loved ones. It is not a substitute for a legal will or estate plan."
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -156,7 +156,6 @@
       "finalWarning": "Final warning",
       "abortWindow": "Abort window",
       "abortWindowHint": "Time after trigger to cancel before delivery begins",
-      "deathReportWindow": "Death report response window",
       "saveButton": "Save settings"
     },
     "checkin": {
@@ -221,15 +220,7 @@
       "downloadButton": "Download all",
       "copyButton": "Copy"
     },
-    "disclaimer": "P.S. Vault is a personal tool for sharing information with loved ones. It is not a substitute for a legal will or estate plan."
-  },
-  "report": {
-    "title": "Report a passing",
-    "subtitle": "If someone has named you as a beneficiary, you can use this form to request access to their vault.",
-    "emailLabel": "Your email address",
-    "submitButton": "Send verification email",
-    "disclaimer": "We will notify the vault owner immediately. If they confirm they are okay, no access will be granted.",
-    "submitted": "If your email is registered as a beneficiary, you will receive a verification link shortly."
+    "disclaimer": "Dear Ones is a personal tool for sharing information with loved ones. It is not a substitute for a legal will or estate plan."
   },
   "errors": {
     "required": "This field is required",

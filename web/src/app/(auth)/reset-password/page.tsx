@@ -10,8 +10,8 @@ import { Button } from "@/components/ui/button";
 import { PasswordInput, PasswordStrengthMeter } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { api, APIError } from "@/lib/api";
+import { derivePasswordKeys } from "@/lib/crypto";
 import { AlertTriangle } from "lucide-react";
-import { OpenInAppBanner } from "@/components/OpenInAppBanner";
 
 const schema = z.object({
   password: z.string().min(12, "Password must be at least 12 characters"),
@@ -54,7 +54,9 @@ function ResetPasswordForm() {
   const onSubmit = async (data: Form) => {
     setIsLoading(true);
     try {
-      await api.resetPassword(token, data.password);
+      const params = await api.getResetParams(token);
+      const { authKey } = await derivePasswordKeys(data.password, params.mek_salt, JSON.parse(params.argon2_params));
+      await api.resetPassword(token, authKey);
       toast({ title: "Password reset — please sign in.", variant: "success" });
       router.push("/login");
     } catch (err) {
@@ -67,10 +69,6 @@ function ResetPasswordForm() {
 
   return (
     <>
-      <OpenInAppBanner
-        deepLink={typeof window !== "undefined" ? window.location.href : ""}
-        message="Reset your password in the P.S. Vault app"
-      />
       <h1 className="text-xl font-semibold text-text-primary mb-1">Set a new password</h1>
       <p className="text-sm text-text-secondary mb-4">
         Choose a strong password — at least 12 characters.

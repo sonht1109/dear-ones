@@ -20,9 +20,7 @@ type SwitchService struct {
 	cfg         *config.Config
 	repos       *repository.Repos
 	email       *EmailService
-	push        *PushService
 	delivery    *DeliveryService
-	deathReport *DeathReportService
 }
 
 type UpdateSwitchInput struct {
@@ -31,7 +29,6 @@ type UpdateSwitchInput struct {
 	Reminder2HoursBefore     *int
 	FinalWarningHoursBefore  *int
 	AbortWindowHours         *int
-	DeathReportResponseHours *int
 	MaxPauseDays             *int
 	IsActive                 *bool
 	PreferredCheckinHour     *int    // 0–23, nil = clear preference
@@ -153,9 +150,6 @@ func (s *SwitchService) Update(ctx context.Context, userID string, input UpdateS
 	if input.AbortWindowHours != nil {
 		sw.AbortWindowHours = *input.AbortWindowHours
 	}
-	if input.DeathReportResponseHours != nil {
-		sw.DeathReportResponseHours = *input.DeathReportResponseHours
-	}
 	if input.MaxPauseDays != nil {
 		sw.MaxPauseDays = *input.MaxPauseDays
 	}
@@ -216,39 +210,6 @@ func (s *SwitchService) CheckIn(ctx context.Context, userID, method, ip string) 
 		return nil, err
 	}
 
-	// Dismiss any pending death report — a check-in is proof of life.
-	if s.deathReport != nil {
-		if dr, err := s.repos.DeathReports.GetActiveForOwner(ctx, userID); err == nil && dr != nil {
-			s.repos.DeathReports.Dismiss(ctx, dr.ID) //nolint:errcheck
-			appName := resolveAppName(ctx, s.repos, s.cfg)
-
-			// Notify the reporter that the owner is alive.
-			s.email.SendAsync(ctx, dr.ReporterEmail, "death_report_dismissed", map[string]string{
-				"app_name": appName,
-			})
-
-			// Notify the owner that the report was cleared by their check-in.
-			if owner, err := s.repos.Users.GetByID(ctx, userID); err == nil && owner != nil {
-				reporterName := dr.ReporterEmail
-				if dr.BeneficiaryID.Valid {
-					if b, err := s.repos.Beneficiaries.GetByID(ctx, dr.BeneficiaryID.String); err == nil && b != nil {
-						reporterName = b.Name
-					}
-				}
-				s.email.SendAsync(ctx, owner.Email, "death_report_cleared", map[string]string{
-					"display_name":  owner.DisplayName,
-					"reporter_name": reporterName,
-					"app_name":      appName,
-				})
-				s.push.SendToUser(ctx, userID,
-					"Death report cleared",
-					fmt.Sprintf("A report filed by %s was cleared because you checked in.", reporterName),
-					map[string]any{"type": "death_report_cleared"},
-				)
-			}
-		}
-	}
-
 	return sw, nil
 }
 
@@ -262,8 +223,9 @@ func (s *SwitchService) Pause(ctx context.Context, userID string, resumeAt time.
 		return nil, fmt.Errorf("cannot pause after switch has triggered")
 	}
 
+	// A pause always has an end. If not, the vaults could stay locked forever.
 	maxResume := time.Now().Add(time.Duration(sw.MaxPauseDays) * 24 * time.Hour)
-	if resumeAt.After(maxResume) {
+	if resumeAt.IsZero() || resumeAt.After(maxResume) {
 		resumeAt = maxResume
 	}
 
@@ -407,7 +369,7 @@ func (s *SwitchService) History(ctx context.Context, userID string) ([]*models.S
 
 // RunTest dry-runs the full switch notification cycle for the owner only.
 // It uses the same operations as the real scheduler (formatTimeLeft,
-// generateEmailCheckinToken, push.SendToUser) but sends to the owner only
+// generateEmailCheckinToken) but sends to the owner only
 // via [TEST]-prefixed templates and writes no state to the database.
 func (s *SwitchService) RunTest(ctx context.Context, userID string) error {
 	user, err := s.repos.Users.GetByID(ctx, userID)
@@ -436,25 +398,14 @@ func (s *SwitchService) RunTest(ctx context.Context, userID string) error {
 		"checkin_url":  checkinURL,
 		"app_name":     appName,
 	})
-	s.push.SendToUser(ctx, userID,
-		"[TEST] Check-in reminder",
-		fmt.Sprintf("Your vault check-in is due in %s. Tap to check in.", timeLeft1),
-		map[string]any{"type": "checkin_reminder", "deep_link": "psvault://checkin-confirm"},
-	)
 
 	// Stage 2: Reminder 2 — fires when deadline is reminder2_hours_before away.
-	timeLeft2 := formatTimeLeft(time.Duration(sw.Reminder2HoursBefore) * time.Hour)
 	s.email.SendAsync(ctx, user.Email, "test_checkin_reminder2", map[string]string{
 		"display_name": user.DisplayName,
 		"hours_left":   fmt.Sprintf("%d", sw.Reminder2HoursBefore),
 		"checkin_url":  checkinURL,
 		"app_name":     appName,
 	})
-	s.push.SendToUser(ctx, userID,
-		"[TEST] Check-in reminder",
-		fmt.Sprintf("Your vault check-in is due in %s. Tap to check in now.", timeLeft2),
-		map[string]any{"type": "checkin_reminder", "deep_link": "psvault://checkin-confirm"},
-	)
 
 	// Stage 3: Final warning — fires when deadline is final_warning_hours_before away.
 	s.email.SendAsync(ctx, user.Email, "test_checkin_final_warning", map[string]string{
@@ -462,11 +413,6 @@ func (s *SwitchService) RunTest(ctx context.Context, userID string) error {
 		"checkin_url":  s.cfg.BaseURL + "/dashboard",
 		"app_name":     appName,
 	})
-	s.push.SendToUser(ctx, userID,
-		"[TEST] Final check-in warning",
-		"Your switch is about to trigger. Check in now to prevent it.",
-		map[string]any{"type": "checkin_reminder", "deep_link": "psvault://checkin-confirm"},
-	)
 
 	// Stage 4: Trigger — fires when the deadline passes with no check-in.
 	fakeAbortDeadline := now.Add(time.Duration(sw.AbortWindowHours) * time.Hour)
@@ -477,11 +423,6 @@ func (s *SwitchService) RunTest(ctx context.Context, userID string) error {
 		"abort_deadline": fakeAbortDeadline.Format("Monday, January 2 at 3:04 PM MST"),
 		"app_name":       appName,
 	})
-	s.push.SendToUser(ctx, userID,
-		"[TEST] Your switch has triggered",
-		fmt.Sprintf("Your vault will be delivered unless you abort by %s.", fakeAbortDeadline.Format("Jan 2 at 3:04 PM")),
-		map[string]any{"type": "switch_triggered", "deep_link": "psvault://checkin-confirm"},
-	)
 
 	// Stage 5: Abort — fires when the owner cancels delivery within the abort window.
 	s.email.SendAsync(ctx, user.Email, "test_trigger_aborted", map[string]string{
@@ -536,31 +477,6 @@ func (s *SwitchService) runChecks(ctx context.Context) {
 	s.sendFinalWarnings(ctx)
 	s.triggerOverdue(ctx)
 	s.deliverTriggered(ctx)
-	if s.deathReport != nil {
-		s.deathReport.CheckPending(ctx)
-	}
-	s.notifyExpiringMobileSessions(ctx)
-}
-
-// notifyExpiringMobileSessions sends a push notification to users whose mobile sessions
-// will expire within 3 days, prompting them to open the app and stay signed in.
-func (s *SwitchService) notifyExpiringMobileSessions(ctx context.Context) {
-	cutoff := time.Now().Add(3 * 24 * time.Hour)
-	sessions, err := s.repos.Sessions.FindExpiringMobileSessions(ctx, cutoff)
-	if err != nil {
-		log.Printf("session expiry checker: query error: %v", err)
-		return
-	}
-	for _, sess := range sessions {
-		s.push.SendToUser(ctx, sess.UserID,
-			"Session expiring soon",
-			"Open P.S. Vault to stay signed in.",
-			map[string]any{"type": "session_expiry"},
-		)
-		if err := s.repos.Sessions.MarkExpiryNotified(ctx, sess.ID); err != nil {
-			log.Printf("session expiry checker: mark notified error for session %s: %v", sess.ID, err)
-		}
-	}
 }
 
 // checkDowntime reads the last heartbeat and, if the gap exceeds the configured
@@ -637,8 +553,19 @@ func (s *SwitchService) checkDowntime(ctx context.Context, now time.Time) {
 	}
 }
 
+// resumePausedSwitches restarts the timer of each switch when its pause ends.
 func (s *SwitchService) resumePausedSwitches(ctx context.Context) {
-	// TODO: implement GetPausedExpired query to auto-resume paused switches
+	switches, err := s.repos.Switch.GetPausedExpired(ctx)
+	if err != nil {
+		log.Printf("auto-resume: query failed: %v", err)
+		return
+	}
+	for _, sw := range switches {
+		// The switch stays paused after an error. The next run tries again.
+		if _, err := s.Resume(ctx, sw.UserID); err != nil {
+			log.Printf("auto-resume: failed for user %s: %v", sw.UserID, err)
+		}
+	}
 }
 
 func (s *SwitchService) generateEmailCheckinToken(ctx context.Context, userID string) string {
@@ -672,11 +599,6 @@ func (s *SwitchService) sendReminders1(ctx context.Context) {
 			"checkin_url":  checkinURL,
 			"app_name": resolveAppName(ctx, s.repos, s.cfg),
 		})
-		s.push.SendToUser(ctx, sw.UserID,
-			"Check-in reminder",
-			fmt.Sprintf("Your vault check-in is due in %s. Tap to check in.", timeLeft),
-			map[string]any{"type": "checkin_reminder", "deep_link": "psvault://checkin-confirm"},
-		)
 		if err := s.repos.Switch.MarkReminder1Sent(ctx, sw.ID); err != nil {
 			log.Printf("failed to mark reminder1 sent for switch %s: %v", sw.ID, err)
 		}
@@ -736,11 +658,6 @@ func (s *SwitchService) sendReminders2(ctx context.Context) {
 			"checkin_url":  checkinURL,
 			"app_name": resolveAppName(ctx, s.repos, s.cfg),
 		})
-		s.push.SendToUser(ctx, sw.UserID,
-			"Check-in reminder",
-			fmt.Sprintf("Your vault check-in is due in %d hours. Tap to check in now.", hoursLeft),
-			map[string]any{"type": "checkin_reminder", "deep_link": "psvault://checkin-confirm"},
-		)
 		if err := s.repos.Switch.MarkReminder2Sent(ctx, sw.ID); err != nil {
 			log.Printf("failed to mark reminder2 sent for switch %s: %v", sw.ID, err)
 		}
@@ -762,11 +679,6 @@ func (s *SwitchService) sendFinalWarnings(ctx context.Context) {
 			"checkin_url":  fmt.Sprintf("%s/dashboard", s.cfg.BaseURL),
 			"app_name": resolveAppName(ctx, s.repos, s.cfg),
 		})
-		s.push.SendToUser(ctx, sw.UserID,
-			"Final check-in warning",
-			"Your switch is about to trigger. Check in now to prevent it.",
-			map[string]any{"type": "checkin_reminder", "deep_link": "psvault://checkin-confirm"},
-		)
 
 		// Also notify trusted contacts with notify_on_final_warning = true
 		contacts, _ := s.repos.Beneficiaries.GetTrustedContacts(ctx, sw.UserID)
@@ -815,11 +727,6 @@ func (s *SwitchService) triggerOverdue(ctx context.Context) {
 			"abort_deadline": abortDeadline.Format("Monday, January 2 at 3:04 PM MST"),
 			"app_name": resolveAppName(ctx, s.repos, s.cfg),
 		})
-		s.push.SendToUser(ctx, sw.UserID,
-			"Your switch has triggered",
-			fmt.Sprintf("Your vault will be delivered unless you abort by %s.", abortDeadline.Format("Jan 2 at 3:04 PM")),
-			map[string]any{"type": "switch_triggered", "deep_link": "psvault://checkin-confirm"},
-		)
 
 		// Notify trusted contacts
 		contacts, _ := s.repos.Beneficiaries.GetTrustedContacts(ctx, sw.UserID)

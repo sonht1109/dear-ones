@@ -32,7 +32,6 @@ func (h *SwitchHandler) Update(w http.ResponseWriter, r *http.Request) {
 		Reminder2HoursBefore     *int    `json:"reminder2_hours_before"`
 		FinalWarningHoursBefore  *int    `json:"final_warning_hours_before"`
 		AbortWindowHours         *int    `json:"abort_window_hours"`
-		DeathReportResponseHours *int    `json:"death_report_response_hours"`
 		MaxPauseDays             *int    `json:"max_pause_days"`
 		IsActive                 *bool   `json:"is_active"`
 		PreferredCheckinHour     *int    `json:"preferred_checkin_hour"`
@@ -51,7 +50,6 @@ func (h *SwitchHandler) Update(w http.ResponseWriter, r *http.Request) {
 		Reminder2HoursBefore:     req.Reminder2HoursBefore,
 		FinalWarningHoursBefore:  req.FinalWarningHoursBefore,
 		AbortWindowHours:         req.AbortWindowHours,
-		DeathReportResponseHours: req.DeathReportResponseHours,
 		MaxPauseDays:             req.MaxPauseDays,
 		IsActive:                 req.IsActive,
 		PreferredCheckinHour:     req.PreferredCheckinHour,
@@ -85,11 +83,15 @@ func (h *SwitchHandler) Pause(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resumeAt, err := time.Parse(time.RFC3339, req.ResumeAt)
-	if err != nil {
-		respond.Error(w, apierr.New(http.StatusBadRequest, "invalid_date",
-			"resume_at must be a valid RFC3339 date"))
-		return
+	var resumeAt time.Time
+	if req.ResumeAt != "" {
+		var err error
+		resumeAt, err = time.Parse(time.RFC3339, req.ResumeAt)
+		if err != nil || !resumeAt.After(time.Now()) {
+			respond.Error(w, apierr.New(http.StatusBadRequest, "invalid_date",
+				"resume_at must be a future RFC3339 date"))
+			return
+		}
 	}
 
 	userID := middleware.UserIDFromContext(r.Context())

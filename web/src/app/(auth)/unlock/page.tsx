@@ -6,7 +6,7 @@ import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
-import { deriveKEK, unwrapMEK, storeMEK, getCryptoSession } from "@/lib/crypto";
+import { derivePasswordKeys, unwrapMEK, storeMEK, getCryptoSession } from "@/lib/crypto";
 import { useAuthStore } from "@/store/auth";
 import type { Argon2Params } from "@/types";
 
@@ -43,7 +43,7 @@ function UnlockForm() {
     try {
       const { mekEnvelope, mekSalt, argon2Params: argon2ParamsStr } = session;
       const argon2Params: Argon2Params = JSON.parse(argon2ParamsStr);
-      const kek = await deriveKEK(password, mekSalt, argon2Params);
+      const { kek } = await derivePasswordKeys(password, mekSalt, argon2Params);
       const mek = await unwrapMEK(mekEnvelope, kek);
       storeMEK(mek);
       router.replace(returnTo);

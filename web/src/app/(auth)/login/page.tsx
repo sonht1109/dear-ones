@@ -14,7 +14,8 @@ import { Input, PasswordInput } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { api, APIError } from "@/lib/api";
 import {
-  deriveKEK,
+  derivePasswordKeys,
+  type PasswordKeys,
   unwrapMEK,
   storeMEK,
   storeCryptoSession,
@@ -50,7 +51,7 @@ function LoginForm() {
   } | null>(null);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
   const [savedEmail, setSavedEmail] = useState("");
-  const [savedPassword, setSavedPassword] = useState("");
+  const [savedKeys, setSavedKeys] = useState<PasswordKeys | null>(null);
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [resendSent, setResendSent] = useState(false);
   const [showAccessRequest, setShowAccessRequest] = useState(false);
@@ -85,10 +86,13 @@ function LoginForm() {
     resolver: zodResolver(loginSchema),
   });
 
-  const completeLogin = useCallback(async (result: AuthResponse, password: string) => {
-    const params: Argon2Params = JSON.parse(result.argon2_params);
-    const kek = await deriveKEK(password, result.mek_salt, params);
-    const mek = await unwrapMEK(result.mek_envelope, kek);
+  const completeLogin = useCallback(async (result: AuthResponse, keys: PasswordKeys) => {
+    let mek: Uint8Array;
+    try {
+      mek = await unwrapMEK(result.mek_envelope, keys.kek);
+    } catch {
+      throw new Error("This password cannot open your vault. If you reset your password, use your recovery key.");
+    }
     storeMEK(mek);
     storeCryptoSession(result.mek_envelope, result.mek_salt, result.argon2_params);
     setAuth(result.user, result.access_token);
@@ -99,34 +103,37 @@ function LoginForm() {
 
   const onSubmit = async (data: LoginForm) => {
     setIsLoading(true);
+    let keys: PasswordKeys | null = null;
     try {
       // TOTP path: user already sees the code input
-      if (step === "totp") {
+      if (step === "totp" && savedKeys) {
         const result = await api.login({
           email: savedEmail,
-          password: savedPassword,
+          auth_key: savedKeys.authKey,
           mfa_code: data.mfa_code,
         });
-        await completeLogin(result, savedPassword);
+        await completeLogin(result, savedKeys);
         return;
       }
 
       // Credentials path: try login, then check for passkeys if MFA is required
+      const params = await api.getLoginParams(data.email);
+      keys = await derivePasswordKeys(data.password, params.mek_salt, JSON.parse(params.argon2_params));
       const result = await api.login({
         email: data.email,
-        password: data.password,
+        auth_key: keys.authKey,
       });
-      await completeLogin(result, data.password);
+      await completeLogin(result, keys);
     } catch (err) {
       if (err instanceof APIError) {
-        if (err.code === "mfa_required") {
+        if (err.code === "mfa_required" && keys) {
           // Try passkey begin — falls back to TOTP on any error
           setSavedEmail(data.email);
-          setSavedPassword(data.password);
+          setSavedKeys(keys);
           try {
             const begun = await api.passkeyBeginAuthentication({
               email: data.email,
-              password: data.password,
+              auth_key: keys.authKey,
             });
             setPasskeyChallenge({ id: begun.challenge_id, options: begun.assertion_options.publicKey });
             setStep("passkey");
@@ -152,13 +159,13 @@ function LoginForm() {
   };
 
   const handlePasskeyAssert = async () => {
-    if (!passkeyChallenge) return;
+    if (!passkeyChallenge || !savedKeys) return;
     setPasskeyLoading(true);
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const assertion = await startAuthentication({ optionsJSON: passkeyChallenge.options as any });
       const result = await api.passkeyFinishAuthentication(passkeyChallenge.id, assertion as unknown as Record<string, unknown>);
-      await completeLogin(result, savedPassword);
+      await completeLogin(result, savedKeys);
     } catch (err) {
       if (err instanceof Error && err.name === "NotAllowedError") {
         // User cancelled — stay on passkey step
@@ -399,9 +406,6 @@ function LoginForm() {
             <p className="text-sm text-text-secondary">Are you a beneficiary?</p>
             <Button asChild size="sm" className="w-full bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 dark:bg-green-950/30 dark:hover:bg-green-950/50 dark:text-green-400 dark:border-green-700/50">
               <Link href="/access">Check my access</Link>
-            </Button>
-            <Button asChild size="sm" className="w-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-950/30 dark:hover:bg-rose-950/50 dark:text-rose-400 dark:border-rose-700/50">
-              <Link href="/report">Report a passing</Link>
             </Button>
           </div>
         </>

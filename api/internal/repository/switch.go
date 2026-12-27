@@ -27,11 +27,11 @@ func (r *SwitchRepo) Create(ctx context.Context, s *models.SwitchSettings) error
 		INSERT INTO switch_settings (
 			id, user_id, is_active, check_in_interval_days, reminder1_days_before,
 			reminder2_hours_before, final_warning_hours_before, abort_window_hours,
-			death_report_response_hours, max_pause_days, status
+			max_pause_days, status
 		) VALUES (
 			:id, :user_id, :is_active, :check_in_interval_days, :reminder1_days_before,
 			:reminder2_hours_before, :final_warning_hours_before, :abort_window_hours,
-			:death_report_response_hours, :max_pause_days, :status
+			:max_pause_days, :status
 		)`, s)
 	return err
 }
@@ -45,7 +45,6 @@ func (r *SwitchRepo) Update(ctx context.Context, s *models.SwitchSettings) error
 			reminder2_hours_before = :reminder2_hours_before,
 			final_warning_hours_before = :final_warning_hours_before,
 			abort_window_hours = :abort_window_hours,
-			death_report_response_hours = :death_report_response_hours,
 			max_pause_days = :max_pause_days,
 			preferred_checkin_hour = :preferred_checkin_hour,
 			status = :status,
@@ -155,6 +154,17 @@ func (r *SwitchRepo) GetTriggeredPastAbortWindow(ctx context.Context) ([]*models
 		WHERE status = 'triggered'
 		  AND abort_deadline IS NOT NULL
 		  AND abort_deadline < NOW()`)
+	return switches, err
+}
+
+// GetPausedExpired returns paused switches where the pause has ended.
+func (r *SwitchRepo) GetPausedExpired(ctx context.Context) ([]*models.SwitchSettings, error) {
+	switches := make([]*models.SwitchSettings, 0)
+	err := r.db.SelectContext(ctx, &switches, `
+		SELECT * FROM switch_settings
+		WHERE status = 'paused'
+		  AND paused_until IS NOT NULL
+		  AND paused_until <= NOW()`)
 	return switches, err
 }
 

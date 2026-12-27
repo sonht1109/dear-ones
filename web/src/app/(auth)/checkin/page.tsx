@@ -1,12 +1,12 @@
 "use client";
 
+import { DEFAULT_APP_NAME } from "@/lib/brand";
 import { useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { CheckCircle2, XCircle, Loader2, ShieldEllipsis } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { OpenInAppBanner } from "@/components/OpenInAppBanner";
 import { api } from "@/lib/api";
 
 export default function CheckInPage() {
@@ -25,7 +25,7 @@ function CheckInContent() {
     queryFn: () => api.getBranding(),
     staleTime: Infinity,
   });
-  const appName = branding?.app_name || "P.S. Vault";
+  const appName = branding?.app_name || DEFAULT_APP_NAME;
   const [status, setStatus] = useState<"loading" | "success" | "error">("loading");
 
   useEffect(() => {
@@ -47,10 +47,6 @@ function CheckInContent() {
     <div className="min-h-screen flex flex-col items-center justify-center px-4"
       style={{ background: "linear-gradient(160deg, #eff6ff 0%, #f5f9ff 25%, #F9F8F6 55%)" }}
     >
-      <OpenInAppBanner
-        deepLink="psvault://checkin-confirm"
-        message="Check in via the P.S. Vault app instead"
-      />
       <div className="w-full max-w-md bg-white rounded-2xl shadow-sm border border-border p-8 text-center space-y-4">
         <div className="flex justify-center mb-2">
           <ShieldEllipsis className="h-8 w-8 text-primary" />

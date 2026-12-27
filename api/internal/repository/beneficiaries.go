@@ -130,7 +130,7 @@ func (r *BeneficiaryRepo) GetVaultAssignments(ctx context.Context, vaultID strin
 }
 
 func (r *BeneficiaryRepo) GetVaultAssignmentsWithInfo(ctx context.Context, vaultID string) ([]*VaultBeneficiaryDetail, error) {
-	var result []*VaultBeneficiaryDetail
+	result := make([]*VaultBeneficiaryDetail, 0)
 	err := r.db.SelectContext(ctx, &result, `
 		SELECT vb.id, vb.vault_id, vb.beneficiary_id, vb.additional_delay_days, vb.created_at,
 		       b.name AS beneficiary_name, b.email AS beneficiary_email, b.email_confirmed,
@@ -255,8 +255,8 @@ func (r *BeneficiaryRepo) GetTrustedContacts(ctx context.Context, userID string)
 
 func (r *BeneficiaryRepo) CreateTrustedContact(ctx context.Context, tc *models.TrustedContact) error {
 	_, err := r.db.NamedExecContext(ctx, `
-		INSERT INTO trusted_contacts (id, user_id, name, email, phone, photo_data, notify_on_final_warning, can_abort, can_verify_life, can_corroborate_death)
-		VALUES (:id, :user_id, :name, :email, :phone, :photo_data, :notify_on_final_warning, :can_abort, :can_verify_life, :can_corroborate_death)`, tc)
+		INSERT INTO trusted_contacts (id, user_id, name, email, phone, photo_data, notify_on_final_warning, can_abort)
+		VALUES (:id, :user_id, :name, :email, :phone, :photo_data, :notify_on_final_warning, :can_abort)`, tc)
 	return err
 }
 
@@ -269,8 +269,6 @@ func (r *BeneficiaryRepo) UpdateTrustedContact(ctx context.Context, tc *models.T
 			photo_data = :photo_data,
 			notify_on_final_warning = :notify_on_final_warning,
 			can_abort = :can_abort,
-			can_verify_life = :can_verify_life,
-			can_corroborate_death = :can_corroborate_death,
 			abort_token_hash = :abort_token_hash,
 			abort_token_expires = :abort_token_expires,
 			updated_at = NOW()
