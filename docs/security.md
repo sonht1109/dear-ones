@@ -30,7 +30,24 @@ But a weak password is still a risk: a person who controls the server can try ma
 | | Photos of contacts |
 | | Audit log with IP addresses |
 
+The server itself must read three more secrets: the two-factor secrets, and the SMTP and S3 passwords from the admin panel. They are encrypted in the database with a key from `DO_ENCRYPTION_PEPPER`. So a stolen copy of the database is not enough to use them, but a person who controls the server can read them.
+
 Dear Ones has no tracking and sends no data to its developers.
+
+## Login protection
+
+- After 10 wrong passwords from one address, the server refuses more tries for this account from this address for 15 minutes. You can still log in from a different address, so a stranger cannot lock you out.
+- After 10 wrong two-factor codes, the server refuses more codes for this account for 15 minutes. Only a person who knows the password can cause this.
+- Each two-factor code works only once.
+- You must enter your password again to change your password or email, to add a passkey, to replace your recovery key and to delete your account.
+
+## Timer and delivery
+
+- A check-in link in an email opens a page with a button. The link alone does nothing, because some mail programs open all links.
+- If the server was off when your time ended, you get a new period. The same is true for the time to stop a delivery.
+- If the server cannot send the email to a recipient, it tries again: every 5 minutes on the first day, and then each hour.
+- If you revoke a delivery, all links stop working and all tiers are locked again.
+- If the admin disables an account, its timer stands still and its vaults are not delivered. The timer starts again from zero when the admin enables the account.
 
 ## Good practice
 
@@ -47,11 +64,10 @@ Dear Ones has no tracking and sends no data to its developers.
 These points are not solved yet:
 
 - If you change an access key or remove a recipient, the key of the vault itself stays the same. A person who already copied the old data can still read that copy.
-- The SMTP and S3 passwords from the admin panel, and the two-factor secrets, are not encrypted in the database.
 - After you log out all devices or change your password, another device can still work for 15 minutes at most.
-- A client can send a false IP address to get around the rate limits.
-- **Delete account does not work.** The app shows no error, but the data stays.
 - There is no limit for the total size of the files of one account. Give accounts only to people that you trust.
+- A new user can use the app before the email address is confirmed. The next login needs the confirmation.
+- The limits for wrong passwords are in memory. A restart of the server clears them.
 
 ## Report a problem
 

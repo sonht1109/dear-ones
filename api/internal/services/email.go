@@ -3,25 +3,67 @@ package services
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"fmt"
+	"html"
 	"html/template"
 	"log"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ps-vault/ps-vault/internal/config"
+	"github.com/ps-vault/ps-vault/internal/repository"
 	mail "github.com/wneessen/go-mail"
 )
 
 type EmailService struct {
 	cfg       *config.Config
+	repos     *repository.Repos
 	templates *template.Template
+	transport func(smtpSettings, *mail.Msg) error
 }
 
-func NewEmailService(cfg *config.Config) *EmailService {
-	svc := &EmailService{cfg: cfg}
-	svc.templates = template.Must(template.New("").Parse(emailTemplates))
-	return svc
+func NewEmailService(cfg *config.Config, repos *repository.Repos) *EmailService {
+	return &EmailService{
+		cfg:       cfg,
+		repos:     repos,
+		templates: template.Must(template.New("").Parse(emailTemplates)),
+		transport: sendBySMTP,
+	}
+}
+
+type smtpSettings struct {
+	host, user, pass, tls, from string
+	port                        int
+}
+
+// smtpSettings returns the server from the admin panel if it has a host, or else the one from the environment.
+// It never mixes the two, so that a password does not go to a different server.
+func (s *EmailService) smtpSettings(ctx context.Context) smtpSettings {
+	env := smtpSettings{
+		host: s.cfg.SMTPHost, port: s.cfg.SMTPPort, user: s.cfg.SMTPUser,
+		pass: s.cfg.SMTPPass, tls: s.cfg.SMTPTLS, from: s.cfg.SMTPFrom,
+	}
+	host := getConfigVal(ctx, s.repos, "smtp_host_override", "")
+	if host == "" {
+		return env
+	}
+	panel := smtpSettings{
+		host: host,
+		user: getConfigVal(ctx, s.repos, "smtp_user_override", ""),
+		pass: getSecretConfig(ctx, s.repos, s.cfg, "smtp_pass_override", ""),
+		tls:  getConfigVal(ctx, s.repos, "smtp_tls_override", "starttls"),
+		from: getConfigVal(ctx, s.repos, "smtp_from_override", env.from),
+	}
+	port, err := strconv.Atoi(getConfigVal(ctx, s.repos, "smtp_port_override", ""))
+	if err != nil {
+		port = map[string]int{"tls": 465, "none": 25}[panel.tls]
+		if port == 0 {
+			port = 587
+		}
+	}
+	panel.port = port
+	return panel
 }
 
 // Send sends an email synchronously. Returns an error if sending fails.
@@ -30,52 +72,48 @@ func (s *EmailService) Send(toEmail, templateName string, data map[string]string
 	if err != nil {
 		return fmt.Errorf("rendering template %s: %w", templateName, err)
 	}
+	smtp := s.smtpSettings(context.Background())
 
 	msg := mail.NewMsg()
-	if err := msg.From(fmt.Sprintf("%s <%s>", s.cfg.SMTPFromName, s.cfg.SMTPFrom)); err != nil {
+	if err := msg.FromFormat(s.cfg.SMTPFromName, smtp.from); err != nil {
 		return err
 	}
 	if err := msg.To(toEmail); err != nil {
 		return err
 	}
 	msg.Subject(subject)
-	msg.SetBodyHTMLTemplate(template.Must(template.New("body").Parse(body)), nil)
+	msg.SetBodyString(mail.TypeTextHTML, body)
+	return s.transport(smtp, msg)
+}
 
-	var opts []mail.Option
-	opts = append(opts, mail.WithPort(s.cfg.SMTPPort))
-	opts = append(opts, mail.WithTimeout(15*time.Second))
-
-	switch s.cfg.SMTPTLS {
+func sendBySMTP(smtp smtpSettings, msg *mail.Msg) error {
+	opts := []mail.Option{mail.WithPort(smtp.port), mail.WithTimeout(15 * time.Second)}
+	switch smtp.tls {
 	case "tls":
 		opts = append(opts, mail.WithSSL())
-	case "starttls":
-		opts = append(opts, mail.WithTLSConfig(&tls.Config{ServerName: s.cfg.SMTPHost}))
 	case "none":
 		opts = append(opts, mail.WithTLSPolicy(mail.NoTLS))
+	default:
+		opts = append(opts, mail.WithTLSPolicy(mail.TLSMandatory))
+	}
+	if smtp.user != "" {
+		opts = append(opts, mail.WithSMTPAuth(mail.SMTPAuthPlain), mail.WithUsername(smtp.user), mail.WithPassword(smtp.pass))
 	}
 
-	if s.cfg.SMTPUser != "" {
-		opts = append(opts, mail.WithSMTPAuth(mail.SMTPAuthPlain))
-		opts = append(opts, mail.WithUsername(s.cfg.SMTPUser))
-		opts = append(opts, mail.WithPassword(s.cfg.SMTPPass))
-	}
-
-	client, err := mail.NewClient(s.cfg.SMTPHost, opts...)
+	client, err := mail.NewClient(smtp.host, opts...)
 	if err != nil {
 		return fmt.Errorf("creating mail client: %w", err)
 	}
-
 	return client.DialAndSend(msg)
 }
 
 // SendAsync sends an email in a goroutine, logging errors.
 func (s *EmailService) SendAsync(ctx context.Context, toEmail, templateName string, data map[string]string) {
-	log.Printf("email: queuing %s → %s", templateName, toEmail)
 	go func() {
 		if err := s.Send(toEmail, templateName, data); err != nil {
-			log.Printf("email: send failed to %s (template: %s): %v", toEmail, templateName, err)
+			log.Printf("email: could not send %s: %v", templateName, err)
 		} else {
-			log.Printf("email: sent %s → %s", templateName, toEmail)
+			log.Printf("email: sent %s", templateName)
 		}
 	}()
 }
@@ -86,7 +124,8 @@ func (s *EmailService) render(templateName string, data map[string]string) (subj
 	if err = s.templates.ExecuteTemplate(&subjectBuf, templateName+"_subject", data); err != nil {
 		return "", "", err
 	}
-	subject = subjectBuf.String()
+	// The template escapes names for HTML, but a subject is plain text on one line.
+	subject = strings.Join(strings.Fields(html.UnescapeString(subjectBuf.String())), " ")
 
 	// Get body
 	var bodyBuf bytes.Buffer

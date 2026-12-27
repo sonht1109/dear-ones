@@ -56,55 +56,66 @@ func (r *UserRepo) GetByVerifyToken(ctx context.Context, token string) (*models.
 	return &u, err
 }
 
-func (r *UserRepo) Update(ctx context.Context, u *models.User) error {
-	query := `
-		UPDATE users SET
-			display_name = :display_name,
-			email = :email,
-			password_hash = :password_hash,
-			argon2_params = :argon2_params,
-			email_verified = :email_verified,
-			email_verify_token = :email_verify_token,
-			email_verify_expires = :email_verify_expires,
-			mfa_enabled = :mfa_enabled,
-			mfa_secret = :mfa_secret,
-			mfa_backup_codes = :mfa_backup_codes,
-			role = :role,
-			is_active = :is_active,
-			timezone = :timezone,
-			failed_login_attempts = :failed_login_attempts,
-			locked_until = :locked_until,
-			last_login_at = :last_login_at,
-			updated_at = NOW()
-		WHERE id = :id`
-	_, err := r.db.NamedExecContext(ctx, query, u)
+func (r *UserRepo) UpdateDisplayName(ctx context.Context, id, name string) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE users SET display_name = $2, updated_at = NOW() WHERE id = $1`, id, name)
+	return err
+}
+
+func (r *UserRepo) UpdateTimezone(ctx context.Context, id, timezone string) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE users SET timezone = $2, updated_at = NOW() WHERE id = $1`, id, timezone)
 	return err
 }
 
 func (r *UserRepo) Delete(ctx context.Context, id string) error {
-	_, err := r.db.ExecContext(ctx, `DELETE FROM users WHERE id = $1`, id)
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	// These tables keep their rows when a user is deleted, but the rows have personal data.
+	for _, query := range []string{
+		`DELETE FROM audit_log WHERE user_id = $1`,
+		`DELETE FROM email_queue WHERE user_id = $1`,
+		`DELETE FROM users WHERE id = $1`,
+	} {
+		if _, err := tx.ExecContext(ctx, query, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// ListMFASecrets returns the stored two-factor secrets by user ID.
+func (r *UserRepo) ListMFASecrets(ctx context.Context) (map[string]string, error) {
+	var rows []struct {
+		ID     string `db:"id"`
+		Secret string `db:"mfa_secret"`
+	}
+	err := r.db.SelectContext(ctx, &rows, `SELECT id, mfa_secret FROM users WHERE mfa_secret <> ''`)
+	result := make(map[string]string, len(rows))
+	for _, row := range rows {
+		result[row.ID] = row.Secret
+	}
+	return result, err
+}
+
+// ReplaceMFASecret does nothing if the user changed the secret in the meantime.
+func (r *UserRepo) ReplaceMFASecret(ctx context.Context, id, old, sealed string) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE users SET mfa_secret = $3 WHERE id = $1 AND mfa_secret = $2`, id, old, sealed)
 	return err
 }
 
-func (r *UserRepo) IncrementFailedLogins(ctx context.Context, id string) error {
-	_, err := r.db.ExecContext(ctx, `
-		UPDATE users SET
-			failed_login_attempts = failed_login_attempts + 1,
-			locked_until = CASE
-				WHEN failed_login_attempts + 1 >= 10
-				THEN NOW() + INTERVAL '15 minutes'
-				ELSE locked_until
-			END,
-			updated_at = NOW()
-		WHERE id = $1`, id)
-	return err
-}
-
-func (r *UserRepo) ResetFailedLogins(ctx context.Context, id string) error {
-	_, err := r.db.ExecContext(ctx, `
-		UPDATE users SET failed_login_attempts = 0, locked_until = NULL, updated_at = NOW()
-		WHERE id = $1`, id)
-	return err
+// UseBackupCode returns false if another login changed the codes in the meantime.
+func (r *UserRepo) UseBackupCode(ctx context.Context, id, oldCodes, newCodes string) (bool, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE users SET mfa_backup_codes = $3, updated_at = NOW() WHERE id = $1 AND mfa_backup_codes = $2`,
+		id, oldCodes, newCodes)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 func (r *UserRepo) List(ctx context.Context, limit, offset int) ([]*models.User, int, error) {

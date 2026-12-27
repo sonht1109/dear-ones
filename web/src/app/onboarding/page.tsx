@@ -608,6 +608,7 @@ function MFAStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void })
 function RecoveryKeyStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void }) {
   const { data: branding } = useQuery({ queryKey: ["branding"], queryFn: () => api.getBranding(), staleTime: Infinity });
   const appName = branding?.app_name || DEFAULT_APP_NAME;
+  const { user, accessToken, setAuth } = useAuthStore();
   const [phase, setPhase] = useState<"intro" | "show" | "confirm">("intro");
   const [mnemonic, setMnemonic] = useState<string>("");
   const [revealed, setRevealed] = useState(false);
@@ -633,6 +634,7 @@ function RecoveryKeyStep({ onNext, onSkip }: { onNext: () => void; onSkip: () =>
       await api.setRecoveryKey(envelope);
     },
     onSuccess: () => {
+      if (user) setAuth({ ...user, has_recovery_key: true }, accessToken ?? "");
       toast({ title: "Recovery key saved", variant: "success" });
       onNext();
     },

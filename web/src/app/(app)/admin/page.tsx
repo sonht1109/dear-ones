@@ -448,6 +448,32 @@ function InvitesSection() {
 
 // ── Config ────────────────────────────────────────────────────────────────
 
+function SecretInput({ label, saved, value, onChange, onRemove }: {
+  label: string;
+  saved: boolean;
+  value: string;
+  onChange: (value: string) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div>
+      <Input
+        label={label}
+        type="password"
+        autoComplete="new-password"
+        placeholder={saved ? "Saved. Leave blank to keep it." : ""}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {saved && (
+        <button type="button" onClick={onRemove} className="mt-1 text-xs text-text-muted underline hover:text-destructive">
+          Remove the saved value
+        </button>
+      )}
+    </div>
+  );
+}
+
 function ConfigSection() {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
@@ -471,6 +497,14 @@ function ConfigSection() {
     onError: (e) => toast({ title: e instanceof APIError ? e.message : "Failed to save", variant: "destructive" }),
   });
 
+  const handleSave = () => {
+    const data = { ...form };
+    // The server never sends the saved secrets. An empty field means: keep the saved value.
+    if (!data.s3_secret_key) delete data.s3_secret_key;
+    if (!data.smtp_pass_override) delete data.smtp_pass_override;
+    mutation.mutate(data);
+  };
+
   const handleEdit = () => {
     setForm({
       max_file_size_mb: config.max_file_size_mb ?? "100",
@@ -483,13 +517,13 @@ function ConfigSection() {
       s3_bucket: config.s3_bucket ?? "",
       s3_region: config.s3_region ?? "",
       s3_access_key: config.s3_access_key ?? "",
-      s3_secret_key: config.s3_secret_key ?? "",
+      s3_secret_key: "",
       smtp_host_override: config.smtp_host_override ?? "",
       smtp_port_override: config.smtp_port_override ?? "",
       smtp_user_override: config.smtp_user_override ?? "",
-      smtp_pass_override: config.smtp_pass_override ?? "",
+      smtp_pass_override: "",
       smtp_from_override: config.smtp_from_override ?? "",
-      smtp_tls_override: config.smtp_tls_override ?? "tls",
+      smtp_tls_override: config.smtp_tls_override ?? "starttls",
     });
     setEditing(true);
   };
@@ -599,18 +633,18 @@ function ConfigSection() {
                   <Input label="Bucket" placeholder="my-vault-files" value={form.s3_bucket} onChange={(e) => setForm(f => ({ ...f, s3_bucket: e.target.value }))} />
                   <Input label="Region" placeholder="us-east-1" value={form.s3_region} onChange={(e) => setForm(f => ({ ...f, s3_region: e.target.value }))} />
                   <Input label="Access Key" value={form.s3_access_key} onChange={(e) => setForm(f => ({ ...f, s3_access_key: e.target.value }))} />
-                  <Input label="Secret Key" type="password" value={form.s3_secret_key} onChange={(e) => setForm(f => ({ ...f, s3_secret_key: e.target.value }))} />
+                  <SecretInput label="Secret Key" saved={config.s3_secret_key_saved === "true"} value={form.s3_secret_key} onChange={(v) => setForm(f => ({ ...f, s3_secret_key: v }))} onRemove={() => mutation.mutate({ s3_secret_key: "" })} />
                 </div>
               )}
 
               <hr className="border-border" />
               <p className="text-xs font-semibold text-text-secondary uppercase tracking-wide">SMTP Configuration</p>
-              <p className="text-xs text-text-muted -mt-3">Override the SMTP settings from your environment variables. Leave blank to use env defaults.</p>
+              <p className="text-xs text-text-muted -mt-3">If you set a host here, the server uses all SMTP settings from this form. Without a host, it uses the environment variables.</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input label="SMTP host" placeholder="smtp.example.com" value={form.smtp_host_override} onChange={(e) => setForm(f => ({ ...f, smtp_host_override: e.target.value }))} />
                 <Input label="SMTP port" placeholder="587" value={form.smtp_port_override} onChange={(e) => setForm(f => ({ ...f, smtp_port_override: e.target.value }))} />
                 <Input label="SMTP username" placeholder="user@example.com" value={form.smtp_user_override} onChange={(e) => setForm(f => ({ ...f, smtp_user_override: e.target.value }))} />
-                <Input label="SMTP password" type="password" placeholder="••••••••" value={form.smtp_pass_override} onChange={(e) => setForm(f => ({ ...f, smtp_pass_override: e.target.value }))} />
+                <SecretInput label="SMTP password" saved={config.smtp_pass_override_saved === "true"} value={form.smtp_pass_override} onChange={(v) => setForm(f => ({ ...f, smtp_pass_override: v }))} onRemove={() => mutation.mutate({ smtp_pass_override: "" })} />
                 <Input label="From address" placeholder="noreply@example.com" value={form.smtp_from_override} onChange={(e) => setForm(f => ({ ...f, smtp_from_override: e.target.value }))} />
                 <div className="space-y-1">
                   <label className="text-xs font-medium text-text-secondary">TLS mode</label>
@@ -628,7 +662,7 @@ function ConfigSection() {
 
               <div className="flex justify-end gap-2">
                 <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
-                <Button size="sm" loading={mutation.isPending} onClick={() => mutation.mutate(form)}>Save</Button>
+                <Button size="sm" loading={mutation.isPending} onClick={handleSave}>Save</Button>
               </div>
             </div>
           ) : (
@@ -681,10 +715,10 @@ function ConfigSection() {
                   <>
                     <InfoRow label="Host" value={`${config.smtp_host_override}${config.smtp_port_override ? `:${config.smtp_port_override}` : ""}`} />
                     <InfoRow label="From" value={config.smtp_from_override || "—"} />
-                    <InfoRow label="TLS mode" value={config.smtp_tls_override || "tls"} />
+                    <InfoRow label="TLS mode" value={config.smtp_tls_override || "starttls"} />
                   </>
                 ) : (
-                  <p className="text-xs text-text-muted">No overrides configured — email is sent using the SMTP credentials set via environment variables (SMTP_HOST, SMTP_PORT, SMTP_USER, etc.).</p>
+                  <p className="text-xs text-text-muted">No overrides configured — email is sent using the SMTP credentials set via environment variables (DO_SMTP_HOST, DO_SMTP_PORT, DO_SMTP_USER, etc.).</p>
                 )}
               </div>
               <div className="flex items-end gap-2">

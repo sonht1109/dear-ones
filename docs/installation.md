@@ -24,13 +24,13 @@ Use a current version of Chrome, Edge, Firefox or Safari.
 
    | Variable | Value |
    |---|---|
-   | `PSVAULT_BASE_URL` | The public address, for example `https://vault.example.com` |
-   | `PSVAULT_JWT_SECRET` | A random value from `openssl rand -hex 32` |
-   | `PSVAULT_ENCRYPTION_PEPPER` | A second random value from `openssl rand -hex 32` |
+   | `DO_BASE_URL` | The public address, for example `https://vault.example.com` |
+   | `DO_JWT_SECRET` | A random value from `openssl rand -hex 32` |
+   | `DO_ENCRYPTION_PEPPER` | A second random value from `openssl rand -hex 32` |
    | `POSTGRES_PASSWORD` | A random value from `openssl rand -hex 32` |
-   | `PSVAULT_DB_URL` | Put the same database password in this address |
-   | `PSVAULT_ADMIN_EMAIL` | The email of the first account |
-   | `PSVAULT_SMTP_*` | Your email server |
+   | `DO_DB_URL` | Put the same database password in this address |
+   | `DO_ADMIN_EMAIL` | The email of the first account |
+   | `DO_SMTP_*` | Your email server |
 
 3. Start it:
 
@@ -42,7 +42,7 @@ Use a current version of Chrome, Edge, Firefox or Safari.
 
 5. Run the email test in the admin panel. Then run **Test your switch** in the settings.
 
-**Keep a copy of `.env` in a safe place.** If you lose `PSVAULT_ENCRYPTION_PEPPER`, nobody can log in.
+**Keep a copy of `.env` in a safe place.** If you lose `DO_ENCRYPTION_PEPPER`, nobody can log in.
 
 ## HTTPS
 
@@ -50,7 +50,7 @@ The app listens on `127.0.0.1:3000`. Put a reverse proxy with HTTPS in front of 
 
 Do not use the app with plain HTTP over a network. The browser blocks its encryption functions there.
 
-If the proxy runs on a different computer, set `PSVAULT_WEB_BIND=0.0.0.0` and block the port for all others in your firewall.
+If the proxy runs on a different computer, set `DO_WEB_BIND=0.0.0.0` and block the port for all others in your firewall. Also add the address of the proxy to `DO_TRUSTED_PROXIES`, see [Configuration](configuration.md#proxy).
 
 The files `Caddyfile`, `nginx.conf` and `traefik.yml` in the `docker` folder are examples for a proxy that runs in the same Docker network.
 
@@ -69,3 +69,13 @@ Dear Ones cannot use a P.S. Vault database, because the login works differently.
    ```
 
 The database updates itself at the start.
+
+### Settings with the old name
+
+All settings now start with `DO_` and not with `PSVAULT_`. The server does not start if it finds an old name. Change your `.env` once:
+
+```bash
+sed -i 's/PSVAULT_/DO_/' .env
+```
+
+`DO_JWT_SECRET` must have 32 characters or more. You can change it at any time. All users must then log in again. Do not change `DO_ENCRYPTION_PEPPER`.

@@ -103,7 +103,6 @@ func (r *BeneficiaryRepo) Delete(ctx context.Context, id, userID string) error {
 	return err
 }
 
-
 func (r *BeneficiaryRepo) AssignToVault(ctx context.Context, vb *models.VaultBeneficiary) error {
 	_, err := r.db.NamedExecContext(ctx, `
 		INSERT INTO vault_beneficiaries (id, vault_id, beneficiary_id, beneficiary_cek_envelope, hint)
@@ -186,35 +185,35 @@ func (r *BeneficiaryRepo) GetDeliveryToken(ctx context.Context, tokenHash string
 	return &t, err
 }
 
-func (r *BeneficiaryRepo) RevokeDeliveryTokensForUser(ctx context.Context, userID string) (int64, error) {
-	res, err := r.db.ExecContext(ctx, `
-		UPDATE delivery_tokens dt
-		SET is_revoked = true, revoked_at = NOW()
-		FROM vault_beneficiaries vb
-		JOIN vaults v ON v.id = vb.vault_id
-		WHERE dt.vault_beneficiary_id = vb.id
-		  AND v.user_id = $1
-		  AND dt.is_revoked = false
-		  AND dt.expires_at > NOW()`, userID)
-	if err != nil {
-		return 0, err
-	}
-	n, _ := res.RowsAffected()
-	return n, nil
+// Recipient is an active recipient of a vault, with the state of the delivery.
+type Recipient struct {
+	AssignmentID   string           `db:"id"`
+	Name           string           `db:"name"`
+	Email          string           `db:"email"`
+	Tier           string           `db:"tier"`
+	TierUnlockedAt models.NullTime  `db:"tier_unlocked_at"`
+	TierWindowDays models.NullInt32 `db:"tier_cascade_window_days"`
+	HasLink        bool             `db:"has_link"`
+	Opened         bool             `db:"opened"`
 }
 
-func (r *BeneficiaryRepo) GetActiveDeliveryTokenByAssignment(ctx context.Context, vaultBeneficiaryID string) (*models.DeliveryToken, error) {
-	var t models.DeliveryToken
-	err := r.db.GetContext(ctx, &t, `
-		SELECT * FROM delivery_tokens
-		WHERE vault_beneficiary_id = $1
-		  AND is_revoked = false
-		  AND expires_at > NOW()
-		LIMIT 1`, vaultBeneficiaryID)
-	if err == sql.ErrNoRows {
-		return nil, nil
-	}
-	return &t, err
+func (r *BeneficiaryRepo) ListRecipients(ctx context.Context, vaultID string) ([]*Recipient, error) {
+	recipients := make([]*Recipient, 0)
+	err := r.db.SelectContext(ctx, &recipients, `
+		SELECT vb.id, b.name, b.email, COALESCE(vb.tier, '') AS tier, vb.tier_unlocked_at, vb.tier_cascade_window_days,
+		       COUNT(dt.id) > 0 AS has_link, COALESCE(MAX(dt.access_count), 0) > 0 AS opened
+		FROM vault_beneficiaries vb
+		JOIN beneficiaries b ON b.id = vb.beneficiary_id AND b.is_active
+		LEFT JOIN delivery_tokens dt ON dt.vault_beneficiary_id = vb.id AND dt.is_revoked = false
+		WHERE vb.vault_id = $1
+		GROUP BY vb.id, b.id
+		ORDER BY vb.created_at`, vaultID)
+	return recipients, err
+}
+
+func (r *BeneficiaryRepo) RevokeDeliveryToken(ctx context.Context, id string) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE delivery_tokens SET is_revoked = true, revoked_at = NOW() WHERE id = $1`, id)
+	return err
 }
 
 func (r *BeneficiaryRepo) CreateDeliveryToken(ctx context.Context, t *models.DeliveryToken) error {
@@ -331,71 +330,13 @@ func (r *BeneficiaryRepo) UpdateVaultBeneficiaryTier(ctx context.Context, vaultI
 	return err
 }
 
-func (r *BeneficiaryRepo) GetPendingCascades(ctx context.Context) ([]*models.VaultBeneficiary, error) {
-	vbs := make([]*models.VaultBeneficiary, 0)
-	err := r.db.SelectContext(ctx, &vbs, `
-		SELECT vb.*
-		FROM vault_beneficiaries vb
-		JOIN vaults v ON v.id = vb.vault_id
-		WHERE v.access_mode = 'cascading'
-		  AND vb.tier IN ('primary', 'secondary')
-		  AND vb.tier_unlocked_at IS NOT NULL
-		  AND vb.tier_unlocked_at + COALESCE(vb.tier_cascade_window_days, v.cascade_window_days) * INTERVAL '1 day' < NOW()
-		  -- the cascade only advances if this tier went unreached: no one in it opened their delivery
-		  AND NOT EXISTS (
-			SELECT 1 FROM delivery_tokens dt
-			JOIN vault_beneficiaries vb2 ON vb2.id = dt.vault_beneficiary_id
-			WHERE vb2.vault_id = vb.vault_id
-			  AND vb2.tier = vb.tier
-			  AND dt.access_count > 0
-			  AND dt.is_revoked = false
-		  )
-		  -- and only once: skip if the next tier is already unlocked
-		  AND NOT EXISTS (
-			SELECT 1 FROM vault_beneficiaries vb_next
-			WHERE vb_next.vault_id = vb.vault_id
-			  AND vb_next.tier = CASE vb.tier
-				WHEN 'primary'   THEN 'secondary'
-				WHEN 'secondary' THEN 'tertiary'
-			  END
-			  AND vb_next.tier_unlocked_at IS NOT NULL
-		  )
-	`)
-	return vbs, err
-}
-
-func (r *BeneficiaryRepo) UnlockNextTier(ctx context.Context, vaultID string, currentTier string) error {
-	nextTier := map[string]string{
-		"primary":   "secondary",
-		"secondary": "tertiary",
-	}
-	next, ok := nextTier[currentTier]
-	if !ok {
-		return nil // tertiary has no next tier
-	}
-	_, err := r.db.ExecContext(ctx, `
-		UPDATE vault_beneficiaries SET tier_unlocked_at = NOW()
-		WHERE vault_id = $1 AND tier = $2 AND tier_unlocked_at IS NULL`,
-		vaultID, next)
-	return err
-}
-
 // UnlockTier sets tier_unlocked_at = NOW() for a specific tier in a vault.
-// Used during initial delivery to mark primary tier as unlocked.
 func (r *BeneficiaryRepo) UnlockTier(ctx context.Context, vaultID, tier string) error {
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE vault_beneficiaries SET tier_unlocked_at = NOW()
 		WHERE vault_id = $1 AND tier = $2 AND tier_unlocked_at IS NULL`,
 		vaultID, tier)
 	return err
-}
-
-// GetVaultAssignmentsByTier returns vault_beneficiary rows for a specific tier in a vault.
-func (r *BeneficiaryRepo) GetVaultAssignmentsByTier(ctx context.Context, vaultID, tier string) ([]*models.VaultBeneficiary, error) {
-	assignments := make([]*models.VaultBeneficiary, 0)
-	err := r.db.SelectContext(ctx, &assignments,
-		`SELECT * FROM vault_beneficiaries WHERE vault_id = $1 AND tier = $2`, vaultID, tier)
-	return assignments, err
 }
 
 // ─── Beneficiary Access Tokens ────────────────────────────────────────────────

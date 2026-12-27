@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { derivePasswordKeys, unwrapMEK, storeMEK, getCryptoSession } from "@/lib/crypto";
+import { safeReturnPath } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth";
 import type { Argon2Params } from "@/types";
 
@@ -25,8 +26,6 @@ function UnlockForm() {
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  const raw = searchParams.get("return") ?? "/vaults";
-  const returnTo = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/vaults";
 
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,7 +45,7 @@ function UnlockForm() {
       const { kek } = await derivePasswordKeys(password, mekSalt, argon2Params);
       const mek = await unwrapMEK(mekEnvelope, kek);
       storeMEK(mek);
-      router.replace(returnTo);
+      router.replace(safeReturnPath(searchParams.get("return"), "/vaults"));
     } catch {
       toast({ title: "Incorrect password. Please try again.", variant: "destructive" });
     } finally {

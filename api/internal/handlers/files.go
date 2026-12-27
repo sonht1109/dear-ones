@@ -158,24 +158,14 @@ func (h *FilesHandler) Copy(w http.ResponseWriter, r *http.Request) {
 // ReadFilePart sends one part of an encrypted file to a recipient.
 func (h *PortalHandler) ReadFilePart(w http.ResponseWriter, r *http.Request) {
 	setTimeLimit(w, filePartTimeout)
-	token, fileID := r.URL.Query().Get("token"), chi.URLParam(r, "fileID")
-	if token == "" || !validIDs([]string{fileID}) {
-		respond.Error(w, apierr.ErrUnauthorized)
-		return
-	}
-	dt, err := h.svcs.Beneficiaries.GetDeliveryToken(r.Context(), sha256hex(token))
-	if err != nil || dt == nil || !dt.IsVerified {
-		respond.Error(w, apierr.ErrUnauthorized)
-		return
-	}
-	vb, err := h.svcs.Beneficiaries.GetVaultBeneficiary(r.Context(), dt.VaultBeneficiaryID)
-	if err != nil || vb == nil {
+	fileID := chi.URLParam(r, "fileID")
+	if !validIDs([]string{fileID}) {
 		respond.Error(w, apierr.ErrNotFound)
 		return
 	}
-	if vb.Tier.Valid && !vb.TierUnlockedAt.Valid {
-		respond.Error(w, apierr.New(http.StatusForbidden, "tier_not_unlocked",
-			"Your vault access is not yet available"))
+	_, vb, _, err := h.svcs.Beneficiaries.OpenDelivery(r.Context(), r.URL.Query().Get("token"))
+	if err != nil {
+		respond.Error(w, err)
 		return
 	}
 	f, err := h.svcs.Files.GetForRecipient(r.Context(), vb.VaultID, fileID)

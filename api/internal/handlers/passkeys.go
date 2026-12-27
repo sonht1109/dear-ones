@@ -22,8 +22,14 @@ type PasskeysHandler struct {
 
 // BeginRegistration starts the passkey registration ceremony (authenticated).
 func (h *PasskeysHandler) BeginRegistration(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.UserIDFromContext(r.Context())
-	user, err := h.authSvc.GetMe(r.Context(), userID)
+	var req struct {
+		CurrentAuthKey string `json:"current_auth_key"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || !validAuthKey(req.CurrentAuthKey) {
+		respond.Error(w, apierr.ErrInvalidInput)
+		return
+	}
+	user, err := h.authSvc.ConfirmPassword(r.Context(), middleware.UserIDFromContext(r.Context()), req.CurrentAuthKey)
 	if err != nil {
 		respond.Error(w, err)
 		return
@@ -144,7 +150,7 @@ func (h *PasskeysHandler) FinishAuthentication(w http.ResponseWriter, r *http.Re
 		Argon2Params: pair.Argon2Params,
 	}
 	// Passkey auth is web-only — always use cookie for refresh token
-	h.setRefreshCookie(w, pair.RefreshToken)
+	setRefreshCookie(w, h.cfg, pair.RefreshToken)
 	respond.JSON(w, http.StatusOK, resp)
 }
 
@@ -196,16 +202,4 @@ func (h *PasskeysHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respond.NoContent(w)
-}
-
-func (h *PasskeysHandler) setRefreshCookie(w http.ResponseWriter, token string) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     "refresh_token",
-		Value:    token,
-		Path:     "/api/v1/auth",
-		HttpOnly: true,
-		Secure:   h.cfg.Env == "production",
-		SameSite: http.SameSiteStrictMode,
-		MaxAge:   7 * 24 * 60 * 60,
-	})
 }

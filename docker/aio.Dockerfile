@@ -1,5 +1,5 @@
 # Stage 1: Build Go API (runs natively on builder arch, cross-compiles binary for target)
-FROM --platform=$BUILDPLATFORM golang:1.25 AS api-builder
+FROM --platform=$BUILDPLATFORM golang:1.27 AS api-builder
 
 ARG TARGETARCH
 ARG TARGETOS=linux
@@ -11,8 +11,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /build
+COPY api/go.mod api/go.sum ./
+RUN go mod download
 COPY api/ ./
-RUN go mod tidy && \
+RUN \
     case "$TARGETARCH" in \
       arm64) export CC=aarch64-linux-gnu-gcc ;; \
       *)     export CC=gcc ;; \
@@ -21,11 +23,11 @@ RUN go mod tidy && \
     go build -ldflags="-w -s -extldflags '-static'" -o ps-vault-api ./cmd/server
 
 # Stage 2: Build Next.js web (always runs on builder arch — JS output is platform-agnostic)
-FROM --platform=$BUILDPLATFORM node:22-alpine AS web-builder
+FROM --platform=$BUILDPLATFORM node:24-alpine AS web-builder
 
 WORKDIR /app
-COPY web/package.json ./
-RUN npm install
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
 COPY web/ .
 
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -35,7 +37,7 @@ ENV NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8080
 RUN npm run build
 
 # Stage 3: All-in-one runtime
-FROM alpine:3.20
+FROM alpine:3.24
 
 # Runtime dependencies
 RUN apk add --no-cache \
@@ -76,6 +78,7 @@ COPY --from=api-builder --chown=psvault:psvault /build/ps-vault-api /app/
 COPY --from=web-builder --chown=psvault:psvault /app/.next/standalone /app/web/
 COPY --from=web-builder --chown=psvault:psvault /app/.next/static     /app/web/.next/static
 COPY --from=web-builder --chown=psvault:psvault /app/public            /app/web/public
+COPY --chown=psvault:psvault web/client-ip.cjs /app/web/
 
 # Copy s6 service definitions and init scripts
 COPY docker/s6-services  /etc/s6-overlay/s6-rc.d/
@@ -86,14 +89,14 @@ EXPOSE 3000
 
 VOLUME ["/data", "/config"]
 
-ENV PSVAULT_ENV=production \
-    PSVAULT_DB_URL=postgres://psvault:psvault_db_internal@localhost:5432/psvault?sslmode=disable \
-    PSVAULT_DB_TYPE=postgres \
-    PSVAULT_STORAGE_BACKEND=local \
-    PSVAULT_STORAGE_LOCAL_PATH=/data/files \
-    PSVAULT_MAX_FILE_SIZE_MB=100 \
-    PSVAULT_REGISTRATION_MODE=invite \
-    PSVAULT_APP_NAME="Dear Ones" \
+ENV DO_ENV=production \
+    DO_DB_URL=postgres://psvault:psvault_db_internal@localhost:5432/psvault?sslmode=disable \
+    DO_DB_TYPE=postgres \
+    DO_STORAGE_BACKEND=local \
+    DO_STORAGE_LOCAL_PATH=/data/files \
+    DO_MAX_FILE_SIZE_MB=100 \
+    DO_REGISTRATION_MODE=invite \
+    DO_APP_NAME="Dear Ones" \
     PORT=3000 \
     HOSTNAME=0.0.0.0
 

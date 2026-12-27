@@ -12,6 +12,15 @@ http:
       tls:
         certResolver: letsencrypt
 
+    # No request limit here, because a large file needs many requests. The API has its own limit.
+    psvault-files:
+      rule: "Host(`${DOMAIN}`) && (PathPrefix(`/api/v1/files`) || PathPrefix(`/api/v1/portal/files`))"
+      service: psvault-api
+      middlewares:
+        - security-headers
+      tls:
+        certResolver: letsencrypt
+
     psvault-web:
       rule: "Host(`${DOMAIN}`)"
       service: psvault-web

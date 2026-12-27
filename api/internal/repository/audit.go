@@ -16,7 +16,7 @@ type AuditLogRepo struct {
 func (r *AuditLogRepo) Log(ctx context.Context, entry *models.AuditLog) error {
 	_, err := r.db.NamedExecContext(ctx, `
 		INSERT INTO audit_log (id, user_id, event_type, event_data, ip_address, user_agent)
-		VALUES (:id, :user_id, :event_type, :event_data, :ip_address, :user_agent)`, entry)
+		VALUES (:id, CAST(NULLIF(:user_id, '') AS uuid), :event_type, :event_data, :ip_address, :user_agent)`, entry)
 	return err
 }
 
@@ -25,36 +25,21 @@ func (r *AuditLogRepo) List(ctx context.Context, userID string, limit, offset in
 }
 
 func (r *AuditLogRepo) ListFiltered(ctx context.Context, userID, eventType string, limit, offset int) ([]*models.AuditLog, int, error) {
+	const where = `
+		WHERE ($1 = '' OR user_id = CAST(NULLIF($1, '') AS uuid))
+		  AND ($2 = '' OR event_type = $2)`
 	entries := make([]*models.AuditLog, 0)
+	// The user is empty after the account is deleted.
+	err := r.db.SelectContext(ctx, &entries, `
+		SELECT id, COALESCE(user_id::text, '') AS user_id, event_type, event_data,
+		       COALESCE(ip_address, '') AS ip_address, COALESCE(user_agent, '') AS user_agent, created_at
+		FROM audit_log`+where+` ORDER BY created_at DESC LIMIT $3 OFFSET $4`, userID, eventType, limit, offset)
+	if err != nil {
+		return nil, 0, err
+	}
 	var total int
-
-	switch {
-	case userID != "" && eventType != "":
-		r.db.SelectContext(ctx, &entries, //nolint:errcheck
-			`SELECT * FROM audit_log WHERE user_id = $1 AND event_type = $2 ORDER BY created_at DESC LIMIT $3 OFFSET $4`,
-			userID, eventType, limit, offset)
-		r.db.GetContext(ctx, &total, //nolint:errcheck
-			`SELECT COUNT(*) FROM audit_log WHERE user_id = $1 AND event_type = $2`, userID, eventType)
-	case userID != "":
-		r.db.SelectContext(ctx, &entries, //nolint:errcheck
-			`SELECT * FROM audit_log WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
-			userID, limit, offset)
-		r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM audit_log WHERE user_id = $1`, userID) //nolint:errcheck
-	case eventType != "":
-		r.db.SelectContext(ctx, &entries, //nolint:errcheck
-			`SELECT * FROM audit_log WHERE event_type = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
-			eventType, limit, offset)
-		r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM audit_log WHERE event_type = $1`, eventType) //nolint:errcheck
-	default:
-		r.db.SelectContext(ctx, &entries, //nolint:errcheck
-			`SELECT * FROM audit_log ORDER BY created_at DESC LIMIT $1 OFFSET $2`, limit, offset)
-		r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM audit_log`) //nolint:errcheck
-	}
-
-	if entries == nil {
-		entries = []*models.AuditLog{}
-	}
-	return entries, total, nil
+	err = r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM audit_log`+where, userID, eventType)
+	return entries, total, err
 }
 
 type InviteCodeRepo struct {
@@ -79,9 +64,24 @@ func (r *InviteCodeRepo) GetByCode(ctx context.Context, code string) (*models.In
 	return &ic, nil
 }
 
-func (r *InviteCodeRepo) MarkUsed(ctx context.Context, id, usedBy string) error {
-	_, err := r.db.ExecContext(ctx, `
-		UPDATE invite_codes SET used_by = $1, used_at = NOW() WHERE id = $2`, usedBy, id)
+// Claim returns false if the invite is already used or expired.
+func (r *InviteCodeRepo) Claim(ctx context.Context, id string) (bool, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE invite_codes SET used_at = NOW() WHERE id = $1 AND used_at IS NULL AND expires_at > NOW()`, id)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+func (r *InviteCodeRepo) Release(ctx context.Context, id string) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE invite_codes SET used_at = NULL WHERE id = $1`, id)
+	return err
+}
+
+func (r *InviteCodeRepo) SetUsedBy(ctx context.Context, id, userID string) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE invite_codes SET used_by = $2 WHERE id = $1`, id, userID)
 	return err
 }
 

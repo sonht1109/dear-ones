@@ -1,6 +1,7 @@
 package services
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/base64"
@@ -119,14 +120,16 @@ func (s *WebAuthnService) FinishRegistration(ctx context.Context, user *models.U
 
 	transportsJSON, _ := json.Marshal(credential.Transport)
 	passkey := &models.Passkey{
-		ID:           uuid.New().String(),
-		UserID:       user.ID,
-		Name:         name,
-		CredentialID: base64.RawURLEncoding.EncodeToString(credential.ID),
-		PublicKey:    base64.RawURLEncoding.EncodeToString(credential.PublicKey),
-		AAGUID:       formatAAGUID(credential.Authenticator.AAGUID),
-		SignCount:     credential.Authenticator.SignCount,
-		Transports:   string(transportsJSON),
+		ID:             uuid.New().String(),
+		UserID:         user.ID,
+		Name:           name,
+		CredentialID:   base64.RawURLEncoding.EncodeToString(credential.ID),
+		PublicKey:      base64.RawURLEncoding.EncodeToString(credential.PublicKey),
+		AAGUID:         formatAAGUID(credential.Authenticator.AAGUID),
+		SignCount:      credential.Authenticator.SignCount,
+		Transports:     string(transportsJSON),
+		BackupEligible: sql.NullBool{Bool: credential.Flags.BackupEligible, Valid: true},
+		BackupState:    sql.NullBool{Bool: credential.Flags.BackupState, Valid: true},
 	}
 
 	if err := s.repos.Passkeys.Create(ctx, passkey); err != nil {
@@ -185,18 +188,39 @@ func (s *WebAuthnService) FinishAuthentication(ctx context.Context, user *models
 		return err
 	}
 
-	waUser := &webAuthnUser{user: user, credentials: credentials}
-	credential, err := s.wapi.FinishLogin(waUser, sessionData, r)
+	response, err := protocol.ParseCredentialRequestResponse(r)
 	if err != nil {
 		return err
+	}
+	credID := base64.RawURLEncoding.EncodeToString(response.RawID)
+	pk, err := s.repos.Passkeys.GetByCredentialID(ctx, credID)
+	if err != nil {
+		return errors.New("this passkey is not registered")
+	}
+	if !pk.BackupEligible.Valid {
+		// An older version did not save the flags. The signature protects the flags in this answer.
+		for i := range credentials {
+			if bytes.Equal(credentials[i].ID, response.RawID) {
+				credentials[i].Flags = webauthn.NewCredentialFlags(response.Response.AuthenticatorData.Flags)
+			}
+		}
+	}
+
+	waUser := &webAuthnUser{user: user, credentials: credentials}
+	credential, err := s.wapi.ValidateLogin(waUser, sessionData, response)
+	if err != nil {
+		return err
+	}
+	// The signature counter did not increase, so another device can have a copy of the key.
+	if credential.Authenticator.CloneWarning {
+		return errors.New("this passkey could be a copy. Use an authentication code")
 	}
 
 	_ = s.repos.Passkeys.DeleteChallenge(ctx, challengeID)
 
-	credID := base64.RawURLEncoding.EncodeToString(credential.ID)
-	pk, err := s.repos.Passkeys.GetByCredentialID(ctx, credID)
-	if err == nil {
-		_ = s.repos.Passkeys.UpdateAfterAuth(ctx, pk.ID, credential.Authenticator.SignCount)
+	if err := s.repos.Passkeys.UpdateAfterAuth(ctx, pk.ID, credential.Authenticator.SignCount,
+		credential.Flags.BackupEligible, credential.Flags.BackupState); err != nil {
+		return err
 	}
 
 	return nil
@@ -230,6 +254,10 @@ func (s *WebAuthnService) loadCredentials(ctx context.Context, userID string) ([
 				SignCount: pk.SignCount,
 			},
 			Transport: transports,
+			Flags: webauthn.CredentialFlags{
+				BackupEligible: pk.BackupEligible.Bool,
+				BackupState:    pk.BackupState.Bool,
+			},
 		})
 	}
 	return creds, nil
@@ -239,9 +267,9 @@ func credentialDescriptors(creds []webauthn.Credential) []protocol.CredentialDes
 	descs := make([]protocol.CredentialDescriptor, len(creds))
 	for i, c := range creds {
 		descs[i] = protocol.CredentialDescriptor{
-			Type:            protocol.PublicKeyCredentialType,
-			CredentialID:    c.ID,
-			Transport:       c.Transport,
+			Type:         protocol.PublicKeyCredentialType,
+			CredentialID: c.ID,
+			Transport:    c.Transport,
 		}
 	}
 	return descs

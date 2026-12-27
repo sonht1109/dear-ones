@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
@@ -20,6 +21,7 @@ import (
 	"github.com/ps-vault/ps-vault/internal/config"
 	"github.com/ps-vault/ps-vault/internal/models"
 	"github.com/ps-vault/ps-vault/internal/repository"
+	"github.com/ps-vault/ps-vault/internal/secrets"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -29,10 +31,13 @@ const (
 	bcryptCost           = 12
 )
 
+var errWrongCode = apierr.New(http.StatusForbidden, "invalid_mfa", "Invalid authentication code")
+
 type AuthService struct {
 	cfg   *config.Config
 	repos *repository.Repos
 	email *EmailService
+	limit attemptLimiter
 }
 
 type RegisterInput struct {
@@ -83,7 +88,7 @@ func (s *AuthService) checkSignUp(ctx context.Context, email, inviteCode string)
 	if users == 0 {
 		if s.cfg.AdminEmail != "" && !strings.EqualFold(email, s.cfg.AdminEmail) {
 			return false, nil, apierr.New(http.StatusForbidden, "admin_email_required",
-				"The first account must use the email address in PSVAULT_ADMIN_EMAIL")
+				"The first account must use the email address in DO_ADMIN_EMAIL")
 		}
 		return true, nil, nil
 	}
@@ -161,7 +166,23 @@ func (s *AuthService) Register(ctx context.Context, input RegisterInput) (*Token
 	user.EmailVerifyExpires.Time = time.Now().Add(24 * time.Hour)
 	user.EmailVerifyExpires.Valid = true
 
+	// Two people cannot use the same invite at the same time.
+	if invite != nil {
+		claimed, err := s.repos.InviteCodes.Claim(ctx, invite.ID)
+		if err != nil {
+			return nil, apierr.ErrInternal
+		}
+		if !claimed {
+			return nil, apierr.ErrInvalidInvite
+		}
+	}
+
 	if err := s.repos.Users.Create(ctx, user); err != nil {
+		if invite != nil {
+			if err := s.repos.InviteCodes.Release(ctx, invite.ID); err != nil {
+				log.Printf("register: InviteCodes.Release error: %v", err)
+			}
+		}
 		log.Printf("register: Users.Create error: %v", err)
 		return nil, apierr.ErrInternal
 	}
@@ -194,8 +215,8 @@ func (s *AuthService) Register(ctx context.Context, input RegisterInput) (*Token
 
 	// Mark invite used
 	if invite != nil {
-		if err := s.repos.InviteCodes.MarkUsed(ctx, invite.ID, user.ID); err != nil {
-			log.Printf("register: InviteCodes.MarkUsed error: %v", err)
+		if err := s.repos.InviteCodes.SetUsedBy(ctx, invite.ID, user.ID); err != nil {
+			log.Printf("register: InviteCodes.SetUsedBy error: %v", err)
 		}
 	}
 
@@ -222,10 +243,9 @@ func (s *AuthService) Login(ctx context.Context, input LoginInput) (*TokenPair, 
 		if input.MFACode == "" {
 			return nil, apierr.ErrMFARequired
 		}
-		if !s.verifyMFACode(user, input.MFACode) {
-			s.repos.Users.IncrementFailedLogins(ctx, user.ID)
+		if err := s.checkMFA(ctx, user, input.MFACode); err != nil {
 			s.auditLog(ctx, user.ID, "auth.mfa_failed", input.IPAddress, "")
-			return nil, apierr.ErrInvalidMFA
+			return nil, err
 		}
 	}
 
@@ -241,36 +261,51 @@ func (s *AuthService) LoginParams(ctx context.Context, email string) (mekSalt, a
 		return "", "", apierr.ErrInternal
 	}
 	if user != nil {
-		return user.MEKSalt, user.Argon2Params, nil
+		return user.MEKSalt, sameFormat(user.Argon2Params), nil
 	}
 	mac := hmac.New(sha256.New, []byte(s.cfg.EncryptionPepper))
 	mac.Write([]byte("login-salt:" + email))
-	return hex.EncodeToString(mac.Sum(nil)[:16]), defaultArgon2ParamsJSON(), nil
+	return hex.EncodeToString(mac.Sum(nil)[:16]), sameFormat(defaultArgon2ParamsJSON()), nil
 }
 
-// VerifyCredentials checks the email, auth key, lockout and email verification, but not MFA.
+// sameFormat removes the format differences of the database, because they show which accounts exist.
+func sameFormat(params string) string {
+	var values map[string]any
+	if err := json.Unmarshal([]byte(params), &values); err != nil {
+		return params
+	}
+	data, err := json.Marshal(values)
+	if err != nil {
+		return params
+	}
+	return string(data)
+}
+
+// VerifyCredentials checks the email, auth key and email verification, but not MFA.
+// Before the password is correct, the answer must not show if the account exists.
 func (s *AuthService) VerifyCredentials(ctx context.Context, email, authKey, ip string) (*models.User, error) {
-	user, err := s.repos.Users.GetByEmail(ctx, strings.ToLower(strings.TrimSpace(email)))
+	email = strings.ToLower(strings.TrimSpace(email))
+	key := loginKey(email, ip)
+	if err := s.limit.check(key); err != nil {
+		return nil, err
+	}
+	user, err := s.repos.Users.GetByEmail(ctx, email)
 	if err != nil {
 		return nil, apierr.ErrInternal
 	}
 	if user == nil {
 		// Do the same slow work, so that the response time does not show if the account exists.
 		bcrypt.CompareHashAndPassword(dummyHash(), pepperAuthKey(authKey, s.cfg.EncryptionPepper))
+		s.limit.fail(key)
+		return nil, apierr.ErrInvalidCredentials
+	}
+	if !s.checkAuthKey(user, authKey) {
+		s.limit.fail(key)
+		s.auditLog(ctx, user.ID, "auth.login_failed", ip, "")
 		return nil, apierr.ErrInvalidCredentials
 	}
 	if !user.IsActive {
 		return nil, apierr.ErrAccountDisabled
-	}
-	if user.LockedUntil.Valid && user.LockedUntil.Time.After(time.Now()) {
-		return nil, apierr.New(http.StatusTooManyRequests, "account_locked",
-			fmt.Sprintf("Account is temporarily locked. Try again after %s",
-				user.LockedUntil.Time.Format(time.RFC3339)))
-	}
-	if !s.checkAuthKey(user, authKey) {
-		s.repos.Users.IncrementFailedLogins(ctx, user.ID)
-		s.auditLog(ctx, user.ID, "auth.login_failed", ip, "")
-		return nil, apierr.ErrInvalidCredentials
 	}
 	if !user.EmailVerified {
 		return nil, apierr.ErrEmailNotVerified
@@ -280,7 +315,7 @@ func (s *AuthService) VerifyCredentials(ctx context.Context, email, authKey, ip 
 
 // CompleteLogin issues tokens and records a successful login. Call it after all login checks.
 func (s *AuthService) CompleteLogin(ctx context.Context, user *models.User, ip, ua string) (*TokenPair, error) {
-	s.repos.Users.ResetFailedLogins(ctx, user.ID)
+	s.limit.reset(loginKey(user.Email, ip))
 	s.repos.Users.UpdateLastLogin(ctx, user.ID)
 	s.auditLog(ctx, user.ID, "auth.login", ip, "")
 	go s.recordLoginCheckin(context.Background(), user.ID, ip)
@@ -311,8 +346,14 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken, ipAddress, user
 		return nil, apierr.ErrUnauthorized
 	}
 
-	// Delete old session and issue new pair
-	s.repos.Sessions.Delete(ctx, session.ID)
+	// Two requests with the same token must not make two sessions.
+	deleted, err := s.repos.Sessions.DeleteByIDAndUser(ctx, session.ID, user.ID)
+	if err != nil {
+		return nil, apierr.ErrInternal
+	}
+	if !deleted {
+		return nil, apierr.ErrUnauthorized
+	}
 	return s.issueTokenPair(ctx, user, ipAddress, userAgent)
 }
 
@@ -384,9 +425,17 @@ func (s *AuthService) SetupMFA(ctx context.Context, userID string) (*MFASetupRes
 }
 
 func (s *AuthService) EnableMFA(ctx context.Context, userID, secret, code string, backupCodes []string) error {
+	user, err := s.GetMe(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if user.MFAEnabled {
+		return apierr.New(http.StatusConflict, "mfa_already_enabled",
+			"Two-factor authentication is already on. Turn it off first.")
+	}
 	// Verify the provided code against the secret before enabling
 	if !totp.Validate(code, secret) {
-		return apierr.ErrInvalidMFA
+		return errWrongCode
 	}
 
 	// Store backup codes as bcrypt hashes (newline-separated)
@@ -399,7 +448,11 @@ func (s *AuthService) EnableMFA(ctx context.Context, userID, secret, code string
 		hashedCodes = append(hashedCodes, string(h))
 	}
 
-	err := s.repos.Users.UpdateMFA(ctx, userID, true, secret, strings.Join(hashedCodes, "\n"))
+	sealed, err := secrets.Seal(s.cfg.EncryptionPepper, mfaSecretName(userID), secret)
+	if err != nil {
+		return apierr.ErrInternal
+	}
+	err = s.repos.Users.UpdateMFA(ctx, userID, true, sealed, strings.Join(hashedCodes, "\n"))
 	if err != nil {
 		return apierr.ErrInternal
 	}
@@ -414,8 +467,8 @@ func (s *AuthService) DisableMFA(ctx context.Context, userID, code string) error
 		return apierr.ErrNotFound
 	}
 
-	if !s.verifyMFACode(user, code) {
-		return apierr.ErrInvalidMFA
+	if err := s.confirmMFA(ctx, user, code); err != nil {
+		return err
 	}
 
 	if err := s.repos.Users.UpdateMFA(ctx, userID, false, "", ""); err != nil {
@@ -432,8 +485,8 @@ func (s *AuthService) ChangePassword(ctx context.Context, userID, currentAuthKey
 		return apierr.ErrNotFound
 	}
 
-	if !s.checkAuthKey(user, currentAuthKey) {
-		return apierr.New(http.StatusUnauthorized, "invalid_password", "Current password is incorrect")
+	if err := s.confirmPassword(user, currentAuthKey); err != nil {
+		return err
 	}
 
 	if newMEKEnvelope == "" {
@@ -456,6 +509,68 @@ func (s *AuthService) ChangePassword(ctx context.Context, userID, currentAuthKey
 	return nil
 }
 
+// confirmPassword checks the password again for a sensitive action.
+func (s *AuthService) confirmPassword(user *models.User, authKey string) error {
+	key := confirmKey(user.ID)
+	if err := s.limit.check(key); err != nil {
+		return err
+	}
+	if !s.checkAuthKey(user, authKey) {
+		s.limit.fail(key)
+		return apierr.New(http.StatusForbidden, "invalid_password", "Current password is incorrect")
+	}
+	s.limit.reset(key)
+	return nil
+}
+
+// ConfirmPassword returns the user if the password is correct.
+func (s *AuthService) ConfirmPassword(ctx context.Context, userID, authKey string) (*models.User, error) {
+	user, err := s.GetMe(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return user, s.confirmPassword(user, authKey)
+}
+
+// DeleteAccount deletes the user and all their data. The file cleaner removes the files from the storage.
+func (s *AuthService) DeleteAccount(ctx context.Context, userID, authKey, mfaCode string) error {
+	user, err := s.repos.Users.GetByID(ctx, userID)
+	if err != nil {
+		return apierr.ErrInternal
+	}
+	if user == nil {
+		return apierr.ErrNotFound
+	}
+	if err := s.confirmPassword(user, authKey); err != nil {
+		return err
+	}
+	if user.MFAEnabled {
+		if err := s.confirmMFA(ctx, user, mfaCode); err != nil {
+			return err
+		}
+	}
+	if user.Role == "admin" {
+		users, err := s.repos.Users.Count(ctx)
+		if err != nil {
+			return apierr.ErrInternal
+		}
+		admins, err := s.repos.Users.ListAdmins(ctx)
+		if err != nil {
+			return apierr.ErrInternal
+		}
+		if users > 1 && len(admins) < 2 {
+			return apierr.New(http.StatusConflict, "last_admin", "You are the only admin. Make another person an admin first.")
+		}
+	}
+	if err := s.repos.Users.Delete(ctx, userID); err != nil {
+		log.Printf("delete account: %v", err)
+		return apierr.ErrInternal
+	}
+	// The record has no personal data.
+	s.auditLog(ctx, "", "user.deleted", "", "")
+	return nil
+}
+
 func (s *AuthService) GetMe(ctx context.Context, userID string) (*models.User, error) {
 	user, err := s.repos.Users.GetByID(ctx, userID)
 	if err != nil || user == nil {
@@ -470,7 +585,7 @@ func (s *AuthService) UpdateMe(ctx context.Context, userID, displayName string) 
 		return nil, apierr.ErrNotFound
 	}
 	user.DisplayName = displayName
-	if err := s.repos.Users.Update(ctx, user); err != nil {
+	if err := s.repos.Users.UpdateDisplayName(ctx, userID, displayName); err != nil {
 		return nil, apierr.ErrInternal
 	}
 	return user, nil
@@ -482,8 +597,8 @@ func (s *AuthService) RequestEmailChange(ctx context.Context, userID, currentAut
 		return apierr.ErrNotFound
 	}
 
-	if !s.checkAuthKey(user, currentAuthKey) {
-		return apierr.New(http.StatusUnauthorized, "invalid_password", "Current password is incorrect")
+	if err := s.confirmPassword(user, currentAuthKey); err != nil {
+		return err
 	}
 
 	newEmail = strings.ToLower(strings.TrimSpace(newEmail))
@@ -579,7 +694,7 @@ func (s *AuthService) ForgotPassword(ctx context.Context, email string) error {
 		return nil
 	}
 
-	tokenHash := hashToken(token)
+	tokenHash := hashToken("reset:" + token)
 	if err := s.repos.Users.SetVerifyToken(ctx, user.ID, tokenHash); err != nil {
 		return nil
 	}
@@ -597,7 +712,7 @@ func (s *AuthService) ForgotPassword(ctx context.Context, email string) error {
 
 // ResetParams returns the key parameters for the owner of a password reset link.
 func (s *AuthService) ResetParams(ctx context.Context, token string) (mekSalt, argon2Params string, err error) {
-	user, err := s.repos.Users.GetByResetToken(ctx, hashToken(token))
+	user, err := s.repos.Users.GetByResetToken(ctx, hashToken("reset:"+token))
 	if err != nil {
 		return "", "", apierr.ErrInternal
 	}
@@ -610,7 +725,7 @@ func (s *AuthService) ResetParams(ctx context.Context, token string) (mekSalt, a
 // ResetPassword changes only the login. The old vault envelope stays, so the owner
 // must use the recovery key to open the vaults. RecoverComplete does both steps.
 func (s *AuthService) ResetPassword(ctx context.Context, token, newAuthKey string) error {
-	tokenHash := hashToken(token)
+	tokenHash := hashToken("reset:" + token)
 	user, err := s.repos.Users.GetByResetToken(ctx, tokenHash)
 	if err != nil {
 		return apierr.ErrInternal
@@ -646,7 +761,7 @@ func (s *AuthService) RecoverStart(ctx context.Context, email string) {
 	if err != nil {
 		return
 	}
-	tokenHash := hashToken(token)
+	tokenHash := hashToken("recover:" + token)
 	if err := s.repos.Users.SetVerifyToken(ctx, user.ID, tokenHash); err != nil {
 		return
 	}
@@ -663,7 +778,7 @@ func (s *AuthService) RecoverStart(ctx context.Context, email string) {
 // RecoverValidate returns the crypto material needed for the client to unwrap the MEK
 // using the recovery key. The token must be valid and the user must have a recovery key set.
 func (s *AuthService) RecoverValidate(ctx context.Context, token string) (*models.User, error) {
-	tokenHash := hashToken(token)
+	tokenHash := hashToken("recover:" + token)
 	user, err := s.repos.Users.GetByResetToken(ctx, tokenHash)
 	if err != nil {
 		return nil, apierr.ErrInternal
@@ -678,12 +793,13 @@ func (s *AuthService) RecoverValidate(ctx context.Context, token string) (*model
 // The client decrypts the MEK using the recovery key, derives a new KEK from the new password,
 // re-wraps the MEK, and supplies the new mek_envelope here.
 func (s *AuthService) RecoverComplete(ctx context.Context, token, newAuthKey, newMEKEnvelope string) error {
-	tokenHash := hashToken(token)
+	tokenHash := hashToken("recover:" + token)
 	user, err := s.repos.Users.GetByResetToken(ctx, tokenHash)
 	if err != nil {
 		return apierr.ErrInternal
 	}
-	if user == nil {
+	// Without a recovery key, a wrong envelope would destroy the vaults.
+	if user == nil || !user.RecoveryKeyEnvelope.Valid {
 		return apierr.New(http.StatusBadRequest, "invalid_token", "This recovery link is invalid or has expired.")
 	}
 	if newMEKEnvelope == "" {
@@ -706,9 +822,19 @@ func (s *AuthService) RecoverComplete(ctx context.Context, token, newAuthKey, ne
 
 // SetRecoveryKey stores the client-supplied recovery_key_envelope for a user.
 // The envelope is the MEK encrypted with the user's recovery key (derived from BIP39 mnemonic).
-func (s *AuthService) SetRecoveryKey(ctx context.Context, userID, envelope string) error {
+// A change of an existing key needs the password, because a wrong key is noticed only when it is too late.
+func (s *AuthService) SetRecoveryKey(ctx context.Context, userID, envelope, currentAuthKey string) error {
 	if envelope == "" {
 		return apierr.New(http.StatusBadRequest, "missing_envelope", "recovery_key_envelope is required")
+	}
+	user, err := s.GetMe(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if user.RecoveryKeyEnvelope.Valid {
+		if err := s.confirmPassword(user, currentAuthKey); err != nil {
+			return err
+		}
 	}
 	if err := s.repos.Users.SetRecoveryKeyEnvelope(ctx, userID, envelope); err != nil {
 		return apierr.ErrInternal
@@ -761,13 +887,37 @@ func (s *AuthService) issueTokenPair(ctx context.Context, user *models.User, ip,
 	}, nil
 }
 
-func (s *AuthService) verifyMFACode(user *models.User, code string) bool {
+func (s *AuthService) checkMFA(ctx context.Context, user *models.User, code string) error {
+	key := mfaKey(user.ID)
+	if err := s.limit.check(key); err != nil {
+		return err
+	}
+	if !s.verifyMFACode(ctx, user, strings.TrimSpace(code)) {
+		s.limit.fail(key)
+		return apierr.ErrInvalidMFA
+	}
+	s.limit.reset(key)
+	return nil
+}
+
+// confirmMFA is checkMFA for a logged-in user. The status 401 would tell the web app that the session ended.
+func (s *AuthService) confirmMFA(ctx context.Context, user *models.User, code string) error {
+	err := s.checkMFA(ctx, user, code)
+	if err == apierr.ErrInvalidMFA {
+		return errWrongCode
+	}
+	return err
+}
+
+func (s *AuthService) verifyMFACode(ctx context.Context, user *models.User, code string) bool {
 	if !user.MFASecret.Valid {
 		return false
 	}
-	// Try TOTP first
-	if totp.Validate(code, user.MFASecret.String) {
-		return true
+	secret, err := secrets.Open(s.cfg.EncryptionPepper, mfaSecretName(user.ID), user.MFASecret.String)
+	if err != nil {
+		log.Printf("two-factor secret of user %s: %v", user.ID, err)
+	} else if totp.Validate(code, secret) {
+		return s.limit.useCode(user.ID, code)
 	}
 	// Try backup codes
 	if user.MFABackupCodes.Valid {
@@ -779,9 +929,8 @@ func (s *AuthService) verifyMFACode(user *models.User, code string) bool {
 			if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(code)); err == nil {
 				// Invalidate used backup code
 				lines[i] = ""
-				s.repos.Users.UpdateMFA(context.Background(), user.ID, true,
-					user.MFASecret.String, strings.Join(lines, "\n"))
-				return true
+				used, err := s.repos.Users.UseBackupCode(ctx, user.ID, user.MFABackupCodes.String, strings.Join(lines, "\n"))
+				return err == nil && used
 			}
 		}
 	}
@@ -809,29 +958,10 @@ func (s *AuthService) recordLoginCheckin(ctx context.Context, userID, ip string)
 		return
 	}
 
-	sw, err := s.repos.Switch.GetByUserID(ctx, userID)
-	if err != nil || sw == nil || sw.Status != "active" {
-		return
-	}
-
-	checkin := &models.SwitchCheckin{
-		ID:        uuid.New().String(),
-		UserID:    userID,
-		Method:    "web",
-		IPAddress: ip,
-	}
-	s.repos.Switch.SaveCheckin(ctx, checkin)
-
 	user, _ := s.repos.Users.GetByID(ctx, userID)
-	now := time.Now()
-	sw.LastCheckinAt.Time = now
-	sw.LastCheckinAt.Valid = true
-	sw.NextCheckinDeadline.Time = computeDeadline(now, sw.CheckInIntervalDays, sw, locFromUser(user))
-	sw.NextCheckinDeadline.Valid = true
-	sw.Reminder1SentAt.Valid = false
-	sw.Reminder2SentAt.Valid = false
-	sw.FinalWarningSentAt.Valid = false
-	s.repos.Switch.Update(ctx, sw)
+	if _, err := checkIn(ctx, s.repos, userID, "web", ip, locFromUser(user)); err != nil {
+		log.Printf("login check-in for user %s: %v", userID, err)
+	}
 }
 
 func (s *AuthService) auditLog(ctx context.Context, userID, eventType, ip, ua string) {

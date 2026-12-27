@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/ps-vault/ps-vault/internal/config"
 	"github.com/ps-vault/ps-vault/internal/models"
 	"github.com/ps-vault/ps-vault/internal/repository"
+	"github.com/ps-vault/ps-vault/internal/secrets"
 	"github.com/ps-vault/ps-vault/internal/storage"
 )
 
@@ -26,11 +28,11 @@ type AdminService struct {
 // ─── Dashboard ────────────────────────────────────────────────────────────────
 
 type DashboardStats struct {
-	TotalUsers    int            `json:"total_users"`
-	TotalVaults   int            `json:"total_vaults"`
-	TotalEntries  int            `json:"total_entries"`
-	StorageUsedBytes int64       `json:"storage_used_bytes"`
-	SwitchStatus  map[string]int `json:"switch_status"`
+	TotalUsers       int            `json:"total_users"`
+	TotalVaults      int            `json:"total_vaults"`
+	TotalEntries     int            `json:"total_entries"`
+	StorageUsedBytes int64          `json:"storage_used_bytes"`
+	SwitchStatus     map[string]int `json:"switch_status"`
 }
 
 func (s *AdminService) GetDashboard(ctx context.Context) (*DashboardStats, error) {
@@ -111,10 +113,30 @@ func (s *AdminService) SetUserRole(ctx context.Context, requesterID, targetID, r
 	return s.repos.Users.SetRole(ctx, targetID, role)
 }
 
-func (s *AdminService) SetUserActive(ctx context.Context, userID string, active bool) error {
+func (s *AdminService) SetUserActive(ctx context.Context, requesterID, userID string, active bool) error {
+	if requesterID == userID {
+		return apierr.New(http.StatusBadRequest, "cannot_disable_self", "You cannot disable your own account")
+	}
 	u, err := s.repos.Users.GetByID(ctx, userID)
 	if err != nil || u == nil {
 		return apierr.ErrNotFound
+	}
+	// The timer stands still for a disabled user. Start a full new period, so that it does not trigger at once.
+	if active && !u.IsActive {
+		_, _, err := s.repos.Switch.Modify(ctx, userID, func(sw *models.SwitchSettings) bool {
+			switch sw.Status {
+			case "active":
+				restartTimer(sw, locFromUser(u))
+			case "triggered":
+				sw.AbortDeadline.Time = time.Now().Add(time.Duration(sw.AbortWindowHours) * time.Hour)
+			default:
+				return false
+			}
+			return true
+		})
+		if err != nil {
+			return apierr.ErrInternal
+		}
 	}
 	return s.repos.Users.SetActive(ctx, userID, active)
 }
@@ -220,31 +242,35 @@ func (s *AdminService) CreateInvite(ctx context.Context, createdBy string) (*mod
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 var allowedConfigKeys = map[string]bool{
-	"max_file_size_mb":                true,
-	"registration_mode":               true,
-	"downtime_grace_threshold_hours":  true,
-	"storage_backend":    true,
-	"s3_endpoint":        true,
-	"s3_bucket":          true,
-	"s3_region":          true,
-	"s3_access_key":      true,
-	"s3_secret_key":      true,
-	"app_name_override":      true,
-	"app_accent_color":       true,
-	"cascade_window_default": true,
-	"smtp_host_override":     true,
-	"smtp_port_override": true,
-	"smtp_user_override": true,
-	"smtp_pass_override": true,
-	"smtp_from_override": true,
-	"smtp_tls_override":           true,
-	"login_counts_as_checkin":     true,
+	"max_file_size_mb":               true,
+	"registration_mode":              true,
+	"downtime_grace_threshold_hours": true,
+	"storage_backend":                true,
+	"s3_endpoint":                    true,
+	"s3_bucket":                      true,
+	"s3_region":                      true,
+	"s3_access_key":                  true,
+	"s3_secret_key":                  true,
+	"app_name_override":              true,
+	"app_accent_color":               true,
+	"cascade_window_default":         true,
+	"smtp_host_override":             true,
+	"smtp_port_override":             true,
+	"smtp_user_override":             true,
+	"smtp_pass_override":             true,
+	"smtp_from_override":             true,
+	"smtp_tls_override":              true,
+	"login_counts_as_checkin":        true,
 }
 
 func (s *AdminService) GetConfig(ctx context.Context) (map[string]string, error) {
 	values, err := s.repos.SystemConfig.GetAll(ctx)
 	if err != nil {
 		return nil, err
+	}
+	for _, key := range secretConfigKeys {
+		values[key+"_saved"] = strconv.FormatBool(values[key] != "")
+		delete(values, key)
 	}
 	// Show the values that the server uses. If not, the admin saves wrong defaults with the form.
 	values["max_file_size_mb"] = strconv.FormatInt(maxFileSizeMB(ctx, s.repos, s.cfg), 10)
@@ -296,6 +322,13 @@ func (s *AdminService) SubmitAccessRequest(ctx context.Context, name, email, mes
 func (s *AdminService) SetConfig(ctx context.Context, key, value string) error {
 	if !allowedConfigKeys[key] {
 		return apierr.New(http.StatusBadRequest, "unknown_key", fmt.Sprintf("Unknown configuration key: %s", key))
+	}
+	if value != "" && slices.Contains(secretConfigKeys, key) {
+		sealed, err := secrets.Seal(s.cfg.EncryptionPepper, key, value)
+		if err != nil {
+			return apierr.ErrInternal
+		}
+		value = sealed
 	}
 	return s.repos.SystemConfig.Set(ctx, key, value)
 }

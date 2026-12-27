@@ -72,7 +72,7 @@ func (h *AdminHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
 
 func (h *AdminHandler) DisableUser(w http.ResponseWriter, r *http.Request) {
 	userID := chi.URLParam(r, "userID")
-	if err := h.svc.SetUserActive(r.Context(), userID, false); err != nil {
+	if err := h.svc.SetUserActive(r.Context(), middleware.UserIDFromContext(r.Context()), userID, false); err != nil {
 		respond.Error(w, err)
 		return
 	}
@@ -81,7 +81,7 @@ func (h *AdminHandler) DisableUser(w http.ResponseWriter, r *http.Request) {
 
 func (h *AdminHandler) EnableUser(w http.ResponseWriter, r *http.Request) {
 	userID := chi.URLParam(r, "userID")
-	if err := h.svc.SetUserActive(r.Context(), userID, true); err != nil {
+	if err := h.svc.SetUserActive(r.Context(), middleware.UserIDFromContext(r.Context()), userID, true); err != nil {
 		respond.Error(w, err)
 		return
 	}

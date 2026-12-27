@@ -21,13 +21,16 @@ import {
   EyeOff,
   Pencil,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { startRegistration } from "@simplewebauthn/browser";
+import QRCode from "qrcode";
 import { api, APIError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input, PasswordInput, PasswordStrengthMeter, NumberInput } from "@/components/ui/input";
 import {
   getMEK,
   storeMEK,
+  currentAuthKey,
   derivePasswordKeys,
   wrapMEK,
   getCryptoSession,
@@ -422,7 +425,7 @@ const switchUpdateSchema = z.object({
   reminder1_days_before: z.coerce.number().int().min(1).max(30),
   reminder2_hours_before: z.coerce.number().int().min(1).max(72),
   final_warning_hours_before: z.coerce.number().int().min(1).max(24),
-  abort_window_hours: z.coerce.number().int().min(0).max(72),
+  abort_window_hours: z.coerce.number().int().min(1).max(72),
 });
 
 function SwitchUpdateForm({ sw, onDone }: { sw: SwitchSettings; onDone: () => void }) {
@@ -644,6 +647,10 @@ function AccountSection() {
           <div className="border-t border-border pt-4">
             <ExportAccountRow />
           </div>
+
+          <div className="border-t border-border pt-4">
+            <DeleteAccountRow />
+          </div>
         </CardContent>
       </Card>
     </section>
@@ -680,6 +687,80 @@ function ExportAccountRow() {
       <Button size="sm" variant="outline" loading={loading} onClick={handleExport}>
         Download
       </Button>
+    </div>
+  );
+}
+
+// ---- Delete Account Row ----
+function DeleteAccountRow() {
+  const { user, logout } = useAuthStore();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+
+  const mutation = useMutation({
+    mutationFn: async () => api.deleteAccount(await currentAuthKey(password), code.trim()),
+    onSuccess: () => {
+      logout();
+      toast({ title: "Your account is deleted", variant: "success" });
+      router.replace("/login");
+    },
+    onError: (err) => {
+      toast({ title: err instanceof Error ? err.message : "Could not delete the account", variant: "destructive" });
+    },
+  });
+
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <p className="text-sm font-medium text-text-primary">Delete account</p>
+          <p className="text-xs text-text-muted mt-0.5">Delete your account, vaults, and files forever</p>
+        </div>
+        <Button
+          size="sm"
+          variant={open ? "ghost" : "outline"}
+          onClick={() => { setOpen((v) => !v); setPassword(""); setCode(""); }}
+        >
+          {open ? "Cancel" : "Delete"}
+        </Button>
+      </div>
+      {open && (
+        <form
+          className="mt-4 space-y-3"
+          onSubmit={(e) => { e.preventDefault(); mutation.mutate(); }}
+        >
+          <p className="text-sm text-destructive">
+            You cannot undo this. Your recipients will never get your vaults, and links that they already have stop working.
+          </p>
+          <PasswordInput
+            label="Current password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          {user?.mfa_enabled && (
+            <Input
+              label="Authentication code or backup code"
+              autoComplete="one-time-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          )}
+          <div className="flex justify-end">
+            <Button
+              type="submit"
+              size="sm"
+              variant="destructive"
+              loading={mutation.isPending}
+              disabled={!password || (user?.mfa_enabled && !code.trim())}
+            >
+              Delete my account forever
+            </Button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }
@@ -728,8 +809,8 @@ function MFASection() {
     mutationFn: () => api.setupMFA(),
     onSuccess: async (data) => {
       setSetupData(data);
-      // Generate QR code data URL using the browser's canvas API via a simple URL
-      setQrDataUrl(`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(data.otp_url)}`);
+      // The secret must not leave this browser, so do not use a QR code website.
+      setQrDataUrl(await QRCode.toDataURL(data.otp_url, { width: 200, margin: 2 }).catch(() => null));
       setStep("setup");
     },
     onError: (err) => {
@@ -1145,6 +1226,7 @@ function PasskeysSection() {
   const { user } = useAuthStore();
   const queryClient = useQueryClient();
   const [addingName, setAddingName] = useState("");
+  const [password, setPassword] = useState("");
   const [adding, setAdding] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
@@ -1160,13 +1242,18 @@ function PasskeysSection() {
       toast({ title: "Enter a name for your passkey", variant: "destructive" });
       return;
     }
+    if (!password) {
+      toast({ title: "Enter your current password", variant: "destructive" });
+      return;
+    }
     setAdding(true);
     try {
-      const begun = await api.passkeyBeginRegistration();
+      const begun = await api.passkeyBeginRegistration(await currentAuthKey(password));
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const credential = await startRegistration({ optionsJSON: begun.creation_options.publicKey as any });
       await api.passkeyFinishRegistration(begun.challenge_id, addingName.trim(), credential as unknown as Record<string, unknown>);
       setAddingName("");
+      setPassword("");
       queryClient.invalidateQueries({ queryKey: ["passkeys"] });
       toast({ title: "Passkey added", variant: "success" });
     } catch (err) {
@@ -1275,11 +1362,21 @@ function PasskeysSection() {
         <p className="text-xs text-text-muted">No passkeys registered yet.</p>
       )}
 
-      <div className="flex gap-2">
+      <div className="flex flex-col sm:flex-row gap-2">
         <input
           value={addingName}
           onChange={(e) => setAddingName(e.target.value)}
           placeholder="Passkey name (e.g. MacBook)"
+          className="flex-1 px-3 py-1.5 text-sm rounded-md border border-border bg-surface focus:outline-none focus:ring-2 focus:ring-primary/50 text-text-primary"
+          onKeyDown={(e) => { if (e.key === "Enter") addPasskey(); }}
+        />
+        <input
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Current password"
+          aria-label="Current password"
+          autoComplete="current-password"
           className="flex-1 px-3 py-1.5 text-sm rounded-md border border-border bg-surface focus:outline-none focus:ring-2 focus:ring-primary/50 text-text-primary"
           onKeyDown={(e) => { if (e.key === "Enter") addPasskey(); }}
         />
@@ -1300,6 +1397,8 @@ function RecoveryKeySection() {
   const [showMnemonic, setShowMnemonic] = useState(false);
   const [confirmWord, setConfirmWord] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const { user, accessToken, setAuth } = useAuthStore();
+  const [password, setPassword] = useState("");
 
   const words = mnemonic ? mnemonic.split(" ") : [];
   const confirmIndex = mnemonic
@@ -1328,11 +1427,13 @@ function RecoveryKeySection() {
     setIsLoading(true);
     try {
       const envelope = await wrapMEKWithRecoveryKey(mek, mnemonic);
-      await api.setRecoveryKey(envelope);
+      await api.setRecoveryKey(envelope, user?.has_recovery_key ? await currentAuthKey(password) : undefined);
+      if (user) setAuth({ ...user, has_recovery_key: true }, accessToken ?? "");
+      setPassword("");
       setStep("done");
       setMnemonic("");
     } catch (err) {
-      toast({ title: err instanceof APIError ? err.message : "Failed to save recovery key.", variant: "destructive" });
+      toast({ title: err instanceof Error ? err.message : "Failed to save recovery key.", variant: "destructive" });
     } finally {
       setIsLoading(false);
     }
@@ -1442,6 +1543,14 @@ function RecoveryKeySection() {
             value={confirmWord}
             onChange={(e) => setConfirmWord(e.target.value)}
           />
+          {user?.has_recovery_key && (
+            <PasswordInput
+              label="Current password (your old recovery key stops working)"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          )}
           <div className="flex gap-2">
             <Button size="sm" variant="ghost" onClick={() => setStep("show")}>
               Back

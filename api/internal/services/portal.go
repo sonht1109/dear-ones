@@ -27,6 +27,29 @@ func (s *BeneficiaryService) GetDeliveryToken(ctx context.Context, tokenHash str
 	return dt, nil
 }
 
+// OpenDelivery returns what a recipient may open with an access link.
+func (s *BeneficiaryService) OpenDelivery(ctx context.Context, rawToken string) (*models.DeliveryToken, *models.VaultBeneficiary, *models.Vault, error) {
+	if rawToken == "" {
+		return nil, nil, nil, apierr.ErrUnauthorized
+	}
+	dt, err := s.GetDeliveryToken(ctx, hashToken(rawToken))
+	if err != nil || dt == nil || !dt.IsVerified {
+		return nil, nil, nil, apierr.ErrUnauthorized
+	}
+	vb, err := s.GetVaultBeneficiary(ctx, dt.VaultBeneficiaryID)
+	if err != nil || vb == nil {
+		return nil, nil, nil, apierr.ErrNotFound
+	}
+	vault, err := s.repos.Vaults.GetByID(ctx, vb.VaultID)
+	if err != nil || vault == nil {
+		return nil, nil, nil, apierr.ErrNotFound
+	}
+	if vault.AccessMode == "cascading" && vb.Tier.Valid && !vb.TierUnlockedAt.Valid {
+		return nil, nil, nil, apierr.New(http.StatusForbidden, "tier_not_unlocked", "Your vault access is not yet available")
+	}
+	return dt, vb, vault, nil
+}
+
 // VerifyDeliveryToken marks a delivery token as verified.
 func (s *BeneficiaryService) VerifyDeliveryToken(ctx context.Context, tokenID, ip string) error {
 	if err := s.repos.Beneficiaries.MarkDeliveryTokenVerified(ctx, tokenID, ip); err != nil {

@@ -21,6 +21,7 @@ import {
   storeCryptoSession,
 } from "@/lib/crypto";
 import type { Argon2Params, AuthResponse } from "@/types";
+import { safeReturnPath } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth";
 
 const loginSchema = z.object({
@@ -96,9 +97,7 @@ function LoginForm() {
     storeMEK(mek);
     storeCryptoSession(result.mek_envelope, result.mek_salt, result.argon2_params);
     setAuth(result.user, result.access_token);
-    const raw = searchParams.get("return") ?? "/dashboard";
-    const returnTo = raw.startsWith("/") && !raw.startsWith("//") ? raw : "/dashboard";
-    router.push(returnTo);
+    router.push(safeReturnPath(searchParams.get("return"), "/dashboard"));
   }, [router, searchParams, setAuth]);
 
   const onSubmit = async (data: LoginForm) => {

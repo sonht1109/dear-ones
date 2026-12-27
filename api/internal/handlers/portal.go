@@ -50,9 +50,9 @@ func (h *PortalHandler) Verify(w http.ResponseWriter, r *http.Request) {
 
 	if dt.IsVerified {
 		respond.JSON(w, http.StatusOK, map[string]interface{}{
-			"verified":        true,
-			"access_token":    req.Token,
-			"hint":            hint,
+			"verified":     true,
+			"access_token": req.Token,
+			"hint":         hint,
 		})
 		return
 	}
@@ -63,43 +63,17 @@ func (h *PortalHandler) Verify(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respond.JSON(w, http.StatusOK, map[string]interface{}{
-		"verified":        true,
-		"access_token":    req.Token,
-		"hint":            hint,
+		"verified":     true,
+		"access_token": req.Token,
+		"hint":         hint,
 	})
 }
 
 // GetVault returns vault metadata for the beneficiary portal.
 func (h *PortalHandler) GetVault(w http.ResponseWriter, r *http.Request) {
-	token := r.URL.Query().Get("token")
-	if token == "" {
-		respond.Error(w, apierr.ErrUnauthorized)
-		return
-	}
-
-	tokenHash := sha256hex(token)
-	dt, err := h.svcs.Beneficiaries.GetDeliveryToken(r.Context(), tokenHash)
-	if err != nil || dt == nil || !dt.IsVerified {
-		respond.Error(w, apierr.ErrUnauthorized)
-		return
-	}
-
-	vb, err := h.svcs.Beneficiaries.GetVaultBeneficiary(r.Context(), dt.VaultBeneficiaryID)
-	if err != nil || vb == nil {
-		respond.Error(w, apierr.ErrNotFound)
-		return
-	}
-
-	// Tier gating: if a tier is assigned but not yet unlocked, block access.
-	if vb.Tier.Valid && !vb.TierUnlockedAt.Valid {
-		respond.Error(w, apierr.New(http.StatusForbidden, "tier_not_unlocked",
-			"Your vault access is not yet available"))
-		return
-	}
-
-	vault, err := h.svcs.Vaults.GetByID(r.Context(), vb.VaultID)
-	if err != nil || vault == nil {
-		respond.Error(w, apierr.ErrNotFound)
+	dt, vb, vault, err := h.svcs.Beneficiaries.OpenDelivery(r.Context(), r.URL.Query().Get("token"))
+	if err != nil {
+		respond.Error(w, err)
 		return
 	}
 
@@ -112,28 +86,9 @@ func (h *PortalHandler) GetVault(w http.ResponseWriter, r *http.Request) {
 
 // GetEntries returns all entries for a portal vault.
 func (h *PortalHandler) GetEntries(w http.ResponseWriter, r *http.Request) {
-	token := r.URL.Query().Get("token")
-	if token == "" {
-		respond.Error(w, apierr.ErrUnauthorized)
-		return
-	}
-
-	tokenHash := sha256hex(token)
-	dt, err := h.svcs.Beneficiaries.GetDeliveryToken(r.Context(), tokenHash)
-	if err != nil || dt == nil || !dt.IsVerified {
-		respond.Error(w, apierr.ErrUnauthorized)
-		return
-	}
-
-	vb, err := h.svcs.Beneficiaries.GetVaultBeneficiary(r.Context(), dt.VaultBeneficiaryID)
-	if err != nil || vb == nil {
-		respond.Error(w, apierr.ErrNotFound)
-		return
-	}
-
-	if vb.Tier.Valid && !vb.TierUnlockedAt.Valid {
-		respond.Error(w, apierr.New(http.StatusForbidden, "tier_not_unlocked",
-			"Your vault access is not yet available"))
+	_, vb, _, err := h.svcs.Beneficiaries.OpenDelivery(r.Context(), r.URL.Query().Get("token"))
+	if err != nil {
+		respond.Error(w, err)
 		return
 	}
 
@@ -234,6 +189,23 @@ func (h *UsersHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *UsersHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		CurrentAuthKey string `json:"current_auth_key"`
+		MFACode        string `json:"mfa_code"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respond.Error(w, apierr.ErrInvalidInput)
+		return
+	}
+	if !validAuthKey(req.CurrentAuthKey) {
+		respond.Error(w, errInvalidAuthKey)
+		return
+	}
+	if err := h.svc.DeleteAccount(r.Context(), middleware.UserIDFromContext(r.Context()), req.CurrentAuthKey, req.MFACode); err != nil {
+		respond.Error(w, err)
+		return
+	}
+	clearRefreshCookie(w)
 	respond.NoContent(w)
 }
 
@@ -280,7 +252,7 @@ func (h *UsersHandler) Export(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	filename := fmt.Sprintf("psvault-export-%s.zip", time.Now().UTC().Format("2006-01-02"))
+	filename := fmt.Sprintf("dear-ones-export-%s.zip", time.Now().UTC().Format("2006-01-02"))
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	w.Header().Set("Cache-Control", "no-store")

@@ -7,7 +7,6 @@ import (
 	"log"
 	"net/http"
 	"regexp"
-	"time"
 
 	"github.com/ps-vault/ps-vault/internal/apierr"
 	"github.com/ps-vault/ps-vault/internal/config"
@@ -100,7 +99,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		MEKEnvelope:  pair.MEKEnvelope,
 		Argon2Params: pair.Argon2Params,
 	}
-	h.setRefreshCookie(w, pair.RefreshToken)
+	setRefreshCookie(w, h.cfg, pair.RefreshToken)
 	respond.JSON(w, http.StatusCreated, resp)
 }
 
@@ -135,7 +134,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		MEKEnvelope:  pair.MEKEnvelope,
 		Argon2Params: pair.Argon2Params,
 	}
-	h.setRefreshCookie(w, pair.RefreshToken)
+	setRefreshCookie(w, h.cfg, pair.RefreshToken)
 	respond.JSON(w, http.StatusOK, resp)
 }
 
@@ -234,13 +233,14 @@ func (h *AuthHandler) RecoverComplete(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) SetRecoveryKey(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		RecoveryKeyEnvelope string `json:"recovery_key_envelope"`
+		CurrentAuthKey      string `json:"current_auth_key"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.RecoveryKeyEnvelope == "" {
 		respond.Error(w, apierr.ErrInvalidInput)
 		return
 	}
 	userID := middleware.UserIDFromContext(r.Context())
-	if err := h.svc.SetRecoveryKey(r.Context(), userID, req.RecoveryKeyEnvelope); err != nil {
+	if err := h.svc.SetRecoveryKey(r.Context(), userID, req.RecoveryKeyEnvelope, req.CurrentAuthKey); err != nil {
 		respond.Error(w, err)
 		return
 	}
@@ -251,7 +251,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	if cookie, err := r.Cookie("refresh_token"); err == nil {
 		h.svc.Logout(r.Context(), sha256hex(cookie.Value))
 	}
-	h.clearRefreshCookie(w)
+	clearRefreshCookie(w)
 	respond.NoContent(w)
 }
 
@@ -264,7 +264,7 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 
 	pair, err := h.svc.Refresh(r.Context(), cookie.Value, r.RemoteAddr, r.UserAgent())
 	if err != nil {
-		h.clearRefreshCookie(w)
+		clearRefreshCookie(w)
 		respond.Error(w, err)
 		return
 	}
@@ -273,7 +273,7 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 		AccessToken: pair.AccessToken,
 		User:        safeUser(pair.User),
 	}
-	h.setRefreshCookie(w, pair.RefreshToken)
+	setRefreshCookie(w, h.cfg, pair.RefreshToken)
 	respond.JSON(w, http.StatusOK, resp)
 }
 
@@ -405,28 +405,6 @@ func (h *AuthHandler) ConfirmEmailChange(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	respond.JSON(w, http.StatusOK, map[string]string{"status": "email_changed"})
-}
-
-func (h *AuthHandler) setRefreshCookie(w http.ResponseWriter, token string) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     "refresh_token",
-		Value:    token,
-		Path:     "/api/v1",
-		HttpOnly: true,
-		Secure:   h.cfg.Env == "production",
-		SameSite: http.SameSiteStrictMode,
-		MaxAge:   int((7 * 24 * time.Hour).Seconds()),
-	})
-}
-
-func (h *AuthHandler) clearRefreshCookie(w http.ResponseWriter) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     "refresh_token",
-		Value:    "",
-		Path:     "/api/v1",
-		HttpOnly: true,
-		MaxAge:   -1,
-	})
 }
 
 func sha256hex(s string) string {

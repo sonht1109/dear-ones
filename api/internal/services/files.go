@@ -61,7 +61,7 @@ func openStorage(ctx context.Context, repos *repository.Repos, cfg *config.Confi
 		Bucket:    getConfigVal(ctx, repos, "s3_bucket", cfg.S3Bucket),
 		Region:    getConfigVal(ctx, repos, "s3_region", cfg.S3Region),
 		AccessKey: getConfigVal(ctx, repos, "s3_access_key", cfg.S3AccessKey),
-		SecretKey: getConfigVal(ctx, repos, "s3_secret_key", cfg.S3SecretKey),
+		SecretKey: getSecretConfig(ctx, repos, cfg, "s3_secret_key", cfg.S3SecretKey),
 	})
 }
 

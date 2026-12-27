@@ -56,6 +56,7 @@ func main() {
 
 	// Seed env-var-backed config so deployment settings win over migration defaults
 	svcs.Admin.SeedDefaults(context.Background())
+	svcs.Admin.SealStoredSecrets(context.Background())
 
 	h := handlers.New(cfg, svcs)
 
@@ -64,9 +65,6 @@ func main() {
 
 	// Remove deleted files from the storage
 	go svcs.Files.RunCleaner(context.Background())
-
-	// Start cascade tier scheduler
-	go svcs.Cascade.RunCascadeChecker(context.Background())
 
 	// Build HTTP server
 	addr := fmt.Sprintf(":%s", cfg.Port)

@@ -2,17 +2,26 @@ package services
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/ps-vault/ps-vault/internal/config"
 	"github.com/ps-vault/ps-vault/internal/models"
+	"github.com/ps-vault/ps-vault/internal/repository"
+	"github.com/wneessen/go-mail"
 )
 
 func newTestSwitchService(t *testing.T) *SwitchService {
 	t.Helper()
-	return &SwitchService{cfg: &config.Config{}, repos: newTestRepos(t)}
+	cfg, repos := &config.Config{SMTPFrom: "from@example.com"}, newTestRepos(t)
+	email := NewEmailService(cfg, repos)
+	email.transport = func(smtpSettings, *mail.Msg) error { return nil }
+	return &SwitchService{cfg: cfg, repos: repos, email: email, delivery: &DeliveryService{cfg: cfg, repos: repos, email: email}}
 }
 
 func createTestSwitch(t *testing.T, s *SwitchService, status string) *models.SwitchSettings {
@@ -41,11 +50,7 @@ func TestResumePausedSwitches(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			sw := createTestSwitch(t, s, "paused")
-			sw.PausedUntil.Time = time.Now().Add(tt.pauseEnds)
-			sw.PausedUntil.Valid = true
-			if err := s.repos.Switch.Update(ctx, sw); err != nil {
-				t.Fatal(err)
-			}
+			execTestSQL(t, `UPDATE switch_settings SET paused_until = $2 WHERE user_id = $1`, sw.UserID, time.Now().Add(tt.pauseEnds))
 
 			s.resumePausedSwitches(ctx)
 
@@ -82,5 +87,265 @@ func TestPauseAlwaysEnds(t *testing.T) {
 				t.Fatalf("pause ends in %v, want about %v", left, limit)
 			}
 		})
+	}
+}
+
+func setTestSwitch(t *testing.T, sw *models.SwitchSettings, status string, deadline, abortDeadline time.Time) {
+	t.Helper()
+	execTestSQL(t, `UPDATE switch_settings SET status = $2, next_checkin_deadline = $3, abort_deadline = $4 WHERE user_id = $1`,
+		sw.UserID, status, deadline, abortDeadline)
+}
+
+func testSwitchStatus(t *testing.T, s *SwitchService, userID string) *models.SwitchSettings {
+	t.Helper()
+	sw, err := s.repos.Switch.GetByUserID(context.Background(), userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sw
+}
+
+// createTestVault adds one recipient for each tier. An empty tier means no tier.
+func createTestVault(t *testing.T, s *SwitchService, userID, accessMode string, tierNames ...string) string {
+	t.Helper()
+	ctx := context.Background()
+	v := &models.Vault{ID: uuid.New().String(), UserID: userID, Name: "Vault", Icon: "x", Color: "x", Status: "active",
+		CEKEnvelope: "x", PostDeliveryRetention: "keep", SwitchEnabled: true}
+	if err := s.repos.Vaults.Create(ctx, v); err != nil {
+		t.Fatal(err)
+	}
+	execTestSQL(t, `UPDATE vaults SET access_mode = $2, cascade_window_days = 5 WHERE id = $1`, v.ID, accessMode)
+	for i, tier := range tierNames {
+		b := &models.Beneficiary{ID: uuid.New().String(), UserID: userID, Name: "R", Email: fmt.Sprintf("r%d@example.com", i),
+			IsActive: true, VerificationMethod: "both"}
+		if err := s.repos.Beneficiaries.Create(ctx, b); err != nil {
+			t.Fatal(err)
+		}
+		vb := &models.VaultBeneficiary{ID: uuid.New().String(), VaultID: v.ID, BeneficiaryID: b.ID, BeneficiaryCEKEnvelope: "x"}
+		if err := s.repos.Beneficiaries.AssignToVault(ctx, vb); err != nil {
+			t.Fatal(err)
+		}
+		if tier != "" {
+			if err := s.repos.Beneficiaries.UpdateVaultBeneficiaryTier(ctx, v.ID, b.ID, &tier, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	return v.ID
+}
+
+// testLinks returns "x" for each recipient who has a link, and "-" for the others.
+func testLinks(t *testing.T, s *SwitchService, vaultID string) string {
+	t.Helper()
+	recipients, err := s.repos.Beneficiaries.ListRecipients(context.Background(), vaultID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.SortFunc(recipients, func(a, b *repository.Recipient) int { return strings.Compare(a.Email, b.Email) })
+	links := ""
+	for _, r := range recipients {
+		if r.HasLink {
+			links += "x"
+		} else {
+			links += "-"
+		}
+	}
+	return links
+}
+
+func TestDelivery(t *testing.T) {
+	s := newTestSwitchService(t)
+	ctx := context.Background()
+	past := time.Now().Add(-time.Hour)
+
+	tests := []struct {
+		name, mode         string
+		tiers              []string
+		first, afterWindow string
+	}{
+		{"everyone at once", "simultaneous", []string{"", ""}, "xx", "xx"},
+		{"old tiers in a simultaneous vault", "simultaneous", []string{"primary", "secondary"}, "xx", "xx"},
+		{"tiers", "cascading", []string{"", "primary", "secondary", "tertiary"}, "xx--", "xxx-"},
+		{"no primary tier", "cascading", []string{"secondary", "tertiary"}, "x-", "xx"},
+		{"no secondary tier", "cascading", []string{"primary", "tertiary"}, "x-", "xx"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sw := createTestSwitch(t, s, "triggered")
+			vaultID := createTestVault(t, s, sw.UserID, tt.mode, tt.tiers...)
+			setTestSwitch(t, sw, "triggered", past, past)
+
+			s.deliverTriggered(ctx)
+			s.delivery.AdvanceTiers(ctx)
+			if got := testSwitchStatus(t, s, sw.UserID).Status; got != "delivered" {
+				t.Fatalf("status = %q", got)
+			}
+			if got := testLinks(t, s, vaultID); got != tt.first {
+				t.Fatalf("first links = %s, want %s", got, tt.first)
+			}
+
+			sixDays := func() {
+				execTestSQL(t, `UPDATE vault_beneficiaries SET tier_unlocked_at = tier_unlocked_at - INTERVAL '6 days' WHERE vault_id = $1`, vaultID)
+			}
+			sixDays()
+			s.delivery.AdvanceTiers(ctx)
+			if got := testLinks(t, s, vaultID); got != tt.afterWindow {
+				t.Fatalf("links after the window = %s, want %s", got, tt.afterWindow)
+			}
+
+			// The owner is alive. No tier may get a link after this.
+			if _, err := s.RevokeDeliveries(ctx, sw.UserID); err != nil {
+				t.Fatal(err)
+			}
+			sixDays()
+			s.runChecks(ctx)
+			if got := strings.Trim(testLinks(t, s, vaultID), "-"); got != "" {
+				t.Fatal("a recipient has a link after the owner revoked the delivery")
+			}
+			if got := testSwitchStatus(t, s, sw.UserID).Status; got != "active" {
+				t.Fatalf("status after revoke = %q", got)
+			}
+		})
+	}
+}
+
+func TestDeliveryStopsWhenARecipientOpensTheVault(t *testing.T) {
+	recipient := func(tier string, unlockedDaysAgo int, opened bool) *repository.Recipient {
+		r := &repository.Recipient{Tier: tier, Opened: opened}
+		if unlockedDaysAgo >= 0 {
+			r.TierUnlockedAt.Time, r.TierUnlockedAt.Valid = time.Now().AddDate(0, 0, -unlockedDaysAgo), true
+		}
+		return r
+	}
+	tests := []struct {
+		name       string
+		recipients []*repository.Recipient
+		want       string
+	}{
+		{"window runs", []*repository.Recipient{recipient("primary", 4, false), recipient("secondary", -1, false)}, ""},
+		{"window ended", []*repository.Recipient{recipient("primary", 6, false), recipient("secondary", -1, false)}, "secondary"},
+		{"one of the tier opened it", []*repository.Recipient{recipient("primary", 6, false), recipient("primary", 6, true), recipient("secondary", -1, false)}, ""},
+		{"last tier", []*repository.Recipient{recipient("tertiary", 6, false)}, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tierToUnlock(tt.recipients, 5, time.Now()); got != tt.want {
+				t.Fatalf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestFailedDeliveryEmailIsSentAgain(t *testing.T) {
+	s := newTestSwitchService(t)
+	ctx := context.Background()
+	sw := createTestSwitch(t, s, "triggered")
+	vaultID := createTestVault(t, s, sw.UserID, "simultaneous", "", "")
+	past := time.Now().Add(-time.Hour)
+	setTestSwitch(t, sw, "triggered", past, past)
+
+	ok := s.email.transport
+	s.email.transport = func(_ smtpSettings, msg *mail.Msg) error {
+		if to := msg.GetToString(); len(to) == 1 && strings.Contains(to[0], "r0@") {
+			return errors.New("the mail server is down")
+		}
+		return nil
+	}
+	s.deliverTriggered(ctx)
+	if got, status := testLinks(t, s, vaultID), testSwitchStatus(t, s, sw.UserID).Status; got != "-x" || status != "triggered" {
+		t.Fatalf("after a failure: links = %s, status = %q", got, status)
+	}
+	s.email.transport = ok
+	s.deliverTriggered(ctx)
+	if got, status := testLinks(t, s, vaultID), testSwitchStatus(t, s, sw.UserID).Status; got != "xx" || status != "delivered" {
+		t.Fatalf("after the retry: links = %s, status = %q", got, status)
+	}
+}
+
+func TestCheckInByEmailLink(t *testing.T) {
+	s := newTestSwitchService(t)
+	ctx := context.Background()
+	soon := time.Now().Add(time.Hour)
+
+	for status, wantErr := range map[string]bool{"active": false, "triggered": false, "paused": true, "delivered": true} {
+		t.Run(status, func(t *testing.T) {
+			sw := createTestSwitch(t, s, status)
+			setTestSwitch(t, sw, status, soon, soon)
+			token := uuid.New().String()
+			if err := s.repos.Switch.SetEmailCheckinToken(ctx, sw.UserID, token); err != nil {
+				t.Fatal(err)
+			}
+			_, err := s.CheckInByEmailToken(ctx, token, "")
+			if (err != nil) != wantErr {
+				t.Fatalf("err = %v, want an error: %v", err, wantErr)
+			}
+			got := testSwitchStatus(t, s, sw.UserID)
+			if wantErr && got.Status != status {
+				t.Fatalf("status = %q, want no change", got.Status)
+			}
+			if !wantErr {
+				if got.Status != "active" || time.Until(got.NextCheckinDeadline.Time) < 6*24*time.Hour {
+					t.Fatalf("status = %q, deadline = %v, want a full new period", got.Status, got.NextCheckinDeadline.Time)
+				}
+				if _, err := s.CheckInByEmailToken(ctx, token, ""); err == nil {
+					t.Fatal("the link must work only once")
+				}
+			}
+		})
+	}
+}
+
+func TestChecker(t *testing.T) {
+	s := newTestSwitchService(t)
+	ctx := context.Background()
+	past, soon := time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
+
+	tests := []struct {
+		name, status    string
+		deadline, abort time.Time
+		lastRun         time.Duration
+		disabled        bool
+		want            string
+	}{
+		{"deadline passed", "active", past, past, time.Minute, false, "triggered"},
+		{"deadline passed during downtime", "active", past, past, 10 * time.Hour, false, "active"},
+		{"deadline passed, user disabled", "active", past, past, time.Minute, true, "active"},
+		{"abort window runs", "triggered", past, soon, time.Minute, false, "triggered"},
+		{"abort window ended", "triggered", past, past, time.Minute, false, "delivered"},
+		{"abort window ended during downtime", "triggered", past, past, 10 * time.Hour, false, "triggered"},
+		{"abort window ended, user disabled", "triggered", past, past, time.Minute, true, "triggered"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sw := createTestSwitch(t, s, tt.status)
+			setTestSwitch(t, sw, tt.status, tt.deadline, tt.abort)
+			if tt.disabled {
+				if err := s.repos.Users.SetActive(ctx, sw.UserID, false); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := s.repos.SystemConfig.Set(ctx, schedulerHeartbeatKey, time.Now().UTC().Add(-tt.lastRun).Format(time.RFC3339)); err != nil {
+				t.Fatal(err)
+			}
+			s.runChecks(ctx)
+			if got := testSwitchStatus(t, s, sw.UserID).Status; got != tt.want {
+				t.Fatalf("status = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestComputeDeadline(t *testing.T) {
+	sw := &models.SwitchSettings{}
+	sw.PreferredCheckinHour.Valid = true
+	now := time.Date(2026, 1, 10, 23, 0, 0, 0, time.UTC)
+	for hour, want := range map[int32]time.Time{
+		0:  time.Date(2026, 1, 12, 0, 0, 0, 0, time.UTC),
+		20: time.Date(2026, 1, 11, 20, 0, 0, 0, time.UTC),
+	} {
+		sw.PreferredCheckinHour.Int32 = hour
+		if got := computeDeadline(now, 1, sw, time.UTC); !got.Equal(want) {
+			t.Errorf("hour %d: got %v, want %v", hour, got, want)
+		}
 	}
 }

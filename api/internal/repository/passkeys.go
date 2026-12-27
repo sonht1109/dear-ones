@@ -15,9 +15,9 @@ type PasskeyRepo struct {
 
 func (r *PasskeyRepo) Create(ctx context.Context, p *models.Passkey) error {
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO passkeys (id, user_id, name, credential_id, public_key, aaguid, sign_count, transports, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())`,
-		p.ID, p.UserID, p.Name, p.CredentialID, p.PublicKey, p.AAGUID, p.SignCount, p.Transports,
+		INSERT INTO passkeys (id, user_id, name, credential_id, public_key, aaguid, sign_count, transports, backup_eligible, backup_state, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW())`,
+		p.ID, p.UserID, p.Name, p.CredentialID, p.PublicKey, p.AAGUID, p.SignCount, p.Transports, p.BackupEligible, p.BackupState,
 	)
 	return err
 }
@@ -25,7 +25,7 @@ func (r *PasskeyRepo) Create(ctx context.Context, p *models.Passkey) error {
 func (r *PasskeyRepo) ListByUser(ctx context.Context, userID string) ([]models.Passkey, error) {
 	passkeys := make([]models.Passkey, 0) // the web app needs [] and not null
 	err := r.db.SelectContext(ctx, &passkeys,
-		`SELECT id, user_id, name, credential_id, public_key, aaguid, sign_count, transports, created_at, last_used_at
+		`SELECT id, user_id, name, credential_id, public_key, aaguid, sign_count, transports, backup_eligible, backup_state, created_at, last_used_at
 		 FROM passkeys WHERE user_id = $1 ORDER BY created_at ASC`, userID)
 	return passkeys, err
 }
@@ -33,7 +33,7 @@ func (r *PasskeyRepo) ListByUser(ctx context.Context, userID string) ([]models.P
 func (r *PasskeyRepo) GetByCredentialID(ctx context.Context, credentialID string) (*models.Passkey, error) {
 	var p models.Passkey
 	err := r.db.GetContext(ctx, &p,
-		`SELECT id, user_id, name, credential_id, public_key, aaguid, sign_count, transports, created_at, last_used_at
+		`SELECT id, user_id, name, credential_id, public_key, aaguid, sign_count, transports, backup_eligible, backup_state, created_at, last_used_at
 		 FROM passkeys WHERE credential_id = $1`, credentialID)
 	if err != nil {
 		return nil, err
@@ -41,10 +41,10 @@ func (r *PasskeyRepo) GetByCredentialID(ctx context.Context, credentialID string
 	return &p, nil
 }
 
-func (r *PasskeyRepo) UpdateAfterAuth(ctx context.Context, id string, signCount uint32) error {
+func (r *PasskeyRepo) UpdateAfterAuth(ctx context.Context, id string, signCount uint32, backupEligible, backupState bool) error {
 	_, err := r.db.ExecContext(ctx,
-		`UPDATE passkeys SET sign_count = $1, last_used_at = NOW() WHERE id = $2`,
-		signCount, id)
+		`UPDATE passkeys SET sign_count = $1, backup_eligible = $2, backup_state = $3, last_used_at = NOW() WHERE id = $4`,
+		signCount, backupEligible, backupState, id)
 	return err
 }
 

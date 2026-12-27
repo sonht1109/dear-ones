@@ -108,3 +108,15 @@ export function copyToClipboard(text: string, clearAfterMs = 30000): void {
     setTimeout(() => navigator.clipboard.writeText(""), clearAfterMs);
   }
 }
+
+/** Returns the path if it is on this site. If not, a link could send the user to a false login page. */
+export function safeReturnPath(raw: string | null, fallback: string): string {
+  if (!raw) return fallback;
+  try {
+    const url = new URL(raw, window.location.origin);
+    if (url.origin !== window.location.origin || url.pathname.startsWith("//")) return fallback;
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return fallback;
+  }
+}

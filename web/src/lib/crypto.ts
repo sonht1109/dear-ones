@@ -479,3 +479,11 @@ function base64urlToBytes(str: string): Uint8Array {
   const binary = atob(padded);
   return new Uint8Array(binary.split("").map((c) => c.charCodeAt(0)));
 }
+
+/** Makes the proof of the password that the server asks for before a sensitive change. */
+export async function currentAuthKey(password: string): Promise<string> {
+  const session = getCryptoSession();
+  if (!session) throw new Error("Session expired. Please sign in again.");
+  const params: Argon2Params = JSON.parse(session.argon2Params);
+  return (await derivePasswordKeys(password, session.mekSalt, params)).authKey;
+}

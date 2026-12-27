@@ -196,11 +196,14 @@ class APIClient {
 
   // ─── Passkeys ─────────────────────────────────────────────────────────────
 
-  async passkeyBeginRegistration(): Promise<{
+  async passkeyBeginRegistration(currentAuthKey: string): Promise<{
     challenge_id: string;
     creation_options: { publicKey: Record<string, unknown> };
   }> {
-    return this.request("/users/me/passkeys/register/begin", { method: "POST" });
+    return this.request("/users/me/passkeys/register/begin", {
+      method: "POST",
+      body: JSON.stringify({ current_auth_key: currentAuthKey }),
+    });
   }
 
   async passkeyFinishRegistration(
@@ -254,6 +257,13 @@ class APIClient {
 
   // ─── Users ────────────────────────────────────────────────────────────────
 
+  async deleteAccount(currentAuthKey: string, mfaCode: string): Promise<void> {
+    await this.request("/users/me", {
+      method: "DELETE",
+      body: JSON.stringify({ current_auth_key: currentAuthKey, mfa_code: mfaCode }),
+    });
+  }
+
   async getMe(): Promise<User> {
     return this.request("/users/me");
   }
@@ -278,10 +288,11 @@ class APIClient {
 
   // ─── Recovery Key ─────────────────────────────────────────────────────────
 
-  async setRecoveryKey(recoveryKeyEnvelope: string): Promise<void> {
+  /** The server needs the password only if a recovery key exists already. */
+  async setRecoveryKey(recoveryKeyEnvelope: string, currentAuthKey?: string): Promise<void> {
     await this.request("/auth/recovery-key", {
       method: "POST",
-      body: JSON.stringify({ recovery_key_envelope: recoveryKeyEnvelope }),
+      body: JSON.stringify({ recovery_key_envelope: recoveryKeyEnvelope, current_auth_key: currentAuthKey }),
     });
   }
 
@@ -364,6 +375,13 @@ class APIClient {
 
   async abortTrigger(): Promise<SwitchSettings> {
     return this.request("/switch/abort", { method: "POST" });
+  }
+
+  async checkInByEmail(token: string): Promise<{ status: string }> {
+    return this.request("/switch/checkin/email", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    });
   }
 
   async abortByToken(token: string): Promise<{ status: string }> {
@@ -846,7 +864,7 @@ class APIClient {
     if (!res.ok) throw new APIError("export_failed", "Export failed", res.status);
     const disposition = res.headers.get("Content-Disposition") ?? "";
     const match = disposition.match(/filename="([^"]+)"/);
-    const filename = match ? match[1] : `psvault-export-${new Date().toISOString().slice(0, 10)}.zip`;
+    const filename = match ? match[1] : `dear-ones-export-${new Date().toISOString().slice(0, 10)}.zip`;
     return { blob: await res.blob(), filename };
   }
 }

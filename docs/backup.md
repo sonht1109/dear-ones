@@ -12,7 +12,7 @@ The script saves the database and the local attachments in one `.tar.gz` file. I
 
 The script does **not** save these items:
 
-- **The `.env` file.** Keep a copy in a different safe place. Without `PSVAULT_ENCRYPTION_PEPPER`, nobody can log in.
+- **The `.env` file.** Keep a copy in a different safe place. Without `DO_ENCRYPTION_PEPPER`, nobody can log in.
 - **Attachments in S3.** Use the versioning or replication of your storage provider.
 
 Vault contents in the backup are encrypted. But names, email addresses, vault titles, hints and the SMTP and S3 passwords from the admin panel are not. Keep the backup private.

@@ -63,6 +63,18 @@ func (r *VaultRepo) ListActiveByUser(ctx context.Context, userID string) ([]*mod
 	return vaults, err
 }
 
+// ListCascading returns the vaults where the next tier can still get access.
+func (r *VaultRepo) ListCascading(ctx context.Context) ([]*models.Vault, error) {
+	vaults := make([]*models.Vault, 0)
+	err := r.db.SelectContext(ctx, &vaults, `
+		SELECT v.* FROM vaults v
+		JOIN switch_settings s ON s.user_id = v.user_id
+		JOIN users u ON u.id = v.user_id AND u.is_active
+		WHERE v.access_mode = 'cascading' AND v.status = 'active' AND v.switch_enabled = TRUE
+		  AND (s.status = 'delivered' OR (s.status = 'triggered' AND s.abort_deadline < NOW()))`)
+	return vaults, err
+}
+
 func (r *VaultRepo) Update(ctx context.Context, v *models.Vault) error {
 	_, err := r.db.NamedExecContext(ctx, `
 		UPDATE vaults SET
@@ -81,6 +93,7 @@ func (r *VaultRepo) Update(ctx context.Context, v *models.Vault) error {
 			post_delivery_retention_days = :post_delivery_retention_days,
 			access_mode = :access_mode,
 			cascade_window_days = :cascade_window_days,
+			notify_locked_tiers = :notify_locked_tiers,
 			updated_at = NOW()
 		WHERE id = :id AND user_id = :user_id`, v)
 	return err

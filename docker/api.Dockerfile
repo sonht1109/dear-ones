@@ -1,5 +1,5 @@
 # Build stage
-FROM golang:1.25-alpine AS builder
+FROM golang:1.27-alpine AS builder
 
 RUN apk add --no-cache gcc musl-dev sqlite-dev
 
@@ -11,7 +11,7 @@ COPY api/ ./
 RUN CGO_ENABLED=1 GOOS=linux go build -ldflags="-w -s" -o ps-vault-api ./cmd/server
 
 # Final stage
-FROM alpine:3.20
+FROM alpine:3.24
 
 RUN apk add --no-cache ca-certificates tzdata
 

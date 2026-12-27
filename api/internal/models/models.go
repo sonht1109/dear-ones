@@ -67,29 +67,29 @@ type User struct {
 
 // Session represents an active refresh token session.
 type Session struct {
-	ID                string     `db:"id"                  json:"id"`
-	UserID            string     `db:"user_id"             json:"user_id"`
-	RefreshTokenHash  string     `db:"refresh_token_hash"  json:"-"`
-	DeviceInfo        string     `db:"device_info"         json:"device_info"`
-	IPAddress         string     `db:"ip_address"          json:"ip_address"`
-	ExpiresAt         time.Time  `db:"expires_at"          json:"expires_at"`
-	CreatedAt         time.Time  `db:"created_at"          json:"created_at"`
-	LastUsedAt        time.Time  `db:"last_used_at"        json:"last_used_at"`
+	ID               string    `db:"id"                  json:"id"`
+	UserID           string    `db:"user_id"             json:"user_id"`
+	RefreshTokenHash string    `db:"refresh_token_hash"  json:"-"`
+	DeviceInfo       string    `db:"device_info"         json:"device_info"`
+	IPAddress        string    `db:"ip_address"          json:"ip_address"`
+	ExpiresAt        time.Time `db:"expires_at"          json:"expires_at"`
+	CreatedAt        time.Time `db:"created_at"          json:"created_at"`
+	LastUsedAt       time.Time `db:"last_used_at"        json:"last_used_at"`
 }
 
 // SwitchSettings represents the Emergency Release Switch configuration for a user.
 type SwitchSettings struct {
-	ID                       string         `db:"id"                          json:"id"`
-	UserID                   string         `db:"user_id"                     json:"user_id"`
-	IsActive                 bool           `db:"is_active"                   json:"is_active"`
-	CheckInIntervalDays      int            `db:"check_in_interval_days"      json:"check_in_interval_days"`
-	Reminder1DaysBefore      int            `db:"reminder1_days_before"       json:"reminder1_days_before"`
-	Reminder2HoursBefore     int            `db:"reminder2_hours_before"      json:"reminder2_hours_before"`
-	FinalWarningHoursBefore  int            `db:"final_warning_hours_before"  json:"final_warning_hours_before"`
-	AbortWindowHours         int            `db:"abort_window_hours"          json:"abort_window_hours"`
-	MaxPauseDays             int            `db:"max_pause_days"              json:"max_pause_days"`
-	PreferredCheckinHour     NullInt32      `db:"preferred_checkin_hour"      json:"preferred_checkin_hour,omitempty"`
-	Status                   string         `db:"status"                      json:"status"`
+	ID                       string     `db:"id"                          json:"id"`
+	UserID                   string     `db:"user_id"                     json:"user_id"`
+	IsActive                 bool       `db:"is_active"                   json:"is_active"`
+	CheckInIntervalDays      int        `db:"check_in_interval_days"      json:"check_in_interval_days"`
+	Reminder1DaysBefore      int        `db:"reminder1_days_before"       json:"reminder1_days_before"`
+	Reminder2HoursBefore     int        `db:"reminder2_hours_before"      json:"reminder2_hours_before"`
+	FinalWarningHoursBefore  int        `db:"final_warning_hours_before"  json:"final_warning_hours_before"`
+	AbortWindowHours         int        `db:"abort_window_hours"          json:"abort_window_hours"`
+	MaxPauseDays             int        `db:"max_pause_days"              json:"max_pause_days"`
+	PreferredCheckinHour     NullInt32  `db:"preferred_checkin_hour"      json:"preferred_checkin_hour,omitempty"`
+	Status                   string     `db:"status"                      json:"status"`
 	LastCheckinAt            NullTime   `db:"last_checkin_at"             json:"last_checkin_at,omitempty"`
 	NextCheckinDeadline      NullTime   `db:"next_checkin_deadline"       json:"next_checkin_deadline,omitempty"`
 	PausedUntil              NullTime   `db:"paused_until"                json:"paused_until,omitempty"`
@@ -104,6 +104,11 @@ type SwitchSettings struct {
 	UpdatedAt                time.Time  `db:"updated_at"                     json:"updated_at"`
 }
 
+// IsTriggered reports if the vaults are delivered, or if the abort window runs.
+func (s *SwitchSettings) IsTriggered() bool {
+	return s.Status == "triggered" || s.Status == "delivered"
+}
+
 // SwitchCheckin represents a single check-in event.
 type SwitchCheckin struct {
 	ID        string    `db:"id"         json:"id"`
@@ -115,26 +120,26 @@ type SwitchCheckin struct {
 
 // Vault represents an encrypted vault container.
 type Vault struct {
-	ID                          string         `db:"id"                            json:"id"`
-	UserID                      string         `db:"user_id"                       json:"user_id"`
-	Name                        string         `db:"name"                          json:"name"`
+	ID                          string     `db:"id"                            json:"id"`
+	UserID                      string     `db:"user_id"                       json:"user_id"`
+	Name                        string     `db:"name"                          json:"name"`
 	Description                 NullString `db:"description"                   json:"description,omitempty"`
-	Icon                        string         `db:"icon"                          json:"icon"`
-	Color                       string         `db:"color"                         json:"color"`
-	Status                      string         `db:"status"                        json:"status"`
+	Icon                        string     `db:"icon"                          json:"icon"`
+	Color                       string     `db:"color"                         json:"color"`
+	Status                      string     `db:"status"                        json:"status"`
 	DeliveryMessageEnc          NullString `db:"delivery_message_enc"          json:"delivery_message_enc,omitempty"`
-	CEKEnvelope                 string         `db:"cek_envelope"                  json:"cek_envelope"`
+	CEKEnvelope                 string     `db:"cek_envelope"                  json:"cek_envelope"`
 	CheckInIntervalOverride     NullInt32  `db:"check_in_interval_override"    json:"check_in_interval_override,omitempty"`
 	AbortWindowOverride         NullInt32  `db:"abort_window_override"         json:"abort_window_override,omitempty"`
-	SwitchEnabled               bool           `db:"switch_enabled"                json:"switch_enabled"`
-	AdditionalDeliveryDelayDays int            `db:"additional_delivery_delay_days" json:"additional_delivery_delay_days"`
-	PostDeliveryRetention       string         `db:"post_delivery_retention"       json:"post_delivery_retention"`
+	SwitchEnabled               bool       `db:"switch_enabled"                json:"switch_enabled"`
+	AdditionalDeliveryDelayDays int        `db:"additional_delivery_delay_days" json:"additional_delivery_delay_days"`
+	PostDeliveryRetention       string     `db:"post_delivery_retention"       json:"post_delivery_retention"`
 	PostDeliveryRetentionDays   NullInt32  `db:"post_delivery_retention_days"  json:"post_delivery_retention_days,omitempty"`
-	AccessMode                  string         `db:"access_mode"                   json:"access_mode"`
-	CascadeWindowDays           int            `db:"cascade_window_days"           json:"cascade_window_days"`
-	NotifyLockedTiers           bool           `db:"notify_locked_tiers"           json:"notify_locked_tiers"`
-	CreatedAt                   time.Time      `db:"created_at"                    json:"created_at"`
-	UpdatedAt                   time.Time      `db:"updated_at"                    json:"updated_at"`
+	AccessMode                  string     `db:"access_mode"                   json:"access_mode"`
+	CascadeWindowDays           int        `db:"cascade_window_days"           json:"cascade_window_days"`
+	NotifyLockedTiers           bool       `db:"notify_locked_tiers"           json:"notify_locked_tiers"`
+	CreatedAt                   time.Time  `db:"created_at"                    json:"created_at"`
+	UpdatedAt                   time.Time  `db:"updated_at"                    json:"updated_at"`
 }
 
 // VaultEntry represents a single encrypted entry within a vault.
@@ -160,22 +165,22 @@ type VaultEntryVersion struct {
 
 // Beneficiary represents a person who will receive vault access on trigger.
 type Beneficiary struct {
-	ID                  string         `db:"id"                   json:"id"`
-	UserID              string         `db:"user_id"              json:"user_id"`
-	Name                string         `db:"name"                 json:"name"`
-	Email               string         `db:"email"                json:"email"`
+	ID                  string     `db:"id"                   json:"id"`
+	UserID              string     `db:"user_id"              json:"user_id"`
+	Name                string     `db:"name"                 json:"name"`
+	Email               string     `db:"email"                json:"email"`
 	Phone               NullString `db:"phone"                json:"phone,omitempty"`
 	Relationship        NullString `db:"relationship"         json:"relationship,omitempty"`
 	NotesEnc            NullString `db:"notes_enc"            json:"-"`
-	EmailConfirmed      bool           `db:"email_confirmed"      json:"email_confirmed"`
+	EmailConfirmed      bool       `db:"email_confirmed"      json:"email_confirmed"`
 	EmailConfirmToken   NullString `db:"email_confirm_token"  json:"-"`
 	EmailConfirmExpires NullTime   `db:"email_confirm_expires" json:"-"`
-	VerificationMethod  string         `db:"verification_method"  json:"verification_method"`
+	VerificationMethod  string     `db:"verification_method"  json:"verification_method"`
 	PhotoData           NullString `db:"photo_data"           json:"photo_data,omitempty"`
-	PhoneVerified       bool           `db:"phone_verified"       json:"phone_verified"`
-	IsActive            bool           `db:"is_active"            json:"is_active"`
-	CreatedAt           time.Time      `db:"created_at"           json:"created_at"`
-	UpdatedAt           time.Time      `db:"updated_at"           json:"updated_at"`
+	PhoneVerified       bool       `db:"phone_verified"       json:"phone_verified"`
+	IsActive            bool       `db:"is_active"            json:"is_active"`
+	CreatedAt           time.Time  `db:"created_at"           json:"created_at"`
+	UpdatedAt           time.Time  `db:"updated_at"           json:"updated_at"`
 }
 
 // VaultBeneficiary represents the assignment of a beneficiary to a vault.
@@ -194,18 +199,18 @@ type VaultBeneficiary struct {
 
 // TrustedContact represents someone notified on trigger but without vault access.
 type TrustedContact struct {
-	ID                    string     `db:"id"                      json:"id"`
-	UserID                string     `db:"user_id"                 json:"user_id"`
-	Name                  string     `db:"name"                    json:"name"`
-	Email                 string     `db:"email"                   json:"email"`
-	Phone                 NullString `db:"phone"                   json:"phone,omitempty"`
-	NotifyOnFinalWarning  bool       `db:"notify_on_final_warning" json:"notify_on_final_warning"`
-	CanAbort              bool       `db:"can_abort"               json:"can_abort"`
-	PhotoData             NullString `db:"photo_data"              json:"photo_data,omitempty"`
-	AbortTokenHash        NullString `db:"abort_token_hash"        json:"-"`
-	AbortTokenExpires     NullTime   `db:"abort_token_expires"     json:"-"`
-	CreatedAt             time.Time  `db:"created_at"              json:"created_at"`
-	UpdatedAt             time.Time  `db:"updated_at"              json:"updated_at"`
+	ID                   string     `db:"id"                      json:"id"`
+	UserID               string     `db:"user_id"                 json:"user_id"`
+	Name                 string     `db:"name"                    json:"name"`
+	Email                string     `db:"email"                   json:"email"`
+	Phone                NullString `db:"phone"                   json:"phone,omitempty"`
+	NotifyOnFinalWarning bool       `db:"notify_on_final_warning" json:"notify_on_final_warning"`
+	CanAbort             bool       `db:"can_abort"               json:"can_abort"`
+	PhotoData            NullString `db:"photo_data"              json:"photo_data,omitempty"`
+	AbortTokenHash       NullString `db:"abort_token_hash"        json:"-"`
+	AbortTokenExpires    NullTime   `db:"abort_token_expires"     json:"-"`
+	CreatedAt            time.Time  `db:"created_at"              json:"created_at"`
+	UpdatedAt            time.Time  `db:"updated_at"              json:"updated_at"`
 }
 
 // DeliveryToken represents a time-limited access token for the beneficiary portal.
@@ -226,16 +231,16 @@ type DeliveryToken struct {
 
 // VaultFile represents an encrypted file blob stored on the server.
 type VaultFile struct {
-	ID             string    `db:"id"              json:"id"`
-	UserID         string    `db:"user_id"         json:"user_id"`
-	VaultID        string    `db:"vault_id"        json:"vault_id"`
+	ID             string     `db:"id"              json:"id"`
+	UserID         string     `db:"user_id"         json:"user_id"`
+	VaultID        string     `db:"vault_id"        json:"vault_id"`
 	EntryID        NullString `db:"entry_id"       json:"-"` // empty until an entry is saved with this file
-	StoragePath    string    `db:"storage_path"    json:"-"`
-	StorageBackend string    `db:"storage_backend" json:"-"`
-	SizeBytes      int64     `db:"size_bytes"      json:"size_bytes"` // encrypted size
-	ChunkCount     int       `db:"chunk_count"     json:"chunk_count"`
-	UploadedChunks int       `db:"uploaded_chunks" json:"-"`
-	CreatedAt      time.Time `db:"created_at"      json:"created_at"`
+	StoragePath    string     `db:"storage_path"    json:"-"`
+	StorageBackend string     `db:"storage_backend" json:"-"`
+	SizeBytes      int64      `db:"size_bytes"      json:"size_bytes"` // encrypted size
+	ChunkCount     int        `db:"chunk_count"     json:"chunk_count"`
+	UploadedChunks int        `db:"uploaded_chunks" json:"-"`
+	CreatedAt      time.Time  `db:"created_at"      json:"created_at"`
 }
 
 // DeletedFile is a file that the cleaner must remove from the storage.
@@ -276,28 +281,30 @@ type EmailQueueEntry struct {
 
 // InviteCode represents a single-use registration invite.
 type InviteCode struct {
-	ID        string         `db:"id"         json:"id"`
-	Code      string         `db:"code"       json:"code"`
-	CreatedBy string         `db:"created_by" json:"created_by"`
+	ID        string     `db:"id"         json:"id"`
+	Code      string     `db:"code"       json:"code"`
+	CreatedBy string     `db:"created_by" json:"created_by"`
 	UsedBy    NullString `db:"used_by"    json:"used_by,omitempty"`
-	ExpiresAt time.Time      `db:"expires_at" json:"expires_at"`
+	ExpiresAt time.Time  `db:"expires_at" json:"expires_at"`
 	UsedAt    NullTime   `db:"used_at"    json:"used_at,omitempty"`
-	CreatedAt time.Time      `db:"created_at" json:"created_at"`
+	CreatedAt time.Time  `db:"created_at" json:"created_at"`
 }
-
 
 // Passkey represents a WebAuthn credential registered by a user.
 type Passkey struct {
-	ID           string     `db:"id"            json:"id"`
-	UserID       string     `db:"user_id"       json:"user_id"`
-	Name         string     `db:"name"          json:"name"`
-	CredentialID string     `db:"credential_id" json:"-"`
-	PublicKey    string     `db:"public_key"    json:"-"`
-	AAGUID       string     `db:"aaguid"        json:"aaguid"`
-	SignCount     uint32     `db:"sign_count"    json:"-"`
-	Transports   string     `db:"transports"    json:"transports"`
-	CreatedAt    time.Time  `db:"created_at"    json:"created_at"`
-	LastUsedAt   NullTime   `db:"last_used_at"  json:"last_used_at,omitempty"`
+	ID           string    `db:"id"            json:"id"`
+	UserID       string    `db:"user_id"       json:"user_id"`
+	Name         string    `db:"name"          json:"name"`
+	CredentialID string    `db:"credential_id" json:"-"`
+	PublicKey    string    `db:"public_key"    json:"-"`
+	AAGUID       string    `db:"aaguid"        json:"aaguid"`
+	SignCount    uint32    `db:"sign_count"    json:"-"`
+	Transports   string    `db:"transports"    json:"transports"`
+	CreatedAt    time.Time `db:"created_at"    json:"created_at"`
+	LastUsedAt   NullTime  `db:"last_used_at"  json:"last_used_at,omitempty"`
+	// These are empty for a passkey from an older version, until its next login.
+	BackupEligible sql.NullBool `db:"backup_eligible" json:"-"`
+	BackupState    sql.NullBool `db:"backup_state"    json:"-"`
 }
 
 // WebAuthnChallenge holds short-lived ceremony state between begin and finish calls.

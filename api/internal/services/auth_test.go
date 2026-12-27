@@ -12,6 +12,7 @@ import (
 	"github.com/ps-vault/ps-vault/internal/apierr"
 	"github.com/ps-vault/ps-vault/internal/config"
 	"github.com/ps-vault/ps-vault/internal/models"
+	"github.com/ps-vault/ps-vault/internal/secrets"
 )
 
 func TestCheckSignUp(t *testing.T) {
@@ -66,7 +67,7 @@ func newTestAccount(t *testing.T) (*AuthService, *models.User) {
 	t.Helper()
 	repos := newTestRepos(t)
 	cfg := &config.Config{EncryptionPepper: "pepper", JWTSecret: "secret"}
-	s := &AuthService{cfg: cfg, repos: repos, email: NewEmailService(cfg)}
+	s := &AuthService{cfg: cfg, repos: repos, email: NewEmailService(cfg, repos)}
 	id := createTestUser(t, repos)
 	ctx := context.Background()
 	hash, err := s.hashAuthKey(testAuthKey)
@@ -94,7 +95,7 @@ func TestLoginParamsHideUnknownAccounts(t *testing.T) {
 		t.Fatalf("known account: salt = %q, err = %v", salt, err)
 	}
 	first, params, err := s.LoginParams(ctx, "nobody@example.com")
-	if err != nil || len(first) != 32 || params != defaultArgon2ParamsJSON() {
+	if err != nil || len(first) != 32 || params != sameFormat(defaultArgon2ParamsJSON()) {
 		t.Fatalf("unknown account: salt = %q, params = %q, err = %v", first, params, err)
 	}
 	if again, _, _ := s.LoginParams(ctx, "nobody@example.com"); again != first {
@@ -140,6 +141,13 @@ func TestLoginLocksAfterFailures(t *testing.T) {
 			if _, err := s.Login(ctx, tt.input); !errors.As(err, &apiErr) || apiErr.Code != "account_locked" {
 				t.Fatalf("after 10 failures: err = %v, want account_locked", err)
 			}
+			if !tt.mfa {
+				// A stranger must not lock the owner out.
+				owner := LoginInput{Email: user.Email, AuthKey: testAuthKey, IPAddress: "203.0.113.5"}
+				if _, err := s.Login(ctx, owner); err != nil {
+					t.Fatalf("correct login from a different address: %v", err)
+				}
+			}
 		})
 	}
 }
@@ -176,5 +184,118 @@ func TestChangePassword(t *testing.T) {
 	}
 	if pair, err := login(otherAuthKey); err != nil || pair.MEKEnvelope != "new" {
 		t.Fatalf("new password: err = %v", err)
+	}
+}
+
+func TestTwoFactorCodes(t *testing.T) {
+	s, user := newTestAccount(t)
+	ctx := context.Background()
+	key, err := totp.Generate(totp.GenerateOpts{Issuer: "t", AccountName: "t"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := totp.GenerateCode(key.Secret(), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.EnableMFA(ctx, user.ID, key.Secret(), code, []string{"backup-1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.EnableMFA(ctx, user.ID, key.Secret(), code, nil); err == nil {
+		t.Fatal("a second setup must not replace the first one")
+	}
+	if user, err = s.GetMe(ctx, user.ID); err != nil || strings.Contains(user.MFASecret.String, key.Secret()) {
+		t.Fatalf("the secret must be encrypted in the database, err = %v", err)
+	}
+	login := func(code string) error {
+		_, err := s.Login(ctx, LoginInput{Email: user.Email, AuthKey: testAuthKey, MFACode: code})
+		return err
+	}
+	for _, c := range []string{code, "backup-1"} {
+		if err := login(c); err != nil {
+			t.Fatalf("first use: %v", err)
+		}
+		if err := login(c); !errors.Is(err, apierr.ErrInvalidMFA) {
+			t.Fatalf("second use: err = %v, want ErrInvalidMFA", err)
+		}
+	}
+
+	// Values from an older version are plain text.
+	execTestSQL(t, `UPDATE users SET mfa_secret = $2 WHERE id = $1`, user.ID, key.Secret())
+	(&AdminService{cfg: s.cfg, repos: s.repos}).SealStoredSecrets(ctx)
+	if user, err = s.GetMe(ctx, user.ID); err != nil || !secrets.IsSealed(user.MFASecret.String) {
+		t.Fatalf("the old secret must be encrypted now, err = %v", err)
+	}
+	next, err := totp.GenerateCode(key.Secret(), time.Now().Add(30*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := login(next); err != nil {
+		t.Fatalf("login after the encryption: %v", err)
+	}
+}
+
+func TestDeleteAccount(t *testing.T) {
+	s, user := newTestAccount(t)
+	ctx := context.Background()
+	other := createTestUser(t, s.repos)
+	if _, err := s.Login(ctx, LoginInput{Email: user.Email, AuthKey: testAuthKey}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := s.DeleteAccount(ctx, user.ID, otherAuthKey, ""); err == nil {
+		t.Fatal("wrong password: want an error")
+	}
+	if err := s.repos.Users.SetRole(ctx, user.ID, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteAccount(ctx, user.ID, testAuthKey, ""); err == nil {
+		t.Fatal("the only admin must not leave the other users without an admin")
+	}
+	if err := s.repos.Users.SetRole(ctx, other, "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteAccount(ctx, user.ID, testAuthKey, ""); err != nil {
+		t.Fatal(err)
+	}
+	if u, err := s.repos.Users.GetByID(ctx, user.ID); err != nil || u != nil {
+		t.Fatalf("the user still exists, err = %v", err)
+	}
+	if _, total, err := s.repos.AuditLog.List(ctx, user.ID, 10, 0); err != nil || total != 0 {
+		t.Fatalf("%d records of the user still exist, err = %v", total, err)
+	}
+	if entries, _, err := s.repos.AuditLog.ListFiltered(ctx, "", "user.deleted", 10, 0); err != nil || len(entries) == 0 || entries[0].UserID != "" {
+		t.Fatalf("want a record without a user, err = %v", err)
+	}
+}
+
+func TestRecoveryKeyIsProtected(t *testing.T) {
+	s, user := newTestAccount(t)
+	ctx := context.Background()
+	token := func(purpose string) string {
+		t.Helper()
+		if err := s.repos.Users.SetVerifyToken(ctx, user.ID, hashToken(purpose+":token")); err != nil {
+			t.Fatal(err)
+		}
+		return "token"
+	}
+
+	if err := s.RecoverComplete(ctx, token("recover"), otherAuthKey, "wrong"); err == nil {
+		t.Fatal("recovery without a recovery key would destroy the vaults")
+	}
+	if err := s.SetRecoveryKey(ctx, user.ID, "first", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetRecoveryKey(ctx, user.ID, "second", otherAuthKey); err == nil {
+		t.Fatal("a change with a wrong password: want an error")
+	}
+	if err := s.SetRecoveryKey(ctx, user.ID, "second", testAuthKey); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RecoverComplete(ctx, token("reset"), otherAuthKey, "wrong"); err == nil {
+		t.Fatal("a password reset link must not work for the recovery")
+	}
+	if err := s.RecoverComplete(ctx, token("recover"), otherAuthKey, "new"); err != nil {
+		t.Fatal(err)
 	}
 }

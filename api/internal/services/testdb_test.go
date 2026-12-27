@@ -12,12 +12,12 @@ import (
 	"github.com/ps-vault/ps-vault/internal/repository"
 )
 
-// newTestRepos needs an empty PostgreSQL database in PSVAULT_TEST_DB_URL.
+// newTestRepos needs an empty PostgreSQL database in DO_TEST_DB_URL.
 func newTestRepos(t *testing.T) *repository.Repos {
 	t.Helper()
-	url := os.Getenv("PSVAULT_TEST_DB_URL")
+	url := os.Getenv("DO_TEST_DB_URL")
 	if url == "" {
-		t.Skip("PSVAULT_TEST_DB_URL is not set")
+		t.Skip("DO_TEST_DB_URL is not set")
 	}
 	db, err := database.Connect(&config.Config{DBType: "postgres", DBURL: url})
 	if err != nil {
@@ -28,6 +28,19 @@ func newTestRepos(t *testing.T) *repository.Repos {
 		t.Fatal(err)
 	}
 	return repository.New(db)
+}
+
+// execTestSQL changes data in a way that the server itself never does, for example to move a date.
+func execTestSQL(t *testing.T, query string, args ...any) {
+	t.Helper()
+	db, err := database.Connect(&config.Config{DBType: "postgres", DBURL: os.Getenv("DO_TEST_DB_URL")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(query, args...); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func createTestUser(t *testing.T, repos *repository.Repos) string {

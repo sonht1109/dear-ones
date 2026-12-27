@@ -13,15 +13,19 @@ import (
 	"github.com/ps-vault/ps-vault/internal/middleware"
 )
 
+// This is more than one encrypted file part.
+const maxBodySize = 5 << 20
+
 func New(cfg *config.Config, h *handlers.Handlers) http.Handler {
 	r := chi.NewRouter()
 
 	// Base middleware
 	r.Use(chimiddleware.RequestID)
-	r.Use(chimiddleware.RealIP)
-	r.Use(chimiddleware.Logger)
+	r.Use(middleware.ClientIP(cfg.TrustedProxies))
+	r.Use(middleware.Logger)
 	r.Use(chimiddleware.Recoverer)
 	r.Use(chimiddleware.Timeout(5 * time.Minute))
+	r.Use(middleware.LimitBody(maxBodySize))
 
 	// CORS
 	r.Use(cors.Handler(cors.Options{
@@ -201,7 +205,7 @@ func New(cfg *config.Config, h *handlers.Handlers) http.Handler {
 		// Email check-in — public, token-based
 		r.Group(func(r chi.Router) {
 			r.Use(httprate.LimitByIP(30, time.Minute))
-			r.Get("/switch/checkin/email", h.Switch.CheckInByEmailToken)
+			r.Post("/switch/checkin/email", h.Switch.CheckInByEmailToken)
 		})
 
 		// Access request (invite-only mode)

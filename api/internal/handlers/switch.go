@@ -19,7 +19,7 @@ func (h *SwitchHandler) Get(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
 	sw, err := h.svc.Get(r.Context(), userID)
 	if err != nil {
-		respond.Error(w, apierr.ErrInternal)
+		respond.Error(w, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, sw)
@@ -27,16 +27,16 @@ func (h *SwitchHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 func (h *SwitchHandler) Update(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		CheckInIntervalDays      *int    `json:"check_in_interval_days"`
-		Reminder1DaysBefore      *int    `json:"reminder1_days_before"`
-		Reminder2HoursBefore     *int    `json:"reminder2_hours_before"`
-		FinalWarningHoursBefore  *int    `json:"final_warning_hours_before"`
-		AbortWindowHours         *int    `json:"abort_window_hours"`
-		MaxPauseDays             *int    `json:"max_pause_days"`
-		IsActive                 *bool   `json:"is_active"`
-		PreferredCheckinHour     *int    `json:"preferred_checkin_hour"`
-		ClearPreferredHour       *bool   `json:"clear_preferred_hour"`
-		Timezone                 *string `json:"timezone"`
+		CheckInIntervalDays     *int    `json:"check_in_interval_days"`
+		Reminder1DaysBefore     *int    `json:"reminder1_days_before"`
+		Reminder2HoursBefore    *int    `json:"reminder2_hours_before"`
+		FinalWarningHoursBefore *int    `json:"final_warning_hours_before"`
+		AbortWindowHours        *int    `json:"abort_window_hours"`
+		MaxPauseDays            *int    `json:"max_pause_days"`
+		IsActive                *bool   `json:"is_active"`
+		PreferredCheckinHour    *int    `json:"preferred_checkin_hour"`
+		ClearPreferredHour      *bool   `json:"clear_preferred_hour"`
+		Timezone                *string `json:"timezone"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respond.Error(w, apierr.ErrInvalidInput)
@@ -45,19 +45,19 @@ func (h *SwitchHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	userID := middleware.UserIDFromContext(r.Context())
 	sw, err := h.svc.Update(r.Context(), userID, services.UpdateSwitchInput{
-		CheckInIntervalDays:      req.CheckInIntervalDays,
-		Reminder1DaysBefore:      req.Reminder1DaysBefore,
-		Reminder2HoursBefore:     req.Reminder2HoursBefore,
-		FinalWarningHoursBefore:  req.FinalWarningHoursBefore,
-		AbortWindowHours:         req.AbortWindowHours,
-		MaxPauseDays:             req.MaxPauseDays,
-		IsActive:                 req.IsActive,
-		PreferredCheckinHour:     req.PreferredCheckinHour,
-		ClearPreferredHour:       req.ClearPreferredHour != nil && *req.ClearPreferredHour,
-		Timezone:                 req.Timezone,
+		CheckInIntervalDays:     req.CheckInIntervalDays,
+		Reminder1DaysBefore:     req.Reminder1DaysBefore,
+		Reminder2HoursBefore:    req.Reminder2HoursBefore,
+		FinalWarningHoursBefore: req.FinalWarningHoursBefore,
+		AbortWindowHours:        req.AbortWindowHours,
+		MaxPauseDays:            req.MaxPauseDays,
+		IsActive:                req.IsActive,
+		PreferredCheckinHour:    req.PreferredCheckinHour,
+		ClearPreferredHour:      req.ClearPreferredHour != nil && *req.ClearPreferredHour,
+		Timezone:                req.Timezone,
 	})
 	if err != nil {
-		respond.Error(w, apierr.ErrInternal)
+		respond.Error(w, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, sw)
@@ -67,7 +67,7 @@ func (h *SwitchHandler) CheckIn(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
 	sw, err := h.svc.CheckIn(r.Context(), userID, "web", r.RemoteAddr)
 	if err != nil {
-		respond.Error(w, apierr.ErrInternal)
+		respond.Error(w, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, sw)
@@ -97,7 +97,7 @@ func (h *SwitchHandler) Pause(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
 	sw, err := h.svc.Pause(r.Context(), userID, resumeAt, req.Reason)
 	if err != nil {
-		respond.Error(w, apierr.ErrInternal)
+		respond.Error(w, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, sw)
@@ -107,7 +107,7 @@ func (h *SwitchHandler) Resume(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
 	sw, err := h.svc.Resume(r.Context(), userID)
 	if err != nil {
-		respond.Error(w, apierr.ErrInternal)
+		respond.Error(w, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, sw)
@@ -117,7 +117,7 @@ func (h *SwitchHandler) Abort(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
 	sw, err := h.svc.Abort(r.Context(), userID)
 	if err != nil {
-		respond.Error(w, apierr.ErrInternal)
+		respond.Error(w, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, sw)
@@ -142,7 +142,7 @@ func (h *SwitchHandler) RevokeDeliveries(w http.ResponseWriter, r *http.Request)
 	userID := middleware.UserIDFromContext(r.Context())
 	n, err := h.svc.RevokeDeliveries(r.Context(), userID)
 	if err != nil {
-		respond.Error(w, apierr.ErrInternal)
+		respond.Error(w, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, map[string]interface{}{"revoked": n})
@@ -152,7 +152,7 @@ func (h *SwitchHandler) History(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
 	checkins, err := h.svc.History(r.Context(), userID)
 	if err != nil {
-		respond.Error(w, apierr.ErrInternal)
+		respond.Error(w, err)
 		return
 	}
 	respond.JSON(w, http.StatusOK, checkins)
@@ -172,14 +172,16 @@ func (h *SwitchHandler) Test(w http.ResponseWriter, r *http.Request) {
 
 // CheckInByEmailToken handles single-use email check-in links (public, no auth required).
 func (h *SwitchHandler) CheckInByEmailToken(w http.ResponseWriter, r *http.Request) {
-	token := r.URL.Query().Get("token")
-	if token == "" {
+	var req struct {
+		Token string `json:"token"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Token == "" {
 		respond.Error(w, apierr.New(http.StatusBadRequest, "missing_token", "Check-in token is required"))
 		return
 	}
 
-	if err := h.svc.CheckInByEmailToken(r.Context(), token, r.RemoteAddr); err != nil {
-		respond.Error(w, apierr.New(http.StatusBadRequest, "invalid_token", "This check-in link is invalid or has already been used"))
+	if _, err := h.svc.CheckInByEmailToken(r.Context(), req.Token, r.RemoteAddr); err != nil {
+		respond.Error(w, err)
 		return
 	}
 

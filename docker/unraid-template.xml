@@ -29,55 +29,55 @@ Single container — includes the web UI, API, and PostgreSQL database. No extra
     Description="Port to access the Dear Ones web interface."
     Type="Port" Display="always" Required="true" Mask="false">3000</Config>
 
-  <Config Name="Base URL" Target="PSVAULT_BASE_URL" Default="" Mode=""
+  <Config Name="Base URL" Target="DO_BASE_URL" Default="" Mode=""
     Description="The public URL where Dear Ones is accessible, e.g. https://vault.yourdomain.com (no trailing slash)."
     Type="Variable" Display="always" Required="true" Mask="false"></Config>
 
-  <Config Name="JWT Secret" Target="PSVAULT_JWT_SECRET" Default="" Mode=""
+  <Config Name="JWT Secret" Target="DO_JWT_SECRET" Default="" Mode=""
     Description="Long random string for signing JWT tokens. Generate with: openssl rand -hex 32"
     Type="Variable" Display="always" Required="true" Mask="true"></Config>
 
-  <Config Name="Encryption Pepper" Target="PSVAULT_ENCRYPTION_PEPPER" Default="" Mode=""
+  <Config Name="Encryption Pepper" Target="DO_ENCRYPTION_PEPPER" Default="" Mode=""
     Description="Long random string added to all key derivation. Generate with: openssl rand -hex 32. Back this up — losing it makes recovery impossible."
     Type="Variable" Display="always" Required="true" Mask="true"></Config>
 
-  <Config Name="SMTP Host" Target="PSVAULT_SMTP_HOST" Default="" Mode=""
+  <Config Name="SMTP Host" Target="DO_SMTP_HOST" Default="" Mode=""
     Description="SMTP server hostname, e.g. smtp.gmail.com"
     Type="Variable" Display="always" Required="true" Mask="false"></Config>
 
-  <Config Name="SMTP Port" Target="PSVAULT_SMTP_PORT" Default="587" Mode=""
+  <Config Name="SMTP Port" Target="DO_SMTP_PORT" Default="587" Mode=""
     Description="SMTP port. 587 for STARTTLS, 465 for TLS."
     Type="Variable" Display="always" Required="true" Mask="false">587</Config>
 
-  <Config Name="SMTP Username" Target="PSVAULT_SMTP_USER" Default="" Mode=""
+  <Config Name="SMTP Username" Target="DO_SMTP_USER" Default="" Mode=""
     Description="SMTP username / email address."
     Type="Variable" Display="always" Required="false" Mask="false"></Config>
 
-  <Config Name="SMTP Password" Target="PSVAULT_SMTP_PASS" Default="" Mode=""
+  <Config Name="SMTP Password" Target="DO_SMTP_PASS" Default="" Mode=""
     Description="SMTP password."
     Type="Variable" Display="always" Required="false" Mask="true"></Config>
 
-  <Config Name="SMTP From Address" Target="PSVAULT_SMTP_FROM" Default="" Mode=""
+  <Config Name="SMTP From Address" Target="DO_SMTP_FROM" Default="" Mode=""
     Description="From address for outgoing emails, e.g. noreply@yourdomain.com"
     Type="Variable" Display="always" Required="true" Mask="false"></Config>
 
-  <Config Name="SMTP TLS Mode" Target="PSVAULT_SMTP_TLS" Default="starttls" Mode=""
+  <Config Name="SMTP TLS Mode" Target="DO_SMTP_TLS" Default="starttls" Mode=""
     Description="TLS mode for SMTP: none | starttls | tls"
     Type="Variable" Display="advanced" Required="false" Mask="false">starttls</Config>
 
-  <Config Name="Registration Mode" Target="PSVAULT_REGISTRATION_MODE" Default="invite" Mode=""
+  <Config Name="Registration Mode" Target="DO_REGISTRATION_MODE" Default="invite" Mode=""
     Description="Who can register: open | invite | closed"
     Type="Variable" Display="advanced" Required="false" Mask="false">invite</Config>
 
-  <Config Name="Admin Email" Target="PSVAULT_ADMIN_EMAIL" Default="" Mode=""
+  <Config Name="Admin Email" Target="DO_ADMIN_EMAIL" Default="" Mode=""
     Description="Email of the first admin account. Auto-promoted on first registration."
     Type="Variable" Display="advanced" Required="false" Mask="false"></Config>
 
-  <Config Name="App Name" Target="PSVAULT_APP_NAME" Default="Dear Ones" Mode=""
+  <Config Name="App Name" Target="DO_APP_NAME" Default="Dear Ones" Mode=""
     Description="Display name for the application."
     Type="Variable" Display="advanced" Required="false" Mask="false">Dear Ones</Config>
 
-  <Config Name="Max File Size (MB)" Target="PSVAULT_MAX_FILE_SIZE_MB" Default="100" Mode=""
+  <Config Name="Max File Size (MB)" Target="DO_MAX_FILE_SIZE_MB" Default="100" Mode=""
     Description="Maximum file upload size in megabytes."
     Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
 
