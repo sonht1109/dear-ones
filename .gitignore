@@ -43,3 +43,6 @@ logs/
 # Test coverage
 coverage/
 *.out
+
+# Separate project with its own repo
+/home/
