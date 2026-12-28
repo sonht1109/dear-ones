@@ -410,6 +410,46 @@ const emailTemplates = `
 {{template "bottom"}}
 {{end}}
 
+{{define "plan_request_subject"}}New upgrade request — {{index . "app_name"}}{{end}}
+{{define "plan_request_body"}}
+{{template "top_calm" .}}
+  <h1 style="color:#12211A;font-size:24px;font-weight:700;line-height:1.3;margin:0 0 16px;">New upgrade request</h1>
+  <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">A user asks for the Plus plan. You can approve or decline the request in the admin panel.</p>
+  <table style="width:100%;margin:24px 0;border-collapse:collapse;">
+    <tr><td style="padding:8px 12px 8px 0;color:#586960;font-size:14px;vertical-align:top;width:80px;">Name</td><td style="padding:8px 0;color:#12211A;font-size:16px;">{{index . "name"}}</td></tr>
+    <tr><td style="padding:8px 12px 8px 0;color:#586960;font-size:14px;vertical-align:top;">Email</td><td style="padding:8px 0;color:#12211A;font-size:16px;">{{index . "email"}}</td></tr>
+    <tr><td style="padding:8px 12px 8px 0;color:#586960;font-size:14px;vertical-align:top;">Note</td><td style="padding:8px 0;color:#12211A;font-size:16px;">{{index . "message"}}</td></tr>
+  </table>
+  <div style="margin:28px 0;">
+    <a href="{{index . "admin_url"}}" style="background:#0F6B43;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:16px;font-weight:600;display:inline-block;">Open the admin panel</a>
+  </div>
+{{template "bottom"}}
+{{end}}
+
+{{define "plan_approved_subject"}}You now have the Plus plan — {{index . "app_name"}}{{end}}
+{{define "plan_approved_body"}}
+{{template "top_calm" .}}
+  <h1 style="color:#12211A;font-size:24px;font-weight:700;line-height:1.3;margin:0 0 16px;">You now have the Plus plan</h1>
+  <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">Hi {{index . "display_name"}},</p>
+  <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">An admin approved your request. You can now add more vaults, more beneficiaries, and files.</p>
+  <div style="margin:28px 0;">
+    <a href="{{index . "vaults_url"}}" style="background:#0F6B43;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:16px;font-weight:600;display:inline-block;">Open my vaults</a>
+  </div>
+{{template "bottom"}}
+{{end}}
+
+{{define "plan_declined_subject"}}Your upgrade request — {{index . "app_name"}}{{end}}
+{{define "plan_declined_body"}}
+{{template "top_calm" .}}
+  <h1 style="color:#12211A;font-size:24px;font-weight:700;line-height:1.3;margin:0 0 16px;">Your plan stays the same</h1>
+  <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">Hi {{index . "display_name"}},</p>
+  <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">An admin did not approve your request for the Plus plan. Your vaults stay as they are, and their delivery still works.</p>
+  <div style="margin:28px 0;">
+    <a href="{{index . "vaults_url"}}" style="background:#0F6B43;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:16px;font-weight:600;display:inline-block;">Open my vaults</a>
+  </div>
+{{template "bottom"}}
+{{end}}
+
 {{define "test_email_subject"}}Test email — {{index . "app_name"}}{{end}}
 {{define "test_email_body"}}
 {{template "top_calm" .}}

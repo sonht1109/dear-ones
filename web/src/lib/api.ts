@@ -10,6 +10,8 @@ import type {
   AuthResponse,
   RecoverValidateResponse,
   KeyParams,
+  Plan,
+  PlanInfo,
 } from "@/types";
 import type { Language } from "@/i18n/config";
 import { localizeError } from "@/i18n/errors";
@@ -269,6 +271,17 @@ class APIClient {
 
   async getMe(): Promise<User> {
     return this.request("/users/me");
+  }
+
+  async getPlan(): Promise<PlanInfo> {
+    return this.request("/users/me/plan");
+  }
+
+  async requestPlan(note: string): Promise<PlanInfo> {
+    return this.request("/users/me/plan-request", {
+      method: "POST",
+      body: JSON.stringify({ note }),
+    });
   }
 
   async updateMe(data: Partial<Pick<User, "display_name" | "language">>): Promise<User> {
@@ -764,8 +777,8 @@ class APIClient {
     return this.request("/admin/invites");
   }
 
-  async createInvite() {
-    return this.request("/admin/invites", { method: "POST" });
+  async createInvite(plan?: Plan) {
+    return this.request("/admin/invites", { method: "POST", body: JSON.stringify({ plan }) });
   }
 
   async getAdminConfig(): Promise<Record<string, string>> {
@@ -798,6 +811,14 @@ class APIClient {
     return this.request(`/admin/invites/${id}/send`, {
       method: "POST",
       body: JSON.stringify({ email, language }),
+    });
+  }
+
+  /** If the user has an open upgrade request, this is also the answer to it. */
+  async setUserPlan(userId: string, plan: Plan) {
+    return this.request(`/admin/users/${userId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ plan }),
     });
   }
 

@@ -18,11 +18,11 @@ func (r *UserRepo) Create(ctx context.Context, u *models.User) error {
 		INSERT INTO users (
 			id, email, display_name, password_hash,
 			argon2_params, mek_salt, mek_envelope,
-			email_verify_token, email_verify_expires, role, timezone, language
+			email_verify_token, email_verify_expires, role, timezone, language, plan
 		) VALUES (
 			:id, :email, :display_name, :password_hash,
 			:argon2_params, :mek_salt, :mek_envelope,
-			:email_verify_token, :email_verify_expires, :role, :timezone, :language
+			:email_verify_token, :email_verify_expires, :role, :timezone, :language, :plan
 		)`
 	_, err := r.db.NamedExecContext(ctx, query, u)
 	return err
@@ -123,10 +123,11 @@ func (r *UserRepo) UseBackupCode(ctx context.Context, id, oldCodes, newCodes str
 	return n > 0, err
 }
 
+// List returns users with an open plan request first, so that the admin sees them on the first page.
 func (r *UserRepo) List(ctx context.Context, limit, offset int) ([]*models.User, int, error) {
 	users := make([]*models.User, 0)
 	err := r.db.SelectContext(ctx, &users,
-		`SELECT * FROM users ORDER BY created_at DESC LIMIT $1 OFFSET $2`, limit, offset)
+		`SELECT * FROM users ORDER BY plan_requested_at IS NULL, created_at DESC LIMIT $1 OFFSET $2`, limit, offset)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -160,10 +161,37 @@ func (r *UserRepo) EmailExists(ctx context.Context, email string) (bool, error) 
 	return exists, err
 }
 
+// SetRole also closes an open plan request of a new admin, because admins have no plan limits.
 func (r *UserRepo) SetRole(ctx context.Context, id, role string) error {
-	_, err := r.db.ExecContext(ctx,
-		`UPDATE users SET role = $1, updated_at = NOW() WHERE id = $2`, role, id)
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE users SET
+			role = $1::text,
+			plan_requested_at = CASE WHEN $1::text = 'admin' THEN NULL ELSE plan_requested_at END,
+			updated_at = NOW()
+		WHERE id = $2`, role, id)
 	return err
+}
+
+// RequestPlan returns false if the user already has an open request or the larger plan.
+func (r *UserRepo) RequestPlan(ctx context.Context, id, note string) (bool, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE users SET plan_requested_at = NOW(), plan_request_note = $2, updated_at = NOW()
+		WHERE id = $1 AND plan_requested_at IS NULL AND plan <> 'plus'`, id, note)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// SetPlan closes an open request. It reports if there was one.
+func (r *UserRepo) SetPlan(ctx context.Context, id, plan string) (hadRequest bool, err error) {
+	err = r.db.GetContext(ctx, &hadRequest, `
+		UPDATE users u SET plan = $2, plan_requested_at = NULL, plan_request_note = '', updated_at = NOW()
+		FROM (SELECT id, plan_requested_at FROM users WHERE id = $1 FOR UPDATE) old
+		WHERE u.id = old.id
+		RETURNING old.plan_requested_at IS NOT NULL`, id, plan)
+	return hadRequest, err
 }
 
 func (r *UserRepo) SetActive(ctx context.Context, id string, active bool) error {

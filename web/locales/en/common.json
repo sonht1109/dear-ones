@@ -88,5 +88,31 @@
     "hint": "Hint (optional)",
     "hintPlaceholder": "e.g. It is in the blue envelope in my desk",
     "hintHelp": "Only for this person and this vault. It is not encrypted, so do not write the key here."
+  },
+  "plan": {
+    "title": "Plan: {name}",
+    "names": {
+      "free": "Free",
+      "plus": "Plus"
+    },
+    "vaults": "{count, plural, one {# vault} other {# vaults}}",
+    "vaultsUnlimited": "Unlimited vaults",
+    "beneficiaries": "{count, plural, one {# beneficiary} other {# beneficiaries}}",
+    "beneficiariesUnlimited": "Unlimited beneficiaries",
+    "noFiles": "No files",
+    "files": "Files up to {size} each, {total} in total ({used} used)",
+    "request": "Ask for an upgrade",
+    "requested": "You asked for an upgrade on {date}. You get an email when the admin answers.",
+    "note": "Note to the admin (optional)",
+    "notePlaceholder": "e.g. I need a second vault for my parents",
+    "send": "Send request",
+    "requestSent": "Request sent",
+    "requestFailed": "The request was not sent",
+    "reached": {
+      "vaults": "You reached the vault limit of your plan",
+      "beneficiaries": "You reached the beneficiary limit of your plan",
+      "files": "Your plan does not include new files",
+      "keep": "All that you saved stays, and its delivery still works."
+    }
   }
 }

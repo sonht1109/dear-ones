@@ -18,11 +18,16 @@ type FileRepo struct {
 	db *sqlx.DB
 }
 
-func (r *FileRepo) Create(ctx context.Context, f *models.VaultFile) error {
-	_, err := r.db.NamedExecContext(ctx, `
-		INSERT INTO vault_files (id, user_id, vault_id, storage_path, storage_backend, size_bytes, chunk_count, uploaded_chunks)
-		VALUES (:id, :user_id, :vault_id, :storage_path, :storage_backend, :size_bytes, :chunk_count, :uploaded_chunks)`, f)
-	return err
+const sizeOfFilesByUser = `SELECT COALESCE(SUM(size_bytes), 0) FROM vault_files WHERE user_id = $1`
+
+// CreateWithinLimit saves the file only if all files of the user together stay within maxBytes.
+func (r *FileRepo) CreateWithinLimit(ctx context.Context, f *models.VaultFile, maxBytes int64) error {
+	return insertWithinLimit(ctx, r.db, f.UserID, sizeOfFilesByUser, f.SizeBytes, maxBytes, func(db sqlx.ExtContext) error {
+		_, err := sqlx.NamedExecContext(ctx, db, `
+			INSERT INTO vault_files (id, user_id, vault_id, storage_path, storage_backend, size_bytes, chunk_count, uploaded_chunks)
+			VALUES (:id, :user_id, :vault_id, :storage_path, :storage_backend, :size_bytes, :chunk_count, :uploaded_chunks)`, f)
+		return err
+	})
 }
 
 func (r *FileRepo) GetByID(ctx context.Context, id string) (*models.VaultFile, error) {
@@ -61,7 +66,7 @@ func (r *FileRepo) TotalSize(ctx context.Context) (int64, error) {
 
 func (r *FileRepo) SizeByUser(ctx context.Context, userID string) (int64, error) {
 	var total int64
-	err := r.db.GetContext(ctx, &total, `SELECT COALESCE(SUM(size_bytes), 0) FROM vault_files WHERE user_id = $1`, userID)
+	err := r.db.GetContext(ctx, &total, sizeOfFilesByUser, userID)
 	return total, err
 }
 

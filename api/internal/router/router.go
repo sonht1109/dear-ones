@@ -97,6 +97,8 @@ func New(cfg *config.Config, h *handlers.Handlers) http.Handler {
 			r.Delete("/users/me/sessions", h.Users.RevokeAllSessions)
 			r.Delete("/users/me/sessions/{sessionID}", h.Users.RevokeSession)
 			r.Post("/users/me/export", h.Users.Export)
+			r.Get("/users/me/plan", h.Users.Plan)
+			r.Post("/users/me/plan-request", h.Users.RequestPlan)
 
 			// Passkeys (web)
 			r.Post("/users/me/passkeys/register/begin", h.Passkeys.BeginRegistration)

@@ -96,7 +96,15 @@ func (s *AuthService) checkSignUp(ctx context.Context, email, inviteCode string)
 
 	switch registrationMode(ctx, s.repos, s.cfg) {
 	case "open":
-		return false, nil, nil
+		// An invite is not necessary here, but it can give a plan.
+		if inviteCode == "" {
+			return false, nil, nil
+		}
+		invite, err := s.repos.InviteCodes.GetByCode(ctx, inviteCode)
+		if err != nil {
+			return false, nil, apierr.ErrInternal
+		}
+		return false, invite, nil
 	case "invite":
 		if inviteCode == "" {
 			return false, nil, apierr.ErrInvalidInvite
@@ -141,8 +149,15 @@ func (s *AuthService) Register(ctx context.Context, input RegisterInput) (*Token
 	}
 
 	role := "user"
+	plan, err := defaultPlan(ctx, s.repos)
+	if err != nil {
+		log.Printf("register: default plan error: %v", err)
+		return nil, apierr.ErrInternal
+	}
 	if firstUser {
-		role = "admin"
+		role, plan = "admin", planPlus
+	} else if invite != nil {
+		plan = invite.Plan
 	}
 
 	if input.MEKSalt == "" || input.MEKEnvelope == "" {
@@ -162,6 +177,7 @@ func (s *AuthService) Register(ctx context.Context, input RegisterInput) (*Token
 		IsActive:     true,
 		Timezone:     "UTC",
 		Language:     languageOr(input.Language),
+		Plan:         plan,
 	}
 	user.EmailVerifyToken.String = verifyToken
 	user.EmailVerifyToken.Valid = true

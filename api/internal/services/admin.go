@@ -62,6 +62,9 @@ type AdminUserSummary struct {
 	MFAEnabled       bool            `json:"mfa_enabled"`
 	VaultCount       int             `json:"vault_count"`
 	StorageUsedBytes int64           `json:"storage_used_bytes"`
+	Plan             string          `json:"plan"`
+	PlanRequestedAt  models.NullTime `json:"plan_requested_at"`
+	PlanRequestNote  string          `json:"plan_request_note"`
 	LastLoginAt      models.NullTime `json:"last_login_at,omitempty"`
 	CreatedAt        time.Time       `json:"created_at"`
 }
@@ -85,6 +88,9 @@ func (s *AdminService) ListUsers(ctx context.Context, limit, offset int) ([]*Adm
 			MFAEnabled:       u.MFAEnabled,
 			VaultCount:       vaultCount,
 			StorageUsedBytes: storageBytes,
+			Plan:             u.Plan,
+			PlanRequestedAt:  u.PlanRequestedAt,
+			PlanRequestNote:  u.PlanRequestNote,
 			LastLoginAt:      u.LastLoginAt,
 			CreatedAt:        u.CreatedAt,
 		})
@@ -219,7 +225,17 @@ func (s *AdminService) SendInviteEmail(ctx context.Context, id, toEmail, lang st
 	})
 }
 
-func (s *AdminService) CreateInvite(ctx context.Context, createdBy string) (*models.InviteCode, error) {
+// CreateInvite uses the default plan if plan is empty.
+func (s *AdminService) CreateInvite(ctx context.Context, createdBy, plan string) (*models.InviteCode, error) {
+	if plan == "" {
+		var err error
+		if plan, err = defaultPlan(ctx, s.repos); err != nil {
+			return nil, apierr.ErrInternal
+		}
+	}
+	if err := validPlan(plan); err != nil {
+		return nil, err
+	}
 	b := make([]byte, 16)
 	if _, err := rand.Read(b); err != nil {
 		return nil, apierr.ErrInternal
@@ -230,6 +246,7 @@ func (s *AdminService) CreateInvite(ctx context.Context, createdBy string) (*mod
 		ID:        uuid.New().String(),
 		Code:      code,
 		CreatedBy: createdBy,
+		Plan:      plan,
 		ExpiresAt: time.Now().Add(7 * 24 * time.Hour),
 		CreatedAt: time.Now(),
 	}
@@ -261,6 +278,7 @@ var allowedConfigKeys = map[string]bool{
 	"smtp_from_override":             true,
 	"smtp_tls_override":              true,
 	"login_counts_as_checkin":        true,
+	"plans_enabled":                  true,
 }
 
 func (s *AdminService) GetConfig(ctx context.Context) (map[string]string, error) {

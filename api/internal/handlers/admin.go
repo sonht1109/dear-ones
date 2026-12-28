@@ -3,7 +3,9 @@ package handlers
 import (
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 
@@ -16,7 +18,8 @@ import (
 
 // AdminHandler handles admin-only operations.
 type AdminHandler struct {
-	svc *services.AdminService
+	svc   *services.AdminService
+	plans *services.PlanService
 }
 
 func (h *AdminHandler) Dashboard(w http.ResponseWriter, r *http.Request) {
@@ -47,17 +50,30 @@ func (h *AdminHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	userID := chi.URLParam(r, "userID")
 	var req struct {
 		Role string `json:"role"`
+		Plan string `json:"plan"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respond.Error(w, apierr.ErrInvalidInput)
 		return
 	}
-	requesterID := middleware.UserIDFromContext(r.Context())
-	if err := h.svc.SetUserRole(r.Context(), requesterID, userID, req.Role); err != nil {
-		respond.Error(w, err)
+	if req.Role == "" && req.Plan == "" {
+		respond.Error(w, apierr.New(http.StatusBadRequest, "missing_fields", "role or plan is required"))
 		return
 	}
-	respond.JSON(w, http.StatusOK, map[string]string{"status": "updated", "role": req.Role})
+	if req.Role != "" {
+		requesterID := middleware.UserIDFromContext(r.Context())
+		if err := h.svc.SetUserRole(r.Context(), requesterID, userID, req.Role); err != nil {
+			respond.Error(w, err)
+			return
+		}
+	}
+	if req.Plan != "" {
+		if err := h.plans.SetPlan(r.Context(), userID, req.Plan); err != nil {
+			respond.Error(w, err)
+			return
+		}
+	}
+	respond.JSON(w, http.StatusOK, map[string]string{"status": "updated"})
 }
 
 func (h *AdminHandler) DeleteUser(w http.ResponseWriter, r *http.Request) {
@@ -255,8 +271,16 @@ func (h *AdminHandler) SendInviteEmail(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AdminHandler) CreateInvite(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Plan string `json:"plan"`
+	}
+	// The body is optional.
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		respond.Error(w, apierr.ErrInvalidInput)
+		return
+	}
 	createdBy := middleware.UserIDFromContext(r.Context())
-	code, err := h.svc.CreateInvite(r.Context(), createdBy)
+	code, err := h.svc.CreateInvite(r.Context(), createdBy, req.Plan)
 	if err != nil {
 		respond.Error(w, err)
 		return

@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Ban, Check, CheckCircle2, Copy, Download, Loader2, LogOut, Mail, RefreshCw, ShieldMinus, ShieldPlus, Trash2 } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, Ban, Check, CheckCircle2, Copy, Download, Loader2, LogOut, Mail, RefreshCw, ShieldMinus, ShieldPlus, Trash2 } from "lucide-react";
 import { api, APIError } from "@/lib/api";
 import { applyAccentColor } from "@/lib/branding";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { LanguageSelect } from "@/components/language-switcher";
 import type { Language } from "@/i18n/config";
 import { useFormat } from "@/i18n/use-format";
 import { useAuthStore } from "@/store/auth";
+import type { Plan } from "@/types";
 import { cn, formatBytes } from "@/lib/utils";
 
 export default function AdminPage() {
@@ -46,6 +47,10 @@ export default function AdminPage() {
       <AuditLogSection />
     </div>
   );
+}
+
+function useAdminConfig() {
+  return useQuery({ queryKey: ["admin-config"], queryFn: () => api.getAdminConfig() });
 }
 
 // ── Dashboard ──────────────────────────────────────────────────────────────
@@ -111,6 +116,9 @@ type AdminUser = {
   mfa_enabled: boolean;
   vault_count: number;
   storage_used_bytes: number;
+  plan: Plan;
+  plan_requested_at: string | null;
+  plan_request_note: string;
   last_login_at: string | null;
   created_at: string;
 };
@@ -122,6 +130,7 @@ function UsersSection() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
   const limit = 20;
+  const plansOn = useAdminConfig().data?.plans_enabled === "true";
 
   const { data, isLoading } = useQuery({
     queryKey: ["admin-users", page],
@@ -152,6 +161,16 @@ function UsersSection() {
     onError: (e) => toast({ title: e instanceof APIError ? e.message : t("failed"), variant: "destructive" }),
   });
 
+  const planMutation = useMutation({
+    mutationFn: ({ user, plan }: { user: AdminUser; plan: Plan }) => api.setUserPlan(user.id, plan),
+    onSuccess: (_, { user, plan }) => {
+      queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      const title = !user.plan_requested_at ? "users.planToast" : plan === "plus" ? "users.approvedToast" : "users.declinedToast";
+      toast({ title: t(title), variant: "success" });
+    },
+    onError: (e) => toast({ title: e instanceof APIError ? e.message : t("failed"), variant: "destructive" }),
+  });
+
   const { user: currentUser } = useAuthStore();
   const roleMutation = useMutation({
     mutationFn: ({ id, role }: { id: string; role: string }) => api.setUserRole(id, role),
@@ -171,11 +190,12 @@ function UsersSection() {
           ) : users.length === 0 ? (
             <p className="px-5 py-6 text-sm text-text-secondary">{t("users.empty")}</p>
           ) : (
-            <table className="w-full min-w-[44rem] text-sm">
+            <table className={cn("w-full text-sm", plansOn ? "min-w-[56rem]" : "min-w-[44rem]")}>
               <thead>
                 <tr className="border-b border-border text-text-muted">
                   <th className="px-4 py-3.5 text-left font-medium">{t("users.columns.user")}</th>
                   <th className="px-4 py-3.5 text-left font-medium">{t("users.columns.role")}</th>
+                  {plansOn && <th className="px-4 py-3.5 text-left font-medium">{t("users.columns.plan")}</th>}
                   <th className="px-4 py-3.5 text-left font-medium">{t("users.columns.vaults")}</th>
                   <th className="px-4 py-3.5 text-left font-medium">{t("users.columns.storage")}</th>
                   <th className="px-4 py-3.5 text-left font-medium">{t("users.columns.lastLogin")}</th>
@@ -193,6 +213,30 @@ function UsersSection() {
                     <td className="px-4 py-3.5">
                       <Badge tone={u.role === "admin" ? "primary" : "neutral"}>{u.role}</Badge>
                     </td>
+                    {plansOn && (
+                      <td className="px-4 py-3.5">
+                        {u.role === "admin" ? (
+                          <span className="text-text-muted">—</span>
+                        ) : u.plan_requested_at ? (
+                          <div className="max-w-xs space-y-2">
+                            <Badge tone="warning">{t("users.requestedPlus")}</Badge>
+                            {u.plan_request_note && (
+                              <p className="whitespace-pre-wrap text-text-secondary [overflow-wrap:anywhere]">{u.plan_request_note}</p>
+                            )}
+                            <div className="flex gap-2">
+                              <Button disabled={planMutation.isPending} onClick={() => planMutation.mutate({ user: u, plan: "plus" })}>
+                                {t("users.approve")}
+                              </Button>
+                              <Button variant="outline" disabled={planMutation.isPending} onClick={() => planMutation.mutate({ user: u, plan: "free" })}>
+                                {t("users.decline")}
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <Badge tone={u.plan === "plus" ? "success" : "neutral"}>{tc(`plan.names.${u.plan}`)}</Badge>
+                        )}
+                      </td>
+                    )}
                     <td className="px-4 py-3.5 text-text-secondary">{u.vault_count}</td>
                     <td className="px-4 py-3.5 whitespace-nowrap text-text-secondary">{formatBytes(u.storage_used_bytes ?? 0)}</td>
                     <td className="px-4 py-3.5 whitespace-nowrap text-text-secondary">
@@ -226,6 +270,27 @@ function UsersSection() {
                           onClick={() => logoutMutation.mutate(u.id)}
                           loading={logoutMutation.isPending}
                         />
+                        {plansOn && u.role !== "admin" && !u.plan_requested_at && (
+                          u.plan === "plus" ? (
+                            <ActionButton
+                              icon={<ArrowDownCircle className="h-4 w-4" />}
+                              label={t("users.setFree")}
+                              onClick={() => {
+                                if (confirm(t("users.confirmSetFree", { email: u.email }))) {
+                                  planMutation.mutate({ user: u, plan: "free" });
+                                }
+                              }}
+                              loading={planMutation.isPending}
+                            />
+                          ) : (
+                            <ActionButton
+                              icon={<ArrowUpCircle className="h-4 w-4" />}
+                              label={t("users.setPlus")}
+                              onClick={() => planMutation.mutate({ user: u, plan: "plus" })}
+                              loading={planMutation.isPending}
+                            />
+                          )
+                        )}
                         {u.id !== currentUser?.id && (
                           u.role === "admin" ? (
                             <ActionButton
@@ -290,6 +355,7 @@ function UsersSection() {
 type InviteCode = {
   id: string;
   code: string;
+  plan: Plan;
   expires_at: string;
   used_at: string | null;
   used_by: string | null;
@@ -306,6 +372,8 @@ function InvitesSection() {
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [sendEmail, setSendEmail] = useState("");
   const [sendLanguage, setSendLanguage] = useState<Language>(locale);
+  const [plan, setPlan] = useState<Plan>("free");
+  const plansOn = useAdminConfig().data?.plans_enabled === "true";
 
   const { data: rawInvites, isLoading } = useQuery({
     queryKey: ["admin-invites"],
@@ -314,7 +382,7 @@ function InvitesSection() {
   const invites = rawInvites ?? [];
 
   const createMutation = useMutation({
-    mutationFn: () => api.createInvite(),
+    mutationFn: () => api.createInvite(plansOn ? plan : undefined),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-invites"] }),
     onError: (e) => toast({ title: e instanceof APIError ? e.message : t("failed"), variant: "destructive" }),
   });
@@ -346,7 +414,15 @@ function InvitesSection() {
   return (
     <section>
       <SectionHeading title={t("invites.title")}>
-        <Button loading={createMutation.isPending} onClick={() => createMutation.mutate()}>{t("invites.generate")}</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {plansOn && (
+            <Select aria-label={t("invites.plan")} title={t("invites.plan")} value={plan} onChange={(e) => setPlan(e.target.value as Plan)}>
+              <option value="free">{tc("plan.names.free")}</option>
+              <option value="plus">{tc("plan.names.plus")}</option>
+            </Select>
+          )}
+          <Button className={cn(plansOn && "h-11")} loading={createMutation.isPending} onClick={() => createMutation.mutate()}>{t("invites.generate")}</Button>
+        </div>
       </SectionHeading>
       {isLoading ? (
         <div className="skeleton h-20 rounded-lg" />
@@ -363,6 +439,7 @@ function InvitesSection() {
                         {ic.used_at
                           ? t("invites.used", { date: formatDate(ic.used_at) })
                           : t("invites.expires", { date: formatDate(ic.expires_at) })}
+                        {plansOn && ` · ${tc(`plan.names.${ic.plan}`)}`}
                       </p>
                     </div>
                     {!ic.used_at && (
@@ -464,10 +541,7 @@ function ConfigSection() {
   const [testingSmtp, setTestingSmtp] = useState(false);
   const [testingStorage, setTestingStorage] = useState(false);
 
-  const { data: config = {}, isLoading } = useQuery({
-    queryKey: ["admin-config"],
-    queryFn: () => api.getAdminConfig() as Promise<Record<string, string>>,
-  });
+  const { data: config = {}, isLoading } = useAdminConfig();
 
   const mutation = useMutation({
     mutationFn: (data: Record<string, string>) => api.updateAdminConfig(data),
@@ -492,6 +566,7 @@ function ConfigSection() {
       max_file_size_mb: config.max_file_size_mb ?? "100",
       registration_mode: config.registration_mode ?? "invite",
       login_counts_as_checkin: config.login_counts_as_checkin ?? "true",
+      plans_enabled: config.plans_enabled ?? "false",
       downtime_grace_threshold_hours: config.downtime_grace_threshold_hours ?? "1",
       cascade_window_default: config.cascade_window_default ?? "14",
       storage_backend: config.storage_backend ?? "local",
@@ -572,6 +647,15 @@ function ConfigSection() {
                   <option value="true">{t("config.loginYesOption")}</option>
                   <option value="false">{t("config.loginNoOption")}</option>
                 </Select>
+                <Select
+                  label={t("config.plans")}
+                  hint={t("config.plansHint")}
+                  value={form.plans_enabled}
+                  onChange={(e) => setForm(f => ({ ...f, plans_enabled: e.target.value }))}
+                >
+                  <option value="false">{t("config.plansOffOption")}</option>
+                  <option value="true">{t("config.plansOnOption")}</option>
+                </Select>
                 <div className="sm:col-span-2">
                   <NumberInput
                     label={t("config.graceHours")}
@@ -648,6 +732,9 @@ function ConfigSection() {
                 </Detail>
                 <Detail label={t("config.loginCheckin")}>
                   {(config.login_counts_as_checkin ?? "true") === "false" ? t("config.loginNo") : t("config.loginYes")}
+                </Detail>
+                <Detail label={t("config.plans")}>
+                  {config.plans_enabled === "true" ? t("config.plansOn") : t("config.plansOff")}
                 </Detail>
                 <Detail label={t("config.graceThreshold")}>
                   {t("config.graceValue", { count: Number(config.downtime_grace_threshold_hours ?? "1") })}

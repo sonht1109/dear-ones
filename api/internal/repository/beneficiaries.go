@@ -31,7 +31,18 @@ type BeneficiaryRepo struct {
 }
 
 func (r *BeneficiaryRepo) Create(ctx context.Context, b *models.Beneficiary) error {
-	_, err := r.db.NamedExecContext(ctx, `
+	return r.CreateWithinLimit(ctx, b, Unlimited)
+}
+
+func (r *BeneficiaryRepo) CreateWithinLimit(ctx context.Context, b *models.Beneficiary, limit int) error {
+	const count = `SELECT COUNT(*) FROM beneficiaries WHERE user_id = $1`
+	return insertWithinLimit(ctx, r.db, b.UserID, count, 1, int64(limit), func(db sqlx.ExtContext) error {
+		return insertBeneficiary(ctx, db, b)
+	})
+}
+
+func insertBeneficiary(ctx context.Context, db sqlx.ExtContext, b *models.Beneficiary) error {
+	_, err := sqlx.NamedExecContext(ctx, db, `
 		INSERT INTO beneficiaries (
 			id, user_id, name, email, phone, relationship, notes_enc,
 			needs_confirmation, email_confirm_token, email_confirm_expires, verification_method,

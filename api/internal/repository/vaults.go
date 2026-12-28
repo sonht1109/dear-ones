@@ -12,8 +12,20 @@ type VaultRepo struct {
 	db *sqlx.DB
 }
 
+const countVaultsByUser = `SELECT COUNT(*) FROM vaults WHERE user_id = $1`
+
 func (r *VaultRepo) Create(ctx context.Context, v *models.Vault) error {
-	_, err := r.db.NamedExecContext(ctx, `
+	return r.CreateWithinLimit(ctx, v, Unlimited)
+}
+
+func (r *VaultRepo) CreateWithinLimit(ctx context.Context, v *models.Vault, limit int) error {
+	return insertWithinLimit(ctx, r.db, v.UserID, countVaultsByUser, 1, int64(limit), func(db sqlx.ExtContext) error {
+		return insertVault(ctx, db, v)
+	})
+}
+
+func insertVault(ctx context.Context, db sqlx.ExtContext, v *models.Vault) error {
+	_, err := sqlx.NamedExecContext(ctx, db, `
 		INSERT INTO vaults (
 			id, user_id, name, description, icon, color, status,
 			delivery_message_enc, cek_envelope, check_in_interval_override,
@@ -113,7 +125,7 @@ func (r *VaultRepo) Count(ctx context.Context) (int, error) {
 
 func (r *VaultRepo) CountByUser(ctx context.Context, userID string) (int, error) {
 	var count int
-	err := r.db.GetContext(ctx, &count, `SELECT COUNT(*) FROM vaults WHERE user_id = $1`, userID)
+	err := r.db.GetContext(ctx, &count, countVaultsByUser, userID)
 	return count, err
 }
 

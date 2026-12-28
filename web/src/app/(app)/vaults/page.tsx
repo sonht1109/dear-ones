@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState, listClass, PageHeader } from "@/components/ui/page";
+import { isLimitReached, PlanLimitNotice, usePlan } from "@/components/plan";
 import { toast } from "@/components/ui/toaster";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -37,17 +38,20 @@ export default function VaultsPage() {
   });
 
   const vaults = data ?? [];
+  const limitReached = isLimitReached(usePlan()?.limits.max_vaults, vaults.length);
 
   return (
     <div className="space-y-8">
       <PageHeader title={t("title")} subtitle={t("subtitle")}>
-        <Button onClick={() => setShowCreate(true)}>
+        <Button disabled={limitReached} onClick={() => setShowCreate(true)}>
           <Plus className="h-4 w-4" aria-hidden />
           {t("newVault")}
         </Button>
       </PageHeader>
 
-      {showCreate && (
+      {limitReached && <PlanLimitNotice limit="vaults" />}
+
+      {showCreate && !limitReached && (
         <CreateVaultForm
           onClose={() => setShowCreate(false)}
           onCreated={() => {

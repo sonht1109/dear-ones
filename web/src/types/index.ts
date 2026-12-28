@@ -22,6 +22,23 @@ export interface User {
   created_at: string;
 }
 
+export type Plan = "free" | "plus";
+
+export interface PlanInfo {
+  /** False for admins, and when the plan limits are off. */
+  limited: boolean;
+  plan: Plan;
+  requested_at: string | null;
+  /** -1 means that there is no limit. */
+  limits: {
+    max_vaults: number;
+    max_beneficiaries: number;
+    max_file_size_mb: number;
+    max_storage_mb: number;
+  };
+  storage_used_bytes: number;
+}
+
 export interface SwitchSettings {
   id: string;
   user_id: string;

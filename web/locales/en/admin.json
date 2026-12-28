@@ -25,7 +25,8 @@
       "role": "Role",
       "vaults": "Vaults",
       "storage": "Storage",
-      "lastLogin": "Last login"
+      "lastLogin": "Last login",
+      "plan": "Plan"
     },
     "active": "Active",
     "disabled": "Disabled",
@@ -42,7 +43,16 @@
     "sessionsRevoked": "Sessions revoked",
     "deletedToast": "User deleted",
     "promotedToast": "User promoted to admin",
-    "demotedToast": "Admin demoted to user"
+    "demotedToast": "Admin demoted to user",
+    "requestedPlus": "Upgrade requested",
+    "approve": "Approve",
+    "decline": "Decline",
+    "setPlus": "Change to Plus",
+    "setFree": "Change to Free",
+    "confirmSetFree": "Change {email} to the Free plan? They keep all items, but cannot add more than the plan allows.",
+    "planToast": "Plan changed",
+    "approvedToast": "Request approved",
+    "declinedToast": "Request declined"
   },
   "invites": {
     "title": "Invite Codes",
@@ -55,7 +65,8 @@
     "revokedToast": "Invite revoked",
     "sentToast": "Invite email sent",
     "sendFailed": "Failed to send",
-    "send": "Send"
+    "send": "Send",
+    "plan": "Plan of the new user"
   },
   "config": {
     "title": "System Configuration",
@@ -117,7 +128,13 @@
     "from": "From",
     "noOverrides": "No overrides configured — email is sent using the SMTP credentials set via environment variables (DO_SMTP_HOST, DO_SMTP_PORT, DO_SMTP_USER, etc.).",
     "testSmtpLabel": "Test SMTP — send a test email to",
-    "sendTest": "Send test"
+    "sendTest": "Send test",
+    "plans": "Plan limits",
+    "plansOffOption": "Off — all users can add everything",
+    "plansOnOption": "On — the Free plan has limits",
+    "plansHint": "Admins have no plan limits. New users get the Free plan, if the invite does not give a different one.",
+    "plansOff": "Off",
+    "plansOn": "On"
   },
   "branding": {
     "title": "Branding",

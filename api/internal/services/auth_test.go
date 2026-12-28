@@ -28,7 +28,7 @@ func TestCheckSignUp(t *testing.T) {
 	}
 
 	userID := createTestUser(t, repos)
-	invite := &models.InviteCode{ID: uuid.New().String(), Code: uuid.New().String(), CreatedBy: userID, ExpiresAt: time.Now().Add(time.Hour)}
+	invite := &models.InviteCode{ID: uuid.New().String(), Code: uuid.New().String(), CreatedBy: userID, Plan: planPlus, ExpiresAt: time.Now().Add(time.Hour)}
 	if err := repos.InviteCodes.Create(ctx, invite); err != nil {
 		t.Fatal(err)
 	}
@@ -39,6 +39,8 @@ func TestCheckSignUp(t *testing.T) {
 		want       error
 	}{
 		{"open", "", nil},
+		{"open", "wrong", nil},
+		{"open", invite.Code, nil},
 		{"invite", "", apierr.ErrInvalidInvite},
 		{"invite", "wrong", apierr.ErrInvalidInvite},
 		{"invite", invite.Code, nil},
@@ -50,9 +52,12 @@ func TestCheckSignUp(t *testing.T) {
 				t.Fatal(err)
 			}
 			// The admin email must not give admin rights to a later account.
-			first, _, err := s.checkSignUp(ctx, "admin@example.com", tt.code)
+			first, used, err := s.checkSignUp(ctx, "admin@example.com", tt.code)
 			if !errors.Is(err, tt.want) || first {
 				t.Fatalf("first = %v, err = %v, want err %v", first, err, tt.want)
+			}
+			if wantInvite := err == nil && tt.code == invite.Code; (used != nil) != wantInvite {
+				t.Fatalf("invite used = %v, want %v", used != nil, wantInvite)
 			}
 		})
 	}

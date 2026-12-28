@@ -17,6 +17,7 @@ import { Input, Select } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { EmptyState, listClass, PageHeader } from "@/components/ui/page";
+import { isLimitReached, PlanLimitNotice, usePlan } from "@/components/plan";
 import { toast } from "@/components/ui/toaster";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -214,19 +215,22 @@ function BeneficiariesTab({ tabs }: { tabs: React.ReactNode }) {
     queryFn: () => api.listBeneficiaries() as Promise<Beneficiary[]>,
   });
   const beneficiaries = data ?? [];
+  const limitReached = isLimitReached(usePlan()?.limits.max_beneficiaries, beneficiaries.length);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {tabs}
         {!showAdd && beneficiaries.length > 0 && (
-          <Button onClick={() => setShowAdd(true)}>
+          <Button disabled={limitReached} onClick={() => setShowAdd(true)}>
             <Plus className="h-4 w-4" aria-hidden /> {t("beneficiaries.add")}
           </Button>
         )}
       </div>
 
-      {showAdd && (
+      {limitReached && <PlanLimitNotice limit="beneficiaries" />}
+
+      {showAdd && !limitReached && (
         <AddBeneficiaryForm
           onClose={() => setShowAdd(false)}
           onAdded={() => {

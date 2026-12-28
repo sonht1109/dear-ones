@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input, PasswordInput, PasswordStrengthMeter, NumberInput, Select } from "@/components/ui/input";
 import { Notice } from "@/components/ui/notice";
+import { UpgradeRequest, usePlan } from "@/components/plan";
 import { Detail, DetailList, PageHeader, SectionHeading } from "@/components/ui/page";
 import {
   getMEK,
@@ -30,7 +31,7 @@ import {
 } from "@/lib/crypto";
 import type { Argon2Params, Passkey } from "@/types";
 import { toast } from "@/components/ui/toaster";
-import { cn } from "@/lib/utils";
+import { cn, formatBytes } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -561,9 +562,36 @@ function AccountSection() {
         <LanguageSwitcher className="text-sm" />
       </SettingRow>
 
+      <PlanRow />
       <ExportAccountRow />
       <DeleteAccountRow />
     </SettingsGroup>
+  );
+}
+
+function PlanRow() {
+  const t = useTranslations("common.plan");
+  const plan = usePlan();
+  if (!plan?.limited) return null;
+  const { max_vaults, max_beneficiaries, max_file_size_mb, max_storage_mb } = plan.limits;
+  const toSize = (mb: number) => formatBytes(mb * 1024 * 1024);
+  return (
+    <SettingRow
+      title={t("title", { name: t(`names.${plan.plan}`) })}
+      help={
+        <ul>
+          <li>{max_vaults < 0 ? t("vaultsUnlimited") : t("vaults", { count: max_vaults })}</li>
+          <li>{max_beneficiaries < 0 ? t("beneficiariesUnlimited") : t("beneficiaries", { count: max_beneficiaries })}</li>
+          <li>
+            {max_file_size_mb === 0
+              ? t("noFiles")
+              : t("files", { size: toSize(max_file_size_mb), total: toSize(max_storage_mb), used: formatBytes(plan.storage_used_bytes) })}
+          </li>
+        </ul>
+      }
+    >
+      <UpgradeRequest />
+    </SettingRow>
   );
 }
 

@@ -48,8 +48,8 @@ type InviteCodeRepo struct {
 
 func (r *InviteCodeRepo) Create(ctx context.Context, ic *models.InviteCode) error {
 	_, err := r.db.NamedExecContext(ctx, `
-		INSERT INTO invite_codes (id, code, created_by, expires_at)
-		VALUES (:id, :code, :created_by, :expires_at)`, ic)
+		INSERT INTO invite_codes (id, code, created_by, plan, expires_at)
+		VALUES (:id, :code, :created_by, :plan, :expires_at)`, ic)
 	return err
 }
 

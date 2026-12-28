@@ -89,16 +89,40 @@ func (s *FileService) Create(ctx context.Context, userID, vaultID string, sizeBy
 	if sizeBytes < filePartOverhead {
 		return nil, apierr.ErrInvalidInput
 	}
-	limitMB := maxFileSizeMB(ctx, s.repos, s.cfg)
 	parts := (sizeBytes + MaxFilePartBytes - 1) / MaxFilePartBytes
-	if sizeBytes-parts*filePartOverhead > limitMB<<20 {
-		return nil, apierr.New(http.StatusRequestEntityTooLarge, "file_too_large",
-			fmt.Sprintf("The file is larger than the limit of %d MB", limitMB))
+	if err := checkFileSize(sizeBytes, parts, maxFileSizeMB(ctx, s.repos, s.cfg)); err != nil {
+		return nil, err
 	}
 	return s.create(ctx, userID, vaultID, sizeBytes, int(parts))
 }
 
+func checkFileSize(sizeBytes, parts, limitMB int64) error {
+	if sizeBytes-parts*filePartOverhead > limitMB<<20 {
+		return apierr.New(http.StatusRequestEntityTooLarge, "file_too_large",
+			fmt.Sprintf("The file is larger than the limit of %d MB", limitMB))
+	}
+	return nil
+}
+
+// create checks the limits of the plan. Uploads and copies both use it.
 func (s *FileService) create(ctx context.Context, userID, vaultID string, sizeBytes int64, parts int) (*models.VaultFile, error) {
+	limits, err := limitsOf(ctx, s.repos, userID)
+	if err != nil {
+		return nil, err
+	}
+	if limits.MaxFileSizeMB == 0 {
+		return nil, apierr.New(http.StatusForbidden, "plan_no_files", "Your plan does not include files")
+	}
+	if limits.MaxFileSizeMB > 0 {
+		if err := checkFileSize(sizeBytes, int64(parts), limits.MaxFileSizeMB); err != nil {
+			return nil, err
+		}
+	}
+	maxStorage := int64(repository.Unlimited)
+	if limits.MaxStorageMB >= 0 {
+		maxStorage = limits.MaxStorageMB << 20
+	}
+
 	id := uuid.New().String()
 	f := &models.VaultFile{
 		ID:             id,
@@ -109,7 +133,11 @@ func (s *FileService) create(ctx context.Context, userID, vaultID string, sizeBy
 		SizeBytes:      sizeBytes,
 		ChunkCount:     parts,
 	}
-	if err := s.repos.Files.Create(ctx, f); err != nil {
+	err = s.repos.Files.CreateWithinLimit(ctx, f, maxStorage)
+	if errors.Is(err, repository.ErrLimitReached) {
+		return nil, apierr.New(http.StatusForbidden, "plan_limit_storage", "This file does not fit in the storage of your plan")
+	}
+	if err != nil {
 		return nil, apierr.ErrInternal
 	}
 	return f, nil

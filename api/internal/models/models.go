@@ -59,6 +59,9 @@ type User struct {
 	IsActive            bool       `db:"is_active"             json:"is_active"`
 	Timezone            string     `db:"timezone"              json:"timezone"`
 	Language            string     `db:"language"              json:"language"`
+	Plan                string     `db:"plan"                  json:"plan"`
+	PlanRequestedAt     NullTime   `db:"plan_requested_at"     json:"plan_requested_at"`
+	PlanRequestNote     string     `db:"plan_request_note"     json:"plan_request_note"`
 	FailedLoginAttempts int        `db:"failed_login_attempts" json:"-"`
 	LockedUntil         NullTime   `db:"locked_until"          json:"-"`
 	LastLoginAt         NullTime   `db:"last_login_at"         json:"last_login_at,omitempty"`
@@ -288,6 +291,7 @@ type InviteCode struct {
 	ID        string     `db:"id"         json:"id"`
 	Code      string     `db:"code"       json:"code"`
 	CreatedBy string     `db:"created_by" json:"created_by"`
+	Plan      string     `db:"plan"       json:"plan"`
 	UsedBy    NullString `db:"used_by"    json:"used_by,omitempty"`
 	ExpiresAt time.Time  `db:"expires_at" json:"expires_at"`
 	UsedAt    NullTime   `db:"used_at"    json:"used_at,omitempty"`

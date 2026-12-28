@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, FileIcon, Paperclip, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { PlanLimitNotice, usePlan } from "@/components/plan";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { api } from "@/lib/api";
@@ -31,6 +32,7 @@ interface AttachmentsFieldProps {
 /** Uploads files when the user selects them. The server deletes them later if the entry is not saved. */
 export function AttachmentsField({ vaultId, cek, value, onChange, onBusyChange }: AttachmentsFieldProps) {
   const t = useTranslations("common.files");
+  const noFiles = usePlan()?.limits.max_file_size_mb === 0;
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -104,28 +106,34 @@ export function AttachmentsField({ vaultId, cek, value, onChange, onBusyChange }
           )}
         </div>
       ))}
-      <button
-        type="button"
-        className={cn(
-          "flex w-full items-center justify-center gap-2 rounded-md border border-dashed px-3 py-4 text-sm font-medium text-text-secondary transition-colors",
-          dragging ? "border-primary bg-primary-50" : "border-text-muted hover:border-primary hover:text-text-primary"
-        )}
-        onClick={() => inputRef.current?.click()}
-        onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(e) => { e.preventDefault(); setDragging(false); void addFiles(e.dataTransfer.files); }}
-      >
-        <Paperclip className="h-4 w-4" /> {t("addOrDrop")}
-      </button>
-      <input
-        ref={inputRef}
-        type="file"
-        multiple
-        className="hidden"
-        aria-label={t("add")}
-        onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }}
-      />
-      <p className="text-sm text-text-muted">{t("encrypted")}</p>
+      {noFiles ? (
+        <PlanLimitNotice limit="files" />
+      ) : (
+        <>
+          <button
+            type="button"
+            className={cn(
+              "flex w-full items-center justify-center gap-2 rounded-md border border-dashed px-3 py-4 text-sm font-medium text-text-secondary transition-colors",
+              dragging ? "border-primary bg-primary-50" : "border-text-muted hover:border-primary hover:text-text-primary"
+            )}
+            onClick={() => inputRef.current?.click()}
+            onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => { e.preventDefault(); setDragging(false); void addFiles(e.dataTransfer.files); }}
+          >
+            <Paperclip className="h-4 w-4" /> {t("addOrDrop")}
+          </button>
+          <input
+            ref={inputRef}
+            type="file"
+            multiple
+            className="hidden"
+            aria-label={t("add")}
+            onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }}
+          />
+          <p className="text-sm text-text-muted">{t("encrypted")}</p>
+        </>
+      )}
     </div>
   );
 }

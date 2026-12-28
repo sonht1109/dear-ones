@@ -25,7 +25,8 @@
       "role": "Vai trò",
       "vaults": "Két",
       "storage": "Dung lượng",
-      "lastLogin": "Đăng nhập lần cuối"
+      "lastLogin": "Đăng nhập lần cuối",
+      "plan": "Gói"
     },
     "active": "Đang hoạt động",
     "disabled": "Đã vô hiệu hóa",
@@ -42,7 +43,16 @@
     "sessionsRevoked": "Đã thu hồi các phiên đăng nhập",
     "deletedToast": "Đã xóa người dùng",
     "promotedToast": "Đã cấp quyền quản trị viên cho người dùng",
-    "demotedToast": "Đã chuyển quản trị viên thành người dùng thường"
+    "demotedToast": "Đã chuyển quản trị viên thành người dùng thường",
+    "requestedPlus": "Yêu cầu nâng cấp",
+    "approve": "Chấp nhận",
+    "decline": "Từ chối",
+    "setPlus": "Chuyển sang gói Plus",
+    "setFree": "Chuyển sang gói Miễn phí",
+    "confirmSetFree": "Chuyển {email} sang gói Miễn phí? Họ giữ lại mọi thứ đã lưu, nhưng không thể thêm quá giới hạn của gói.",
+    "planToast": "Đã đổi gói",
+    "approvedToast": "Đã chấp nhận yêu cầu",
+    "declinedToast": "Đã từ chối yêu cầu"
   },
   "invites": {
     "title": "Mã mời",
@@ -55,7 +65,8 @@
     "revokedToast": "Đã thu hồi mã mời",
     "sentToast": "Đã gửi email mời",
     "sendFailed": "Không gửi được",
-    "send": "Gửi"
+    "send": "Gửi",
+    "plan": "Gói của người dùng mới"
   },
   "config": {
     "title": "Cấu hình hệ thống",
@@ -117,7 +128,13 @@
     "from": "Người gửi",
     "noOverrides": "Chưa có cài đặt riêng — email được gửi bằng thông tin SMTP trong các biến môi trường (DO_SMTP_HOST, DO_SMTP_PORT, DO_SMTP_USER, v.v.).",
     "testSmtpLabel": "Kiểm tra SMTP — gửi email thử đến",
-    "sendTest": "Gửi thử"
+    "sendTest": "Gửi thử",
+    "plans": "Giới hạn theo gói",
+    "plansOffOption": "Tắt — mọi người dùng đều thêm được mọi thứ",
+    "plansOnOption": "Bật — gói Miễn phí có giới hạn",
+    "plansHint": "Quản trị viên không bị giới hạn. Người dùng mới nhận gói Miễn phí, nếu mã mời không cho gói khác.",
+    "plansOff": "Tắt",
+    "plansOn": "Bật"
   },
   "branding": {
     "title": "Thương hiệu",

@@ -88,5 +88,31 @@
     "hint": "Gợi ý (không bắt buộc)",
     "hintPlaceholder": "ví dụ: Khóa nằm trong phong bì xanh ở ngăn bàn",
     "hintHelp": "Chỉ dành cho người này và két này. Gợi ý không được mã hóa, vì vậy đừng viết khóa ở đây."
+  },
+  "plan": {
+    "title": "Gói: {name}",
+    "names": {
+      "free": "Miễn phí",
+      "plus": "Plus"
+    },
+    "vaults": "{count} két",
+    "vaultsUnlimited": "Không giới hạn số két",
+    "beneficiaries": "{count} người nhận",
+    "beneficiariesUnlimited": "Không giới hạn số người nhận",
+    "noFiles": "Không có tệp",
+    "files": "Mỗi tệp tối đa {size}, tổng cộng {total} (đã dùng {used})",
+    "request": "Yêu cầu nâng cấp",
+    "requested": "Bạn đã yêu cầu nâng cấp ngày {date}. Bạn sẽ nhận được email khi quản trị viên trả lời.",
+    "note": "Ghi chú cho quản trị viên (không bắt buộc)",
+    "notePlaceholder": "ví dụ: Tôi cần thêm một két cho bố mẹ",
+    "send": "Gửi yêu cầu",
+    "requestSent": "Đã gửi yêu cầu",
+    "requestFailed": "Không gửi được yêu cầu",
+    "reached": {
+      "vaults": "Bạn đã đạt số két tối đa của gói",
+      "beneficiaries": "Bạn đã đạt số người nhận tối đa của gói",
+      "files": "Gói của bạn không cho phép thêm tệp mới",
+      "keep": "Mọi thứ bạn đã lưu vẫn được giữ, và việc chuyển giao vẫn hoạt động."
+    }
   }
 }

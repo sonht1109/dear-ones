@@ -16,6 +16,24 @@ The admin can also change the mode in the admin panel. After a restart, the valu
 
 The first account is always possible, and it becomes the admin. If `DO_ADMIN_EMAIL` is set, the first account must use that address.
 
+## Plans
+
+The admin can set limits for users in the admin panel, under **System Configuration**. The setting **Plan limits** is off by default.
+
+| | Free | Plus |
+|---|---|---|
+| Vaults | 1 | No limit |
+| Beneficiaries | 1 | No limit |
+| Files | None | 100 MB for each file, 5 GB in total |
+
+- The admin selects a plan for each new invite code. Without an invite code, a new user gets the Free plan.
+- A user on the Free plan can ask for an upgrade. The admins get an email, and approve or decline the request in the user list.
+- Admins have no plan limits. The limit for one file from `DO_MAX_FILE_SIZE_MB` or the admin panel applies to all users.
+- Accounts that were made while the limits were off have the Plus plan.
+- A smaller plan stops only new items. The user keeps all vaults, beneficiaries and files, and the delivery still works.
+
+The limits of each plan are in `api/internal/services/plans.go`.
+
 ## Database
 
 These values set up the PostgreSQL container. The app uses the same values to connect.

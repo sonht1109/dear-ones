@@ -53,6 +53,10 @@ func (s *VaultService) Create(ctx context.Context, input CreateVaultInput) (*mod
 	if input.CEKEnvelope == "" {
 		return nil, apierr.New(400, "missing_cek", "CEK envelope is required")
 	}
+	limits, err := limitsOf(ctx, s.repos, input.UserID)
+	if err != nil {
+		return nil, err
+	}
 
 	cascadeDefault := 14
 	if v, err := s.repos.SystemConfig.Get(ctx, "cascade_window_default"); err == nil && v != "" {
@@ -83,7 +87,11 @@ func (s *VaultService) Create(ctx context.Context, input CreateVaultInput) (*mod
 		vault.DeliveryMessageEnc.Valid = true
 	}
 
-	if err := s.repos.Vaults.Create(ctx, vault); err != nil {
+	err = s.repos.Vaults.CreateWithinLimit(ctx, vault, limits.MaxVaults)
+	if errors.Is(err, repository.ErrLimitReached) {
+		return nil, apierr.New(http.StatusForbidden, "plan_limit_vaults", "You reached the vault limit of your plan")
+	}
+	if err != nil {
 		return nil, apierr.ErrInternal
 	}
 	return vault, nil
@@ -384,6 +392,10 @@ type UpdateBeneficiaryInput struct {
 }
 
 func (s *BeneficiaryService) Create(ctx context.Context, userID string, input CreateBeneficiaryInput) (*models.Beneficiary, error) {
+	limits, err := limitsOf(ctx, s.repos, userID)
+	if err != nil {
+		return nil, err
+	}
 	ownerName, ownerLanguage := s.owner(ctx, userID)
 	b := &models.Beneficiary{
 		ID:                 uuid.New().String(),
@@ -412,7 +424,11 @@ func (s *BeneficiaryService) Create(ctx context.Context, userID string, input Cr
 	if err != nil {
 		return nil, apierr.ErrInternal
 	}
-	if err := s.repos.Beneficiaries.Create(ctx, b); err != nil {
+	err = s.repos.Beneficiaries.CreateWithinLimit(ctx, b, limits.MaxBeneficiaries)
+	if errors.Is(err, repository.ErrLimitReached) {
+		return nil, apierr.New(http.StatusForbidden, "plan_limit_beneficiaries", "You reached the beneficiary limit of your plan")
+	}
+	if err != nil {
 		return nil, apierr.ErrInternal
 	}
 	s.sendInvitation(ctx, b, ownerName, confirmURL)

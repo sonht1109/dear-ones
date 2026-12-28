@@ -31,8 +31,8 @@ func templateValues(source string) map[string][]string {
 func TestEmailTemplatesInAllLanguages(t *testing.T) {
 	email := NewEmailService(&config.Config{}, nil)
 	english := templateValues(emailTemplates)
-	if len(english) != 50 {
-		t.Fatalf("got %d templates, want 50: update this test if you add or remove an email", len(english))
+	if len(english) != 56 {
+		t.Fatalf("got %d templates, want 56: update this test if you add or remove an email", len(english))
 	}
 	vietnamese := templateValues(emailTemplatesVI)
 	for name, want := range english {

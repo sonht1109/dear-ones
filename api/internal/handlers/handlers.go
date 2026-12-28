@@ -34,7 +34,7 @@ func New(cfg *config.Config, svcs *services.Services) *Handlers {
 		Files:           &FilesHandler{svc: svcs.Files, vaultSvc: svcs.Vaults},
 		Portal:          &PortalHandler{cfg: cfg, svcs: svcs},
 		BeneficiaryAccess:   &BeneficiaryAccessHandler{svcs: svcs},
-		Admin:           &AdminHandler{svc: svcs.Admin},
+		Admin:           &AdminHandler{svc: svcs.Admin, plans: svcs.Plans},
 		Health:          &HealthHandler{},
 		Passkeys:        &PasskeysHandler{cfg: cfg, waSvc: svcs.WebAuthn, authSvc: svcs.Auth},
 	}

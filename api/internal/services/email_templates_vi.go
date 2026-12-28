@@ -249,6 +249,46 @@ const emailTemplatesVI = `
 {{template "bottom"}}
 {{end}}
 
+{{define "plan_request_subject"}}Yêu cầu nâng cấp mới — {{index . "app_name"}}{{end}}
+{{define "plan_request_body"}}
+{{template "top_calm" .}}
+  <h1 style="color:#12211A;font-size:24px;font-weight:700;line-height:1.3;margin:0 0 16px;">Yêu cầu nâng cấp mới</h1>
+  <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">Một người dùng muốn dùng gói Plus. Bạn có thể chấp nhận hoặc từ chối yêu cầu trong trang quản trị.</p>
+  <table style="width:100%;margin:24px 0;border-collapse:collapse;">
+    <tr><td style="padding:8px 12px 8px 0;color:#586960;font-size:14px;vertical-align:top;width:80px;">Tên</td><td style="padding:8px 0;color:#12211A;font-size:16px;">{{index . "name"}}</td></tr>
+    <tr><td style="padding:8px 12px 8px 0;color:#586960;font-size:14px;vertical-align:top;">Email</td><td style="padding:8px 0;color:#12211A;font-size:16px;">{{index . "email"}}</td></tr>
+    <tr><td style="padding:8px 12px 8px 0;color:#586960;font-size:14px;vertical-align:top;">Ghi chú</td><td style="padding:8px 0;color:#12211A;font-size:16px;">{{index . "message"}}</td></tr>
+  </table>
+  <div style="margin:28px 0;">
+    <a href="{{index . "admin_url"}}" style="background:#0F6B43;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:16px;font-weight:600;display:inline-block;">Mở trang quản trị</a>
+  </div>
+{{template "bottom"}}
+{{end}}
+
+{{define "plan_approved_subject"}}Bạn đã có gói Plus — {{index . "app_name"}}{{end}}
+{{define "plan_approved_body"}}
+{{template "top_calm" .}}
+  <h1 style="color:#12211A;font-size:24px;font-weight:700;line-height:1.3;margin:0 0 16px;">Bạn đã có gói Plus</h1>
+  <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">Chào {{index . "display_name"}},</p>
+  <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">Quản trị viên đã chấp nhận yêu cầu của bạn. Giờ bạn có thể thêm két, thêm người nhận và tải tệp lên.</p>
+  <div style="margin:28px 0;">
+    <a href="{{index . "vaults_url"}}" style="background:#0F6B43;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:16px;font-weight:600;display:inline-block;">Mở két của tôi</a>
+  </div>
+{{template "bottom"}}
+{{end}}
+
+{{define "plan_declined_subject"}}Yêu cầu nâng cấp của bạn — {{index . "app_name"}}{{end}}
+{{define "plan_declined_body"}}
+{{template "top_calm" .}}
+  <h1 style="color:#12211A;font-size:24px;font-weight:700;line-height:1.3;margin:0 0 16px;">Gói của bạn không thay đổi</h1>
+  <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">Chào {{index . "display_name"}},</p>
+  <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">Quản trị viên chưa chấp nhận yêu cầu dùng gói Plus của bạn. Các két của bạn vẫn giữ nguyên và việc chuyển giao vẫn hoạt động.</p>
+  <div style="margin:28px 0;">
+    <a href="{{index . "vaults_url"}}" style="background:#0F6B43;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:16px;font-weight:600;display:inline-block;">Mở két của tôi</a>
+  </div>
+{{template "bottom"}}
+{{end}}
+
 {{define "test_email_subject"}}Email thử — {{index . "app_name"}}{{end}}
 {{define "test_email_body"}}
 {{template "top_calm" .}}

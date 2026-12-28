@@ -36,6 +36,7 @@ type Services struct {
 	Admin         *AdminService
 	Files         *FileService
 	WebAuthn      *WebAuthnService
+	Plans         *PlanService
 }
 
 func New(cfg *config.Config, repos *repository.Repos) (*Services, error) {
@@ -61,5 +62,6 @@ func New(cfg *config.Config, repos *repository.Repos) (*Services, error) {
 		Admin:         &AdminService{cfg: cfg, repos: repos, email: email},
 		Files:         &FileService{cfg: cfg, repos: repos},
 		WebAuthn:      webAuthn,
+		Plans:         &PlanService{cfg: cfg, repos: repos, email: email},
 	}, nil
 }
