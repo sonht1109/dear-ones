@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Select } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { LANGUAGE_NAMES, LANGUAGES, type Language } from "@/i18n/config";
-import { useLanguage } from "@/i18n/use-language";
+import { useLanguage, useLanguageAccount } from "@/i18n/use-language";
 import { api, APIError } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth";
@@ -13,7 +13,7 @@ import { useAuthStore } from "@/store/auth";
 export function LanguageSwitcher({ className }: { className?: string }) {
   const t = useTranslations("common");
   const [language, setLanguage] = useLanguage();
-  const user = useAuthStore((s) => s.user);
+  const user = useLanguageAccount();
   const [saving, setSaving] = useState(false);
 
   async function change(next: Language) {

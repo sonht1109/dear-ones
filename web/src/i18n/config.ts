@@ -12,6 +12,11 @@ export function isLanguage(value: unknown): value is Language {
   return LANGUAGES.includes(value as Language);
 }
 
+/** Pages from emails to recipients and trusted contacts. The browser can have the login of another person, such as the owner. */
+export function isRecipientPage(path: string): boolean {
+  return /^\/(portal|access|abort)(\/|$)/.test(path);
+}
+
 /** Prefers the saved choice, then the languages of the browser. */
 export function pickLanguage(saved: string | undefined, acceptLanguage: string | null): Language {
   if (isLanguage(saved)) return saved;

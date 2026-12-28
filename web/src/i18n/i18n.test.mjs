@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { ENTRY_FIELDS } from "../lib/entry-fields.ts";
-import { pickLanguage } from "./config.ts";
+import { isRecipientPage, pickLanguage } from "./config.ts";
 import { ERRORS_VI } from "./errors.ts";
 
 const locales = new URL("../../locales/", import.meta.url);
@@ -63,4 +63,9 @@ test("the saved language has priority over the browser", () => {
   assert.equal(pickLanguage(undefined, "vi-VN,vi;q=0.9,en;q=0.8"), "vi");
   assert.equal(pickLanguage("xx", "fr-FR,en;q=0.8"), "en");
   assert.equal(pickLanguage(undefined, null), "en");
+});
+
+test("the account language does not change the pages of recipients", () => {
+  for (const path of ["/portal/abc", "/access", "/access/confirm", "/abort"]) assert.equal(isRecipientPage(path), true, path);
+  for (const path of ["/", "/login", "/dashboard", "/checkin", "/vaults/portal", "/accessible"]) assert.equal(isRecipientPage(path), false, path);
 });
