@@ -129,6 +129,9 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
   ({ suggestions = [], label, hint, error, id, className, ...props }, ref) => {
     const [open, setOpen] = React.useState(false);
     const wrapperRef = React.useRef<HTMLDivElement>(null);
+    const inputRef = React.useRef<HTMLInputElement>(null);
+    // The parent can pass a function ref, which has no `current` value.
+    React.useImperativeHandle(ref, () => inputRef.current as HTMLInputElement);
     const inputId = id ?? label?.toLowerCase().replace(/\s+/g, "-");
 
     React.useEffect(() => {
@@ -143,7 +146,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
     }, [open]);
 
     const handleSelect = (value: number) => {
-      const input = (ref as React.RefObject<HTMLInputElement>)?.current;
+      const input = inputRef.current;
       if (input) {
         const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
         setter?.call(input, String(value));
@@ -166,7 +169,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
             inputMode="numeric"
             pattern="[0-9]*"
             id={inputId}
-            ref={ref}
+            ref={inputRef}
             className={cn(
               "flex h-10 w-full rounded-md border border-border bg-surface px-3 py-2",
               suggestions.length > 0 && "pr-8",
