@@ -1,3 +1,0 @@
-#!/command/with-contenv sh
-cd /app/web
-exec su-exec dearones node --require ./client-ip.cjs server.js
