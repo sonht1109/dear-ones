@@ -1,0 +1,18 @@
+{
+  "dashboard": "Dashboard",
+  "vaults": "Vaults",
+  "contacts": "Contacts",
+  "settings": "Settings",
+  "admin": "Admin Panel",
+  "mainNavigation": "Main navigation",
+  "mobileNavigation": "Mobile navigation",
+  "appearance": "Appearance",
+  "theme": {
+    "light": "light",
+    "system": "system",
+    "dark": "dark"
+  },
+  "signOut": "Sign out",
+  "more": "More",
+  "moreOptions": "More options"
+}

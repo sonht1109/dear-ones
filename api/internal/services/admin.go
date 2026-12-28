@@ -183,7 +183,7 @@ func (s *AdminService) RetryEmail(ctx context.Context, emailID string) error {
 	// Re-send asynchronously
 	go func() {
 		ctx2 := context.Background()
-		if sendErr := s.email.Send(e.ToEmail, e.TemplateName, nil); sendErr != nil {
+		if sendErr := s.email.Send(e.ToEmail, defaultLanguage, e.TemplateName, nil); sendErr != nil {
 			s.repos.EmailQueue.UpdateStatus(ctx2, emailID, "failed", sendErr.Error()) //nolint:errcheck
 		} else {
 			s.repos.EmailQueue.UpdateStatus(ctx2, emailID, "sent", "") //nolint:errcheck
@@ -202,7 +202,7 @@ func (s *AdminService) DeleteInvite(ctx context.Context, id string) error {
 	return s.repos.InviteCodes.Delete(ctx, id)
 }
 
-func (s *AdminService) SendInviteEmail(ctx context.Context, id, toEmail string) error {
+func (s *AdminService) SendInviteEmail(ctx context.Context, id, toEmail, lang string) error {
 	ic, err := s.repos.InviteCodes.GetByID(ctx, id)
 	if err != nil || ic == nil {
 		return apierr.ErrNotFound
@@ -211,11 +211,11 @@ func (s *AdminService) SendInviteEmail(ctx context.Context, id, toEmail string) 
 		return apierr.New(http.StatusBadRequest, "invite_already_used", "This invite code has already been used")
 	}
 	registerURL := fmt.Sprintf("%s/register?code=%s", s.cfg.BaseURL, ic.Code)
-	return s.email.Send(toEmail, "invite_code", map[string]string{
+	return s.email.Send(toEmail, lang, "invite_code", map[string]string{
 		"app_name":     resolveAppName(ctx, s.repos, s.cfg),
 		"invite_code":  ic.Code,
 		"register_url": registerURL,
-		"expires_at":   ic.ExpiresAt.Format("January 2, 2006"),
+		"expires_at":   formatDate(lang, ic.ExpiresAt),
 	})
 }
 
@@ -313,7 +313,7 @@ func (s *AdminService) SubmitAccessRequest(ctx context.Context, name, email, mes
 	}
 	if admins, err := s.repos.Users.ListAdmins(ctx); err == nil {
 		for _, admin := range admins {
-			s.email.SendAsync(ctx, admin.Email, "access_request", data)
+			s.email.SendAsync(ctx, admin.Email, admin.Language, "access_request", data)
 		}
 	}
 	return nil
@@ -335,8 +335,8 @@ func (s *AdminService) SetConfig(ctx context.Context, key, value string) error {
 
 // ─── SMTP Test ────────────────────────────────────────────────────────────────
 
-func (s *AdminService) TestSMTP(ctx context.Context, toEmail string) error {
-	err := s.email.Send(toEmail, "test_email", map[string]string{
+func (s *AdminService) TestSMTP(ctx context.Context, toEmail, lang string) error {
+	err := s.email.Send(toEmail, lang, "test_email", map[string]string{
 		"app_name": resolveAppName(ctx, s.repos, s.cfg),
 	})
 	if err != nil {

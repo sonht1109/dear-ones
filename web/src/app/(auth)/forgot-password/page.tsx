@@ -1,22 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useTranslations } from "next-intl";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, APIError } from "@/lib/api";
 import { CheckCircle2 } from "lucide-react";
 
-const schema = z.object({
-  email: z.string().email("Please enter a valid email address"),
+const makeSchema = (badEmail: string) => z.object({
+  email: z.string().email(badEmail),
 });
 
-type Form = z.infer<typeof schema>;
+type Form = z.infer<ReturnType<typeof makeSchema>>;
 
 export default function ForgotPasswordPage() {
+  const t = useTranslations("auth");
+  const tc = useTranslations("common");
+  const schema = useMemo(() => makeSchema(tc("invalidEmail")), [tc]);
   const [sent, setSent] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -44,13 +48,13 @@ export default function ForgotPasswordPage() {
           <CheckCircle2 className="h-6 w-6 text-success-700" />
         </div>
         <div>
-          <h1 className="text-xl font-semibold text-text-primary">Check your email</h1>
+          <h1 className="text-xl font-semibold text-text-primary">{t("checkEmail")}</h1>
           <p className="text-sm text-text-secondary mt-2">
-            If an account exists with that address, we&apos;ve sent a reset link. It expires in 1 hour.
+            {t("forgot.sentText")}
           </p>
         </div>
         <Link href="/login" className="text-sm text-primary hover:underline block">
-          Back to sign in
+          {tc("backToSignIn")}
         </Link>
       </div>
     );
@@ -58,40 +62,39 @@ export default function ForgotPasswordPage() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold text-text-primary mb-1">Forgot your password?</h1>
+      <h1 className="text-xl font-semibold text-text-primary mb-1">{t("forgot.title")}</h1>
       <p className="text-sm text-text-secondary mb-6">
-        Enter your email and we&apos;ll send you a reset link.
+        {t("forgot.intro")}
       </p>
 
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
         <Input
-          label="Email address"
+          label={tc("emailAddress")}
           type="email"
           autoComplete="email"
           error={errors.email?.message}
           {...register("email")}
         />
         <Button type="submit" loading={isLoading} className="w-full">
-          Send reset link
+          {t("forgot.send")}
         </Button>
       </form>
 
       <p className="mt-5 text-center text-sm text-text-secondary">
-        Remember it?{" "}
-        <Link href="/login" className="text-primary font-medium hover:underline">
-          Sign in
-        </Link>
+        {t.rich("forgot.remember", {
+          link: (c) => <Link href="/login" className="text-primary font-medium hover:underline">{c}</Link>,
+        })}
       </p>
 
       <div className="mt-6 pt-5 border-t border-border">
         <p className="text-center text-sm text-text-secondary">
-          Have your 24-word recovery key?
+          {t("forgot.haveKey")}
         </p>
         <Link
           href="/recover"
           className="block w-full text-center text-sm text-primary font-medium hover:underline mt-1"
         >
-          Recover account with recovery key
+          {t("forgot.recover")}
         </Link>
       </div>
     </>

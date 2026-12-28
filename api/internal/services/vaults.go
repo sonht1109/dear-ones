@@ -367,17 +367,20 @@ type CreateBeneficiaryInput struct {
 	Relationship       string
 	VerificationMethod string
 	PhotoData          string
+	Language           string // empty means the language of the owner
 }
 
 type UpdateBeneficiaryInput struct {
-	Name           string
-	Email          string
-	Phone          string
-	Relationship   string
-	PhotoData      string
+	Name         string
+	Email        string
+	Phone        string
+	Relationship string
+	PhotoData    string
+	Language     string // empty means no change
 }
 
 func (s *BeneficiaryService) Create(ctx context.Context, userID string, input CreateBeneficiaryInput) (*models.Beneficiary, error) {
+	ownerName, ownerLanguage := s.owner(ctx, userID)
 	b := &models.Beneficiary{
 		ID:                 uuid.New().String(),
 		UserID:             userID,
@@ -385,6 +388,7 @@ func (s *BeneficiaryService) Create(ctx context.Context, userID string, input Cr
 		Email:              input.Email,
 		IsActive:           true,
 		VerificationMethod: orDefault(input.VerificationMethod, "both"),
+		Language:           languageOr(input.Language, ownerLanguage),
 	}
 	if input.Phone != "" {
 		b.Phone.String = input.Phone
@@ -403,19 +407,22 @@ func (s *BeneficiaryService) Create(ctx context.Context, userID string, input Cr
 		return nil, apierr.ErrInternal
 	}
 
-	owner, _ := s.repos.Users.GetByID(ctx, userID)
-	ownerName := "Someone"
-	if owner != nil {
-		ownerName = owner.DisplayName
-	}
-
-	s.email.SendAsync(ctx, b.Email, "beneficiary_added", map[string]string{
+	s.email.SendAsync(ctx, b.Email, b.Language, "beneficiary_added", map[string]string{
 		"beneficiary_name": b.Name,
 		"owner_name":       ownerName,
-		"app_name": resolveAppName(ctx, s.repos, s.cfg),
+		"app_name":         resolveAppName(ctx, s.repos, s.cfg),
 	})
 
 	return b, nil
+}
+
+// owner returns the name and the language of the owner for emails to other people.
+func (s *BeneficiaryService) owner(ctx context.Context, userID string) (name, language string) {
+	owner, err := s.repos.Users.GetByID(ctx, userID)
+	if err != nil || owner == nil {
+		return "Someone", defaultLanguage
+	}
+	return owner.DisplayName, owner.Language
 }
 
 func (s *BeneficiaryService) List(ctx context.Context, userID string) ([]*models.Beneficiary, error) {
@@ -456,15 +463,12 @@ func (s *BeneficiaryService) Update(ctx context.Context, id, userID string, inpu
 	if input.Name != "" {
 		b.Name = input.Name
 	}
+	b.Language = languageOr(input.Language, b.Language)
 	if input.Email != "" && input.Email != b.Email {
 		b.Email = input.Email
 
-		owner, _ := s.repos.Users.GetByID(ctx, userID)
-		ownerName := "Someone"
-		if owner != nil {
-			ownerName = owner.DisplayName
-		}
-		s.email.SendAsync(ctx, b.Email, "beneficiary_added", map[string]string{
+		ownerName, _ := s.owner(ctx, userID)
+		s.email.SendAsync(ctx, b.Email, b.Language, "beneficiary_added", map[string]string{
 			"beneficiary_name": b.Name,
 			"owner_name":       ownerName,
 			"app_name":         resolveAppName(ctx, s.repos, s.cfg),
@@ -492,6 +496,7 @@ type TrustedContactInput struct {
 	PhotoData            string
 	NotifyOnFinalWarning bool
 	CanAbort             bool
+	Language             string // empty means the language of the owner, or no change
 }
 
 func (s *BeneficiaryService) ListTrustedContacts(ctx context.Context, userID string) ([]*models.TrustedContact, error) {
@@ -503,6 +508,7 @@ func (s *BeneficiaryService) ListTrustedContacts(ctx context.Context, userID str
 }
 
 func (s *BeneficiaryService) CreateTrustedContact(ctx context.Context, userID string, input TrustedContactInput) (*models.TrustedContact, error) {
+	_, ownerLanguage := s.owner(ctx, userID)
 	tc := &models.TrustedContact{
 		ID:                   uuid.New().String(),
 		UserID:               userID,
@@ -510,6 +516,7 @@ func (s *BeneficiaryService) CreateTrustedContact(ctx context.Context, userID st
 		Email:                input.Email,
 		NotifyOnFinalWarning: input.NotifyOnFinalWarning,
 		CanAbort:             input.CanAbort,
+		Language:             languageOr(input.Language, ownerLanguage),
 	}
 	if input.Phone != "" {
 		tc.Phone = models.NullString{NullString: sql.NullString{String: input.Phone, Valid: true}}
@@ -535,6 +542,7 @@ func (s *BeneficiaryService) UpdateTrustedContact(ctx context.Context, id, userI
 	tc.Email = input.Email
 	tc.NotifyOnFinalWarning = input.NotifyOnFinalWarning
 	tc.CanAbort = input.CanAbort
+	tc.Language = languageOr(input.Language, tc.Language)
 	if input.Phone != "" {
 		tc.Phone = models.NullString{NullString: sql.NullString{String: input.Phone, Valid: true}}
 	} else {
@@ -590,17 +598,11 @@ func (s *BeneficiaryService) ResendConfirmation(ctx context.Context, id, userID 
 		return apierr.ErrNotFound
 	}
 
-	owner, _ := s.repos.Users.GetByID(ctx, userID)
-	ownerName := "Someone"
-	if owner != nil {
-		ownerName = owner.DisplayName
-	}
-
-	s.email.SendAsync(ctx, b.Email, "beneficiary_added", map[string]string{
+	ownerName, _ := s.owner(ctx, userID)
+	s.email.SendAsync(ctx, b.Email, b.Language, "beneficiary_added", map[string]string{
 		"beneficiary_name": b.Name,
 		"owner_name":       ownerName,
-		"app_name": resolveAppName(ctx, s.repos, s.cfg),
+		"app_name":         resolveAppName(ctx, s.repos, s.cfg),
 	})
 	return nil
 }
-

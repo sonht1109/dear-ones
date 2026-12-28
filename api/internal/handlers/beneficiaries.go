@@ -33,6 +33,7 @@ func (h *BeneficiariesHandler) Create(w http.ResponseWriter, r *http.Request) {
 		Relationship       string `json:"relationship"`
 		VerificationMethod string `json:"verification_method"`
 		PhotoData          string `json:"photo_data"`
+		Language           string `json:"language"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respond.Error(w, apierr.ErrInvalidInput)
@@ -52,6 +53,7 @@ func (h *BeneficiariesHandler) Create(w http.ResponseWriter, r *http.Request) {
 		Relationship:       req.Relationship,
 		VerificationMethod: req.VerificationMethod,
 		PhotoData:          req.PhotoData,
+		Language:           req.Language,
 	})
 	if err != nil {
 		respond.Error(w, err)
@@ -77,11 +79,12 @@ func (h *BeneficiariesHandler) Update(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "beneficiaryID")
 
 	var req struct {
-		Name           string `json:"name"`
-		Email          string `json:"email"`
-		Phone          string `json:"phone"`
-		Relationship   string `json:"relationship"`
-		PhotoData      string `json:"photo_data"`
+		Name         string `json:"name"`
+		Email        string `json:"email"`
+		Phone        string `json:"phone"`
+		Relationship string `json:"relationship"`
+		PhotoData    string `json:"photo_data"`
+		Language     string `json:"language"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respond.Error(w, apierr.ErrInvalidInput)
@@ -89,11 +92,12 @@ func (h *BeneficiariesHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	b, err := h.svc.Update(r.Context(), id, userID, services.UpdateBeneficiaryInput{
-		Name:           req.Name,
-		Email:          req.Email,
-		Phone:          req.Phone,
-		Relationship:   req.Relationship,
-		PhotoData:      req.PhotoData,
+		Name:         req.Name,
+		Email:        req.Email,
+		Phone:        req.Phone,
+		Relationship: req.Relationship,
+		PhotoData:    req.PhotoData,
+		Language:     req.Language,
 	})
 	if err != nil {
 		respond.Error(w, err)
@@ -241,12 +245,13 @@ func (h *TrustedContactsHandler) Create(w http.ResponseWriter, r *http.Request) 
 	userID := middleware.UserIDFromContext(r.Context())
 
 	var req struct {
-		Name                  string `json:"name"`
-		Email                 string `json:"email"`
-		Phone                 string `json:"phone"`
-		PhotoData             string `json:"photo_data"`
-		NotifyOnFinalWarning  bool   `json:"notify_on_final_warning"`
-		CanAbort              bool   `json:"can_abort"`
+		Name                 string `json:"name"`
+		Email                string `json:"email"`
+		Phone                string `json:"phone"`
+		PhotoData            string `json:"photo_data"`
+		Language             string `json:"language"`
+		NotifyOnFinalWarning bool   `json:"notify_on_final_warning"`
+		CanAbort             bool   `json:"can_abort"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respond.Error(w, apierr.ErrInvalidInput)
@@ -262,6 +267,7 @@ func (h *TrustedContactsHandler) Create(w http.ResponseWriter, r *http.Request) 
 		Email:                req.Email,
 		Phone:                req.Phone,
 		PhotoData:            req.PhotoData,
+		Language:             req.Language,
 		NotifyOnFinalWarning: req.NotifyOnFinalWarning,
 		CanAbort:             req.CanAbort,
 	})
@@ -277,12 +283,13 @@ func (h *TrustedContactsHandler) Update(w http.ResponseWriter, r *http.Request) 
 	id := chi.URLParam(r, "contactID")
 
 	var req struct {
-		Name                  string `json:"name"`
-		Email                 string `json:"email"`
-		Phone                 string `json:"phone"`
-		PhotoData             string `json:"photo_data"`
-		NotifyOnFinalWarning  bool   `json:"notify_on_final_warning"`
-		CanAbort              bool   `json:"can_abort"`
+		Name                 string `json:"name"`
+		Email                string `json:"email"`
+		Phone                string `json:"phone"`
+		PhotoData            string `json:"photo_data"`
+		Language             string `json:"language"`
+		NotifyOnFinalWarning bool   `json:"notify_on_final_warning"`
+		CanAbort             bool   `json:"can_abort"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respond.Error(w, apierr.ErrInvalidInput)
@@ -294,6 +301,7 @@ func (h *TrustedContactsHandler) Update(w http.ResponseWriter, r *http.Request) 
 		Email:                req.Email,
 		Phone:                req.Phone,
 		PhotoData:            req.PhotoData,
+		Language:             req.Language,
 		NotifyOnFinalWarning: req.NotifyOnFinalWarning,
 		CanAbort:             req.CanAbort,
 	})

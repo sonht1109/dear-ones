@@ -49,6 +49,7 @@ type RegisterInput struct {
 	MEKEnvelope string // base64url — MEK encrypted with KEK, produced by client
 	IPAddress   string
 	UserAgent   string
+	Language    string
 }
 
 type LoginInput struct {
@@ -160,6 +161,7 @@ func (s *AuthService) Register(ctx context.Context, input RegisterInput) (*Token
 		Role:         role,
 		IsActive:     true,
 		Timezone:     "UTC",
+		Language:     languageOr(input.Language),
 	}
 	user.EmailVerifyToken.String = verifyToken
 	user.EmailVerifyToken.Valid = true
@@ -207,7 +209,7 @@ func (s *AuthService) Register(ctx context.Context, input RegisterInput) (*Token
 
 	// Send verification email
 	verifyURL := fmt.Sprintf("%s/api/v1/auth/verify-email?token=%s", s.cfg.BaseURL, verifyToken)
-	s.email.SendAsync(ctx, user.Email, "verify_email", map[string]string{
+	s.email.SendAsync(ctx, user.Email, user.Language, "verify_email", map[string]string{
 		"display_name": user.DisplayName,
 		"verify_url":   verifyURL,
 		"app_name":     resolveAppName(ctx, s.repos, s.cfg),
@@ -391,7 +393,7 @@ func (s *AuthService) ResendVerification(ctx context.Context, email string) {
 	}
 
 	verifyURL := fmt.Sprintf("%s/api/v1/auth/verify-email?token=%s", s.cfg.BaseURL, token)
-	s.email.SendAsync(ctx, user.Email, "verify_email", map[string]string{
+	s.email.SendAsync(ctx, user.Email, user.Language, "verify_email", map[string]string{
 		"display_name": user.DisplayName,
 		"verify_url":   verifyURL,
 		"app_name":     resolveAppName(ctx, s.repos, s.cfg),
@@ -579,14 +581,26 @@ func (s *AuthService) GetMe(ctx context.Context, userID string) (*models.User, e
 	return user, nil
 }
 
-func (s *AuthService) UpdateMe(ctx context.Context, userID, displayName string) (*models.User, error) {
+// UpdateMe changes only the values that are not empty.
+func (s *AuthService) UpdateMe(ctx context.Context, userID, displayName, language string) (*models.User, error) {
 	user, err := s.repos.Users.GetByID(ctx, userID)
 	if err != nil || user == nil {
 		return nil, apierr.ErrNotFound
 	}
-	user.DisplayName = displayName
-	if err := s.repos.Users.UpdateDisplayName(ctx, userID, displayName); err != nil {
-		return nil, apierr.ErrInternal
+	if language != "" && languageOr(language) != language {
+		return nil, apierr.New(http.StatusBadRequest, "invalid_language", "This language is not supported")
+	}
+	if displayName != "" {
+		user.DisplayName = displayName
+		if err := s.repos.Users.UpdateDisplayName(ctx, userID, displayName); err != nil {
+			return nil, apierr.ErrInternal
+		}
+	}
+	if language != "" {
+		user.Language = language
+		if err := s.repos.Users.UpdateLanguage(ctx, userID, language); err != nil {
+			return nil, apierr.ErrInternal
+		}
 	}
 	return user, nil
 }
@@ -627,14 +641,14 @@ func (s *AuthService) RequestEmailChange(ctx context.Context, userID, currentAut
 	confirmURL := fmt.Sprintf("%s/confirm-email-change?token=%s", s.cfg.BaseURL, token)
 
 	// Send verification to the new address
-	s.email.SendAsync(ctx, newEmail, "email_change_verify", map[string]string{
+	s.email.SendAsync(ctx, newEmail, user.Language, "email_change_verify", map[string]string{
 		"app_name":    appName,
 		"confirm_url": confirmURL,
 		"new_email":   newEmail,
 	})
 
 	// Notify old address as a security heads-up
-	s.email.SendAsync(ctx, user.Email, "email_change_notice", map[string]string{
+	s.email.SendAsync(ctx, user.Email, user.Language, "email_change_notice", map[string]string{
 		"app_name":  appName,
 		"new_email": newEmail,
 	})
@@ -700,7 +714,7 @@ func (s *AuthService) ForgotPassword(ctx context.Context, email string) error {
 	}
 
 	resetURL := fmt.Sprintf("%s/reset-password?token=%s", s.cfg.BaseURL, token)
-	s.email.SendAsync(ctx, user.Email, "forgot_password", map[string]string{
+	s.email.SendAsync(ctx, user.Email, user.Language, "forgot_password", map[string]string{
 		"display_name": user.DisplayName,
 		"reset_url":    resetURL,
 		"app_name":     resolveAppName(ctx, s.repos, s.cfg),
@@ -767,7 +781,7 @@ func (s *AuthService) RecoverStart(ctx context.Context, email string) {
 	}
 
 	recoverURL := fmt.Sprintf("%s/recover?token=%s", s.cfg.BaseURL, token)
-	s.email.SendAsync(ctx, user.Email, "recover_account", map[string]string{
+	s.email.SendAsync(ctx, user.Email, user.Language, "recover_account", map[string]string{
 		"display_name": user.DisplayName,
 		"recover_url":  recoverURL,
 		"app_name":     resolveAppName(ctx, s.repos, s.cfg),

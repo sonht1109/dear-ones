@@ -5,6 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import {
   LayoutDashboard,
   LockKeyhole as Vault,
@@ -25,15 +26,16 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 
 const navItems = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/vaults", label: "Vaults", icon: Vault },
-  { href: "/contacts", label: "Contacts", icon: Users },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/dashboard", labelKey: "dashboard" as const, icon: LayoutDashboard },
+  { href: "/vaults", labelKey: "vaults" as const, icon: Vault },
+  { href: "/contacts", labelKey: "contacts" as const, icon: Users },
+  { href: "/settings", labelKey: "settings" as const, icon: Settings },
 ];
 
-const adminNavItem = { href: "/admin", label: "Admin Panel", icon: ShieldAlert };
+const adminNavItem = { href: "/admin", labelKey: "admin" as const, icon: ShieldAlert };
 
 export function Sidebar() {
+  const t = useTranslations("nav");
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuthStore();
@@ -59,7 +61,7 @@ export function Sidebar() {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto py-4 px-3" aria-label="Main navigation">
+      <nav className="flex-1 overflow-y-auto py-4 px-3" aria-label={t("mainNavigation")}>
         <ul className="flex flex-col gap-0.5">
           {allNavItems.map((item) => {
             const Icon = item.icon;
@@ -77,7 +79,7 @@ export function Sidebar() {
                   aria-current={isActive ? "page" : undefined}
                 >
                   <Icon className="h-4 w-4 flex-shrink-0" aria-hidden />
-                  {item.label}
+                  {t(item.labelKey)}
                 </Link>
               </li>
             );
@@ -88,16 +90,16 @@ export function Sidebar() {
       {/* Theme toggle */}
       <div className="px-3 pb-2">
         <div className="flex items-center gap-2 px-3 py-2">
-          <span className="text-xs font-medium text-text-muted flex-1">Appearance</span>
+          <span className="text-xs font-medium text-text-muted flex-1">{t("appearance")}</span>
           <div className="flex rounded-md border border-border overflow-hidden">
-            {([["light", Sun], ["system", Monitor], ["dark", Moon]] as const).map(([t, Icon]) => (
+            {([["light", Sun], ["system", Monitor], ["dark", Moon]] as const).map(([mode, Icon]) => (
               <button
-                key={t}
-                onClick={() => setTheme(t)}
-                aria-label={t}
+                key={mode}
+                onClick={() => setTheme(mode)}
+                aria-label={t(`theme.${mode}`)}
                 className={cn(
                   "p-1.5 transition-colors",
-                  theme === t
+                  theme === mode
                     ? "bg-primary text-primary-foreground"
                     : "text-text-muted hover:bg-surface-muted"
                 )}
@@ -124,7 +126,7 @@ export function Sidebar() {
           onClick={() => { logout(); router.replace("/login"); }}
         >
           <LogOut className="h-4 w-4" aria-hidden />
-          Sign out
+          {t("signOut")}
         </Button>
       </div>
     </aside>
@@ -133,6 +135,7 @@ export function Sidebar() {
 
 // Mobile bottom navigation
 export function MobileNav() {
+  const t = useTranslations("nav");
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuthStore();
@@ -140,10 +143,10 @@ export function MobileNav() {
   const [moreOpen, setMoreOpen] = useState(false);
 
   const coreItems = [
-    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/vaults", label: "Vaults", icon: Vault },
-    { href: "/contacts", label: "Contacts", icon: Users },
-    { href: "/settings", label: "Settings", icon: Settings },
+    { href: "/dashboard", labelKey: "dashboard" as const, icon: LayoutDashboard },
+    { href: "/vaults", labelKey: "vaults" as const, icon: Vault },
+    { href: "/contacts", labelKey: "contacts" as const, icon: Users },
+    { href: "/settings", labelKey: "settings" as const, icon: Settings },
   ];
 
   const moreItems = [
@@ -154,7 +157,7 @@ export function MobileNav() {
     <>
       <nav
         className="mobile-nav fixed bottom-0 left-0 right-0 z-50 flex border-t border-border bg-surface md:hidden"
-        aria-label="Mobile navigation"
+        aria-label={t("mobileNavigation")}
       >
         {coreItems.map((item) => {
           const Icon = item.icon;
@@ -170,7 +173,7 @@ export function MobileNav() {
               aria-current={isActive ? "page" : undefined}
             >
               <Icon className="h-5 w-5" aria-hidden />
-              {item.label}
+              {t(item.labelKey)}
             </Link>
           );
         })}
@@ -181,10 +184,10 @@ export function MobileNav() {
             "flex flex-1 flex-col items-center gap-1 py-3 px-1 text-xs font-medium transition-colors",
             moreOpen ? "text-primary-600" : "text-text-muted"
           )}
-          aria-label="More options"
+          aria-label={t("moreOptions")}
         >
           <MoreHorizontal className="h-5 w-5" aria-hidden />
-          More
+          {t("more")}
         </button>
       </nav>
 
@@ -216,7 +219,7 @@ export function MobileNav() {
                     )}
                   >
                     <Icon className="h-5 w-5 flex-shrink-0" aria-hidden />
-                    {item.label}
+                    {t(item.labelKey)}
                   </Link>
                 );
               })}
@@ -224,16 +227,16 @@ export function MobileNav() {
               <div className="h-px bg-border my-2" />
 
               <div className="flex items-center gap-3 px-3 py-3">
-                <span className="text-sm font-medium text-text-primary flex-1">Appearance</span>
+                <span className="text-sm font-medium text-text-primary flex-1">{t("appearance")}</span>
                 <div className="flex rounded-md border border-border overflow-hidden">
-                  {([["light", Sun], ["system", Monitor], ["dark", Moon]] as const).map(([t, Icon]) => (
+                  {([["light", Sun], ["system", Monitor], ["dark", Moon]] as const).map(([mode, Icon]) => (
                     <button
-                      key={t}
-                      onClick={() => { setTheme(t); setMoreOpen(false); }}
-                      aria-label={t}
+                      key={mode}
+                      onClick={() => { setTheme(mode); setMoreOpen(false); }}
+                      aria-label={t(`theme.${mode}`)}
                       className={cn(
                         "p-2 transition-colors",
-                        theme === t
+                        theme === mode
                           ? "bg-primary text-primary-foreground"
                           : "text-text-muted hover:bg-surface-muted"
                       )}
@@ -249,7 +252,7 @@ export function MobileNav() {
                 className="flex w-full items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium text-text-primary hover:bg-surface-muted transition-colors"
               >
                 <LogOut className="h-5 w-5 flex-shrink-0" aria-hidden />
-                Sign out
+                {t("signOut")}
               </button>
 
               <div className="border-t border-border mt-2 pt-3 px-3">

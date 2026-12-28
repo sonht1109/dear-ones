@@ -1,0 +1,26 @@
+{
+  "title": "Két",
+  "subtitle": "Sắp xếp các thông tin quan trọng của bạn vào từng két.",
+  "newVault": "Két mới",
+  "form": {
+    "namePlaceholder": "ví dụ: Tài khoản tài chính, Đời sống số...",
+    "description": "Mô tả",
+    "descriptionPlaceholder": "Không bắt buộc — ghi ngắn gọn trong két có gì",
+    "tooLong": "Tối đa {max} ký tự",
+    "sessionExpired": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+    "created": "Đã tạo két",
+    "submit": "Tạo két"
+  },
+  "card": {
+    "deleted": "Đã xóa két",
+    "deleteFailed": "Không xóa được két",
+    "deleteConfirm": "Xóa \"{name}\"? Bạn sẽ không thể hoàn tác.",
+    "viewVault": "Xem két",
+    "view": "Xem"
+  },
+  "empty": {
+    "title": "Chưa có két nào",
+    "body": "Hãy tạo một két để bắt đầu sắp xếp những thông tin quan trọng cho người thân yêu.",
+    "cta": "Tạo két đầu tiên"
+  }
+}

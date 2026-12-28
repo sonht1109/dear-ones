@@ -1,0 +1,102 @@
+{
+  "title": "Contacts",
+  "subtitle": "Manage the people connected to your vaults and Emergency Switch.",
+  "tabs": {
+    "beneficiaries": "Beneficiaries",
+    "trusted": "Trusted Contacts"
+  },
+  "photo": {
+    "zoom": "Zoom",
+    "use": "Use Photo",
+    "alt": "Contact"
+  },
+  "form": {
+    "fullName": "Full name",
+    "fullNamePlaceholder": "Jane Smith",
+    "emailPlaceholder": "jane@example.com",
+    "relationship": "Relationship",
+    "relationshipPlaceholder": "e.g. Spouse, Child, Trusted friend",
+    "relationshipPlaceholderShort": "e.g. Spouse, Child",
+    "phone": "Phone number (optional)",
+    "phonePlaceholder": "+1 555 000 0000",
+    "emailRequired": "Email is required",
+    "emailInvalid": "Invalid email address",
+    "emailLanguageHint": "This person gets emails in this language, also when the vaults are delivered."
+  },
+  "errors": {
+    "add": "Failed to add",
+    "update": "Failed to update",
+    "remove": "Failed to remove",
+    "resend": "Failed to resend",
+    "vaultNotFound": "Vault not found. Reload the page.",
+    "sessionExpired": "Session expired. Please log in again."
+  },
+  "beneficiaries": {
+    "whatIs": "What is a beneficiary?",
+    "explainer": "Beneficiaries are people who <b>receive access to your vaults</b> after your Emergency Switch triggers. Each beneficiary gets their own encrypted access key — you share it with them privately and it's never stored on our servers. You control exactly which vaults each person can access.",
+    "alsoTrusted": "If you also want someone to be notified or intervene before delivery happens, add them as a trusted contact too.",
+    "add": "Add beneficiary",
+    "addTitle": "Add a beneficiary",
+    "addSubtitle": "You can assign vaults to them after adding.",
+    "alreadyTrusted": "This person is already a trusted contact. You can add them as a beneficiary too — they're separate roles.",
+    "nextStep": "<b>Next step:</b> Open each vault and click <b>Grant access</b> to assign a beneficiary and set their access key. Share the key with them privately — in person, a letter, or a secure message.",
+    "added": "Beneficiary added.",
+    "updated": "Beneficiary updated",
+    "removed": "Beneficiary removed",
+    "invitationResent": "Invitation resent",
+    "confirmed": "Confirmed",
+    "invited": "Invited",
+    "resend": "Resend invitation",
+    "remove": "Remove beneficiary",
+    "removeConfirm": "Remove {name} as a beneficiary?",
+    "emptyTitle": "No beneficiaries yet",
+    "emptyBody": "Add one or more trusted people. You control which vaults each person can access.",
+    "addFirst": "Add your first beneficiary"
+  },
+  "access": {
+    "title": "Vault access",
+    "none": "No vault access granted yet.",
+    "changeKey": "Change access key for \"{vault}\"",
+    "removeTitle": "Remove {name}'s access to \"{vault}\"",
+    "removeConfirm": "Remove {name}'s access to \"{vault}\"?",
+    "removed": "Vault access removed",
+    "updateKey": "Update key",
+    "keyUpdated": "Access key updated",
+    "grantVault": "Grant vault access",
+    "vault": "Vault",
+    "selectVault": "Select a vault...",
+    "grant": "Grant access",
+    "granted": "Vault access granted"
+  },
+  "tier": {
+    "primary": "Primary",
+    "secondary": "Secondary",
+    "tertiary": "Tertiary"
+  },
+  "trusted": {
+    "emailLanguageHint": "This person gets our emails in this language, for example a warning before delivery.",
+    "permissions": "Permissions",
+    "notifyLabel": "Notify before trigger",
+    "notifyDescription": "Receives an email when the final warning fires, before the Emergency Switch triggers.",
+    "abortLabel": "Can abort the switch",
+    "abortDescription": "Can stop the switch from triggering via a one-time abort link sent to them.",
+    "notified": "Notified before trigger",
+    "canAbort": "Can abort",
+    "noPermissions": "No permissions granted",
+    "editTitle": "Edit trusted contact",
+    "updated": "Contact updated",
+    "added": "Contact added",
+    "removed": "Contact removed",
+    "remove": "Remove contact",
+    "removeConfirm": "Remove {name} as a trusted contact?",
+    "whatIs": "What is a trusted contact?",
+    "explainer": "Trusted contacts are people who are <b>notified or can intervene</b> when your Emergency Switch fires — but they <b>don't receive vault access</b>. Think of them as people who can check on you and stop a false alarm.",
+    "both": "The same person can be both a trusted contact and a beneficiary — add them in both tabs if needed.",
+    "add": "Add contact",
+    "addTitle": "Add a trusted contact",
+    "addSubtitle": "Choose which actions this person can take. They won't receive vault contents — use the Beneficiaries tab for that.",
+    "alreadyBeneficiary": "This person is already a beneficiary. You can add them as a trusted contact too — they're separate roles.",
+    "emptyTitle": "No trusted contacts yet",
+    "emptyBody": "Optional but recommended — a trusted contact can check on you and stop a false alarm."
+  }
+}

@@ -14,7 +14,6 @@ import (
 	"github.com/sonht1109/dear-ones/api/internal/services"
 )
 
-
 // AdminHandler handles admin-only operations.
 type AdminHandler struct {
 	svc *services.AdminService
@@ -173,13 +172,14 @@ func (h *AdminHandler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 
 func (h *AdminHandler) TestSMTP(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Email string `json:"email"`
+		Email    string `json:"email"`
+		Language string `json:"language"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Email == "" {
 		respond.Error(w, apierr.New(http.StatusBadRequest, "missing_email", "email is required"))
 		return
 	}
-	if err := h.svc.TestSMTP(r.Context(), req.Email); err != nil {
+	if err := h.svc.TestSMTP(r.Context(), req.Email, req.Language); err != nil {
 		respond.Error(w, err)
 		return
 	}
@@ -240,13 +240,14 @@ func (h *AdminHandler) DeleteInvite(w http.ResponseWriter, r *http.Request) {
 func (h *AdminHandler) SendInviteEmail(w http.ResponseWriter, r *http.Request) {
 	inviteID := chi.URLParam(r, "inviteID")
 	var req struct {
-		Email string `json:"email"`
+		Email    string `json:"email"`
+		Language string `json:"language"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Email == "" {
 		respond.Error(w, apierr.New(http.StatusBadRequest, "missing_email", "email is required"))
 		return
 	}
-	if err := h.svc.SendInviteEmail(r.Context(), inviteID, req.Email); err != nil {
+	if err := h.svc.SendInviteEmail(r.Context(), inviteID, req.Email, req.Language); err != nil {
 		respond.Error(w, err)
 		return
 	}

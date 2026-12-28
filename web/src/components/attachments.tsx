@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Download, FileIcon, Paperclip, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { api } from "@/lib/api";
@@ -29,6 +30,7 @@ interface AttachmentsFieldProps {
 
 /** Uploads files when the user selects them. The server deletes them later if the entry is not saved. */
 export function AttachmentsField({ vaultId, cek, value, onChange, onBusyChange }: AttachmentsFieldProps) {
+  const t = useTranslations("common.files");
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -63,7 +65,7 @@ export function AttachmentsField({ vaultId, cek, value, onChange, onBusyChange }
         remove(key);
       } catch (err) {
         if (!controller.signal.aborted) {
-          update(key, { error: err instanceof Error ? err.message : "The upload failed" });
+          update(key, { error: err instanceof Error ? err.message : t("uploadFailed") });
         }
       } finally {
         controllers.current.delete(controller);
@@ -73,13 +75,13 @@ export function AttachmentsField({ vaultId, cek, value, onChange, onBusyChange }
 
   return (
     <div className="space-y-2">
-      <p className="text-xs font-medium text-text-secondary">Files</p>
+      <p className="text-xs font-medium text-text-secondary">{t("title")}</p>
       {value.map((a) => (
         <div key={a.id} className="flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-2">
           <FileIcon className="h-4 w-4 text-primary flex-shrink-0" />
           <span className="text-sm text-text-primary truncate flex-1">{a.name}</span>
           <span className="text-xs text-text-muted flex-shrink-0">{formatFileSize(a.size)}</span>
-          <RemoveButton label={`Remove ${a.name}`} onClick={() => onChange((prev) => prev.filter((x) => x.id !== a.id))} />
+          <RemoveButton label={t("remove", { name: a.name })} onClick={() => onChange((prev) => prev.filter((x) => x.id !== a.id))} />
         </div>
       ))}
       {uploads.map((u) => (
@@ -89,12 +91,12 @@ export function AttachmentsField({ vaultId, cek, value, onChange, onBusyChange }
             <span className="text-sm text-text-primary truncate flex-1">{u.name}</span>
             {!u.error && <span className="text-xs text-text-muted flex-shrink-0">{u.progress}%</span>}
             <RemoveButton
-              label={`Cancel ${u.name}`}
+              label={t("cancel", { name: u.name })}
               onClick={() => { u.controller.abort(); remove(u.key); }}
             />
           </div>
           {u.error ? (
-            <p className="text-xs text-destructive" role="alert">{u.error} Remove this file to save the entry.</p>
+            <p className="text-xs text-destructive" role="alert">{t("removeToSave", { error: u.error })}</p>
           ) : (
             <div className="h-1 rounded-full bg-surface-muted overflow-hidden">
               <div className="h-full bg-primary transition-all duration-300" style={{ width: `${u.progress}%` }} />
@@ -113,17 +115,17 @@ export function AttachmentsField({ vaultId, cek, value, onChange, onBusyChange }
         onDragLeave={() => setDragging(false)}
         onDrop={(e) => { e.preventDefault(); setDragging(false); void addFiles(e.dataTransfer.files); }}
       >
-        <Paperclip className="h-4 w-4" /> Add files, or drop them here
+        <Paperclip className="h-4 w-4" /> {t("addOrDrop")}
       </button>
       <input
         ref={inputRef}
         type="file"
         multiple
         className="hidden"
-        aria-label="Add files"
+        aria-label={t("add")}
         onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }}
       />
-      <p className="text-xs text-text-muted">Your browser encrypts the files before the upload.</p>
+      <p className="text-xs text-text-muted">{t("encrypted")}</p>
     </div>
   );
 }
@@ -143,15 +145,17 @@ interface AttachmentListProps {
 }
 
 export function AttachmentList({ attachments, cek, readPart }: AttachmentListProps) {
+  const t = useTranslations("common.files");
   return (
     <div className="space-y-2">
-      <p className="text-xs font-medium text-text-muted">Files</p>
+      <p className="text-xs font-medium text-text-muted">{t("title")}</p>
       {attachments.map((a) => <AttachmentRow key={a.id} attachment={a} cek={cek} readPart={readPart} />)}
     </div>
   );
 }
 
 function AttachmentRow({ attachment: a, cek, readPart }: { attachment: Attachment; cek: Uint8Array; readPart: ReadPart }) {
+  const t = useTranslations("common.files");
   const [progress, setProgress] = useState<number | null>(null);
 
   async function handleDownload() {
@@ -159,7 +163,7 @@ function AttachmentRow({ attachment: a, cek, readPart }: { attachment: Attachmen
     try {
       saveBlob(await downloadFile(a, cek, readPart, setProgress), a.name);
     } catch (err) {
-      toast({ title: err instanceof Error ? err.message : "The download failed", variant: "destructive" });
+      toast({ title: err instanceof Error ? err.message : t("downloadFailed"), variant: "destructive" });
     } finally {
       setProgress(null);
     }
@@ -173,7 +177,7 @@ function AttachmentRow({ attachment: a, cek, readPart }: { attachment: Attachmen
         <p className="text-xs text-text-muted">{formatFileSize(a.size)}</p>
       </div>
       <Button size="sm" variant="outline" disabled={progress !== null} onClick={handleDownload} className="gap-1.5 flex-shrink-0 print:hidden">
-        <Download className="h-3.5 w-3.5" /> {progress === null ? "Download" : `${progress}%`}
+        <Download className="h-3.5 w-3.5" /> {progress === null ? t("download") : `${progress}%`}
       </Button>
     </div>
   );

@@ -1,0 +1,116 @@
+{
+  "greeting": {
+    "plain": {
+      "welcomeBack": "Chào mừng bạn trở lại.",
+      "hey": "Chào bạn.",
+      "heyThere": "Chào bạn nhé.",
+      "hi": "Xin chào.",
+      "goodToSeeYou": "Rất vui được gặp lại bạn."
+    },
+    "named": {
+      "welcomeBack": "Chào mừng trở lại, {name}.",
+      "hey": "Chào {name}.",
+      "heyThere": "Chào {name} nhé.",
+      "hi": "Xin chào, {name}.",
+      "goodToSeeYou": "Rất vui được gặp lại, {name}."
+    }
+  },
+  "subtitle": {
+    "setup": "Hãy cùng thiết lập két của bạn.",
+    "delivered": "Két của bạn đã được chuyển giao cho người nhận.",
+    "pendingDelivery": "Két của bạn đang chờ chuyển giao — nếu muốn hủy, hãy làm ngay.",
+    "deliveryInProgress": "Đang chuyển giao.",
+    "paused": "Chế độ tự động chuyển giao đang tạm dừng.",
+    "overdue": "Bạn đã quá hạn điểm danh — hãy điểm danh ngay.",
+    "comingSoon": "Sắp đến hạn điểm danh của bạn.",
+    "ready": "Mọi thứ đều ổn. Két của bạn đã sẵn sàng."
+  },
+  "steps": {
+    "vault": {
+      "label": "Tạo két đầu tiên",
+      "cta": "Tạo két"
+    },
+    "beneficiary": {
+      "label": "Thêm người nhận",
+      "cta": "Thêm người nhận"
+    },
+    "access": {
+      "label": "Cấp quyền mở két cho người nhận",
+      "cta": "Cấp quyền"
+    },
+    "switch": {
+      "label": "Bật chế độ tự động chuyển giao",
+      "cta": "Thiết lập"
+    }
+  },
+  "checklist": {
+    "title": "Bắt đầu",
+    "complete": "Đã thiết lập xong",
+    "review": "Xem lại các bước"
+  },
+  "dismiss": "Ẩn",
+  "stats": {
+    "vaults": "Két",
+    "beneficiaries": "Người nhận",
+    "lastCheckin": "Lần điểm danh gần nhất"
+  },
+  "recent": {
+    "title": "Két của bạn",
+    "viewAll": "Xem tất cả"
+  },
+  "empty": {
+    "body": "Chưa có két nào. Hãy tạo két đầu tiên để bắt đầu.",
+    "cta": "Tạo két"
+  },
+  "nudges": {
+    "recoveryKey": {
+      "title": "Thiết lập khóa khôi phục",
+      "body": "Nếu không có khóa khôi phục, khi quên mật khẩu bạn sẽ mất vĩnh viễn quyền mở các két của mình.",
+      "cta": "Thiết lập"
+    },
+    "mfa": {
+      "title": "Bật xác thực hai bước",
+      "body": "Thêm một lớp bảo vệ để người khác không thể tự ý vào tài khoản của bạn.",
+      "cta": "Bật"
+    }
+  },
+  "toast": {
+    "checkedIn": "Đã điểm danh — thời hạn được tính lại từ đầu.",
+    "checkinFailed": "Điểm danh không thành công",
+    "deliveryCancelled": "Đã hủy chuyển giao — thời hạn được tính lại từ đầu.",
+    "cancelFailed": "Không hủy được việc chuyển giao",
+    "revoked": "Đã thu hồi quyền truy cập. {count} liên kết chuyển giao không còn dùng được. Thời hạn được tính lại từ đầu.",
+    "revokedNone": "Đã đặt lại. Không có liên kết chuyển giao nào cần thu hồi.",
+    "revokeFailed": "Không thu hồi được quyền truy cập"
+  },
+  "confirm": {
+    "abort": "Thao tác này sẽ hủy chuyển giao và tính lại thời hạn điểm danh từ đầu. Bạn có muốn tiếp tục?",
+    "revoke": "Thao tác này sẽ vô hiệu mọi liên kết chuyển giao đang dùng và đặt lại chế độ tự động chuyển giao. Người nhận sẽ không còn vào được trang nhận, và thời hạn điểm danh được tính lại từ đầu. Bạn có muốn tiếp tục?"
+  },
+  "card": {
+    "inactiveTitle": "Chế độ tự động chuyển giao chưa bật",
+    "inactiveBody": "Hãy thêm một két và một người nhận để bật chế độ tự động chuyển giao.",
+    "setUp": "Thiết lập",
+    "pausedTitle": "Chế độ tự động chuyển giao đang tạm dừng",
+    "resumes": "Tiếp tục vào {date}",
+    "pausedIndefinitely": "Tạm dừng không thời hạn",
+    "manage": "Quản lý",
+    "triggeredTitle": "Chế độ tự động chuyển giao đã kích hoạt",
+    "abortCloses": "Thời gian chờ hủy kết thúc: {time}",
+    "inProgress": "Đang chuyển giao — hãy thu hồi để chặn truy cập và đặt lại",
+    "imHere": "Tôi vẫn ở đây",
+    "revokeReset": "Thu hồi và đặt lại",
+    "deliveredTitle": "Đã chuyển giao két",
+    "deliveredBody": "Két của bạn đã được chuyển giao cho người nhận. Hãy thu hồi quyền truy cập để đặt lại.",
+    "overdueTitle": "Quá hạn điểm danh",
+    "overdueBody": "Đã qua hạn điểm danh. Hãy điểm danh ngay để két không bị chuyển giao.",
+    "checkInNow": "Điểm danh ngay",
+    "activeTitle": "Chế độ tự động chuyển giao đang bật",
+    "checkInSoon": "Hãy điểm danh sớm — còn {time}",
+    "nextDueDays": "Hạn điểm danh tiếp theo: còn {count} ngày",
+    "nextDueToday": "Hạn điểm danh tiếp theo là hôm nay",
+    "waitingFirst": "Đang chờ lần điểm danh đầu tiên",
+    "checkIn": "Điểm danh",
+    "loginCounts": "Đăng nhập cũng được tính"
+  }
+}

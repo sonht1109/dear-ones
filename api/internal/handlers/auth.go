@@ -37,6 +37,7 @@ type registerRequest struct {
 	InviteCode  string `json:"invite_code"`
 	MEKSalt     string `json:"mek_salt"`
 	MEKEnvelope string `json:"mek_envelope"`
+	Language    string `json:"language"`
 }
 
 type loginRequest struct {
@@ -83,6 +84,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		InviteCode:  req.InviteCode,
 		MEKSalt:     req.MEKSalt,
 		MEKEnvelope: req.MEKEnvelope,
+		Language:    req.Language,
 		IPAddress:   r.RemoteAddr,
 		UserAgent:   r.UserAgent(),
 	})

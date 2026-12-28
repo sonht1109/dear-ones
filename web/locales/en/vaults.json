@@ -1,0 +1,26 @@
+{
+  "title": "Vaults",
+  "subtitle": "Organize your important information into vaults.",
+  "newVault": "New vault",
+  "form": {
+    "namePlaceholder": "e.g. Financial accounts, Digital life...",
+    "description": "Description",
+    "descriptionPlaceholder": "Optional — a brief note about what's inside",
+    "tooLong": "Too big: expected string to have '<='{max} characters",
+    "sessionExpired": "Session expired. Please sign in again.",
+    "created": "Vault created",
+    "submit": "Create vault"
+  },
+  "card": {
+    "deleted": "Vault deleted",
+    "deleteFailed": "Failed to delete vault",
+    "deleteConfirm": "Delete \"{name}\"? This cannot be undone.",
+    "viewVault": "View vault",
+    "view": "View"
+  },
+  "empty": {
+    "title": "No vaults yet",
+    "body": "Create a vault to start organizing important information for your loved ones.",
+    "cta": "Create your first vault"
+  }
+}

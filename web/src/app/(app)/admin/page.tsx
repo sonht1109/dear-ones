@@ -3,6 +3,7 @@
 import { DEFAULT_APP_NAME } from "@/lib/brand";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Users,
@@ -34,10 +35,14 @@ import { Button } from "@/components/ui/button";
 import { Input, NumberInput } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/components/ui/toaster";
+import { LanguageSelect } from "@/components/language-switcher";
+import type { Language } from "@/i18n/config";
+import { useFormat } from "@/i18n/use-format";
 import { useAuthStore } from "@/store/auth";
-import { formatDate, formatBytes } from "@/lib/utils";
+import { formatBytes } from "@/lib/utils";
 
 export default function AdminPage() {
+  const t = useTranslations("admin");
   const { user } = useAuthStore();
   const router = useRouter();
 
@@ -52,9 +57,9 @@ export default function AdminPage() {
   return (
     <div className="space-y-10">
       <div>
-        <h1 className="text-2xl font-semibold text-text-primary">Admin Panel</h1>
+        <h1 className="text-2xl font-semibold text-text-primary">{t("title")}</h1>
         <p className="text-sm text-text-secondary mt-1">
-          Manage users, configuration, and system health.
+          {t("subtitle")}
         </p>
       </div>
 
@@ -72,6 +77,7 @@ export default function AdminPage() {
 // ── Dashboard ──────────────────────────────────────────────────────────────
 
 function DashboardSection() {
+  const t = useTranslations("admin");
   const { data, isLoading } = useQuery({
     queryKey: ["admin-dashboard"],
     queryFn: () => api.getAdminDashboard() as Promise<{
@@ -85,18 +91,18 @@ function DashboardSection() {
 
   return (
     <section>
-      <SectionHeader icon={<LayoutDashboard className="h-4 w-4" />} title="Dashboard" />
+      <SectionHeader icon={<LayoutDashboard className="h-4 w-4" />} title={t("dashboard.title")} />
       {isLoading ? (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[...Array(4)].map((_, i) => <div key={i} className="h-20 rounded-xl skeleton" />)}
         </div>
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <StatCard label="Users" value={data?.total_users ?? 0} icon={<Users className="h-4 w-4" />} />
-          <StatCard label="Vaults" value={data?.total_vaults ?? 0} icon={<Database className="h-4 w-4" />} />
-          <StatCard label="Entries" value={data?.total_entries ?? 0} icon={<FileStack className="h-4 w-4" />} />
+          <StatCard label={t("users.title")} value={data?.total_users ?? 0} icon={<Users className="h-4 w-4" />} />
+          <StatCard label={t("dashboard.vaults")} value={data?.total_vaults ?? 0} icon={<Database className="h-4 w-4" />} />
+          <StatCard label={t("dashboard.entries")} value={data?.total_entries ?? 0} icon={<FileStack className="h-4 w-4" />} />
           <StatCard
-            label="Storage used"
+            label={t("dashboard.storageUsed")}
             value={formatBytes(data?.storage_used_bytes ?? 0)}
             icon={<HardDrive className="h-4 w-4" />}
           />
@@ -142,6 +148,9 @@ type AdminUser = {
 };
 
 function UsersSection() {
+  const t = useTranslations("admin");
+  const tc = useTranslations("common");
+  const { formatDate } = useFormat();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
   const limit = 20;
@@ -156,23 +165,23 @@ function UsersSection() {
 
   const disableMutation = useMutation({
     mutationFn: (id: string) => api.disableUser(id),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["admin-users"] }); toast({ title: "User disabled", variant: "success" }); },
-    onError: (e) => toast({ title: e instanceof APIError ? e.message : "Failed", variant: "destructive" }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["admin-users"] }); toast({ title: t("users.disabledToast"), variant: "success" }); },
+    onError: (e) => toast({ title: e instanceof APIError ? e.message : t("failed"), variant: "destructive" }),
   });
   const enableMutation = useMutation({
     mutationFn: (id: string) => api.enableUser(id),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["admin-users"] }); toast({ title: "User enabled", variant: "success" }); },
-    onError: (e) => toast({ title: e instanceof APIError ? e.message : "Failed", variant: "destructive" }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["admin-users"] }); toast({ title: t("users.enabledToast"), variant: "success" }); },
+    onError: (e) => toast({ title: e instanceof APIError ? e.message : t("failed"), variant: "destructive" }),
   });
   const logoutMutation = useMutation({
     mutationFn: (id: string) => api.forceLogoutUser(id),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["admin-users"] }); toast({ title: "Sessions revoked", variant: "success" }); },
-    onError: (e) => toast({ title: e instanceof APIError ? e.message : "Failed", variant: "destructive" }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["admin-users"] }); toast({ title: t("users.sessionsRevoked"), variant: "success" }); },
+    onError: (e) => toast({ title: e instanceof APIError ? e.message : t("failed"), variant: "destructive" }),
   });
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.deleteAdminUser(id),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["admin-users"] }); toast({ title: "User deleted", variant: "success" }); },
-    onError: (e) => toast({ title: e instanceof APIError ? e.message : "Failed", variant: "destructive" }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["admin-users"] }); toast({ title: t("users.deletedToast"), variant: "success" }); },
+    onError: (e) => toast({ title: e instanceof APIError ? e.message : t("failed"), variant: "destructive" }),
   });
 
   const { user: currentUser } = useAuthStore();
@@ -180,31 +189,31 @@ function UsersSection() {
     mutationFn: ({ id, role }: { id: string; role: string }) => api.setUserRole(id, role),
     onSuccess: (_, { role }) => {
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
-      toast({ title: role === "admin" ? "User promoted to admin" : "Admin demoted to user", variant: "success" });
+      toast({ title: role === "admin" ? t("users.promotedToast") : t("users.demotedToast"), variant: "success" });
     },
-    onError: (e) => toast({ title: e instanceof APIError ? e.message : "Failed", variant: "destructive" }),
+    onError: (e) => toast({ title: e instanceof APIError ? e.message : t("failed"), variant: "destructive" }),
   });
 
   return (
     <section>
-      <SectionHeader icon={<Users className="h-4 w-4" />} title={`Users${total > 0 ? ` (${total})` : ""}`} />
+      <SectionHeader icon={<Users className="h-4 w-4" />} title={total > 0 ? t("users.titleCount", { total }) : t("users.title")} />
       <Card>
         <CardContent className="pt-0 px-0 overflow-x-auto">
           {isLoading ? (
             <div className="h-40 skeleton m-4 rounded-lg" />
           ) : users.length === 0 ? (
-            <p className="text-sm text-text-muted text-center py-8">No users found.</p>
+            <p className="text-sm text-text-muted text-center py-8">{t("users.empty")}</p>
           ) : (
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-xs text-text-muted">
-                  <th className="px-4 py-3 text-left font-medium">User</th>
-                  <th className="px-4 py-3 text-left font-medium">Role</th>
-                  <th className="px-4 py-3 text-left font-medium">Vaults</th>
-                  <th className="px-4 py-3 text-left font-medium">Storage</th>
-                  <th className="px-4 py-3 text-left font-medium">Last login</th>
-                  <th className="px-4 py-3 text-left font-medium">Status</th>
-                  <th className="px-4 py-3 text-right font-medium">Actions</th>
+                  <th className="px-4 py-3 text-left font-medium">{t("users.columns.user")}</th>
+                  <th className="px-4 py-3 text-left font-medium">{t("users.columns.role")}</th>
+                  <th className="px-4 py-3 text-left font-medium">{t("users.columns.vaults")}</th>
+                  <th className="px-4 py-3 text-left font-medium">{t("users.columns.storage")}</th>
+                  <th className="px-4 py-3 text-left font-medium">{t("users.columns.lastLogin")}</th>
+                  <th className="px-4 py-3 text-left font-medium">{t("columns.status")}</th>
+                  <th className="px-4 py-3 text-right font-medium">{t("columns.actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -222,11 +231,11 @@ function UsersSection() {
                     <td className="px-4 py-3 text-text-secondary">{u.vault_count}</td>
                     <td className="px-4 py-3 text-text-secondary text-xs">{formatBytes(u.storage_used_bytes ?? 0)}</td>
                     <td className="px-4 py-3 text-text-secondary text-xs">
-                      {u.last_login_at ? formatDate(u.last_login_at) : "Never"}
+                      {u.last_login_at ? formatDate(u.last_login_at) : tc("time.never")}
                     </td>
                     <td className="px-4 py-3">
                       <span className={`text-xs px-2 py-0.5 rounded-full ${u.is_active ? "bg-sage-50 text-sage-700" : "bg-rose-50 text-rose-700"}`}>
-                        {u.is_active ? "Active" : "Disabled"}
+                        {u.is_active ? t("users.active") : t("users.disabled")}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -234,21 +243,21 @@ function UsersSection() {
                         {u.is_active ? (
                           <ActionButton
                             icon={<Ban className="h-3.5 w-3.5" />}
-                            label="Disable"
+                            label={t("users.disable")}
                             onClick={() => disableMutation.mutate(u.id)}
                             loading={disableMutation.isPending}
                           />
                         ) : (
                           <ActionButton
                             icon={<CheckCircle2 className="h-3.5 w-3.5" />}
-                            label="Enable"
+                            label={t("users.enable")}
                             onClick={() => enableMutation.mutate(u.id)}
                             loading={enableMutation.isPending}
                           />
                         )}
                         <ActionButton
                           icon={<LogOut className="h-3.5 w-3.5" />}
-                          label="Force logout"
+                          label={t("users.forceLogout")}
                           onClick={() => logoutMutation.mutate(u.id)}
                           loading={logoutMutation.isPending}
                         />
@@ -256,9 +265,9 @@ function UsersSection() {
                           u.role === "admin" ? (
                             <ActionButton
                               icon={<ShieldMinus className="h-3.5 w-3.5" />}
-                              label="Remove admin"
+                              label={t("users.removeAdmin")}
                               onClick={() => {
-                                if (confirm(`Remove admin role from ${u.email}?`)) {
+                                if (confirm(t("users.confirmRemoveAdmin", { email: u.email }))) {
                                   roleMutation.mutate({ id: u.id, role: "user" });
                                 }
                               }}
@@ -267,9 +276,9 @@ function UsersSection() {
                           ) : (
                             <ActionButton
                               icon={<ShieldPlus className="h-3.5 w-3.5" />}
-                              label="Make admin"
+                              label={t("users.makeAdmin")}
                               onClick={() => {
-                                if (confirm(`Grant admin role to ${u.email}?`)) {
+                                if (confirm(t("users.confirmMakeAdmin", { email: u.email }))) {
                                   roleMutation.mutate({ id: u.id, role: "admin" });
                                 }
                               }}
@@ -280,9 +289,9 @@ function UsersSection() {
                         {u.role !== "admin" && (
                           <ActionButton
                             icon={<Trash2 className="h-3.5 w-3.5" />}
-                            label="Delete"
+                            label={tc("delete")}
                             onClick={() => {
-                              if (confirm(`Delete ${u.email}? This cannot be undone.`)) {
+                              if (confirm(t("users.confirmDelete", { email: u.email }))) {
                                 deleteMutation.mutate(u.id);
                               }
                             }}
@@ -301,10 +310,10 @@ function UsersSection() {
       </Card>
       {total > limit && (
         <div className="flex items-center justify-between mt-2 text-sm text-text-secondary">
-          <span>Showing {page * limit + 1}–{Math.min((page + 1) * limit, total)} of {total}</span>
+          <span>{t("showing", { from: page * limit + 1, to: Math.min((page + 1) * limit, total), total })}</span>
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</Button>
-            <Button size="sm" variant="outline" disabled={(page + 1) * limit >= total} onClick={() => setPage(p => p + 1)}>Next</Button>
+            <Button size="sm" variant="outline" disabled={page === 0} onClick={() => setPage(p => p - 1)}>{t("previous")}</Button>
+            <Button size="sm" variant="outline" disabled={(page + 1) * limit >= total} onClick={() => setPage(p => p + 1)}>{t("next")}</Button>
           </div>
         </div>
       )}
@@ -324,10 +333,15 @@ type InviteCode = {
 };
 
 function InvitesSection() {
+  const t = useTranslations("admin");
+  const tc = useTranslations("common");
+  const { formatDate } = useFormat();
+  const locale = useLocale();
   const queryClient = useQueryClient();
   const [copied, setCopied] = useState<string | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [sendEmail, setSendEmail] = useState("");
+  const [sendLanguage, setSendLanguage] = useState<Language>(locale);
 
   const { data: rawInvites, isLoading } = useQuery({
     queryKey: ["admin-invites"],
@@ -338,23 +352,24 @@ function InvitesSection() {
   const createMutation = useMutation({
     mutationFn: () => api.createInvite(),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-invites"] }),
-    onError: (e) => toast({ title: e instanceof APIError ? e.message : "Failed", variant: "destructive" }),
+    onError: (e) => toast({ title: e instanceof APIError ? e.message : t("failed"), variant: "destructive" }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.deleteInvite(id),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["admin-invites"] }); toast({ title: "Invite revoked", variant: "success" }); },
-    onError: (e) => toast({ title: e instanceof APIError ? e.message : "Failed", variant: "destructive" }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["admin-invites"] }); toast({ title: t("invites.revokedToast"), variant: "success" }); },
+    onError: (e) => toast({ title: e instanceof APIError ? e.message : t("failed"), variant: "destructive" }),
   });
 
   const sendMutation = useMutation({
-    mutationFn: ({ id, email }: { id: string; email: string }) => api.sendInviteEmail(id, email),
+    mutationFn: ({ id, email, language }: { id: string; email: string; language: Language }) =>
+      api.sendInviteEmail(id, email, language),
     onSuccess: () => {
-      toast({ title: "Invite email sent", variant: "success" });
+      toast({ title: t("invites.sentToast"), variant: "success" });
       setSendingId(null);
       setSendEmail("");
     },
-    onError: (e) => toast({ title: e instanceof APIError ? e.message : "Failed to send", variant: "destructive" }),
+    onError: (e) => toast({ title: e instanceof APIError ? e.message : t("invites.sendFailed"), variant: "destructive" }),
   });
 
   const copyCode = (code: string) => {
@@ -367,9 +382,9 @@ function InvitesSection() {
   return (
     <section>
       <div className="flex items-center justify-between mb-3">
-        <SectionHeader icon={<TicketCheck className="h-4 w-4" />} title="Invite Codes" noMargin />
+        <SectionHeader icon={<TicketCheck className="h-4 w-4" />} title={t("invites.title")} noMargin />
         <Button size="sm" loading={createMutation.isPending} onClick={() => createMutation.mutate()}>
-          Generate invite
+          {t("invites.generate")}
         </Button>
       </div>
       <Card>
@@ -377,7 +392,7 @@ function InvitesSection() {
           {isLoading ? (
             <div className="h-20 skeleton rounded-lg" />
           ) : invites.length === 0 ? (
-            <p className="text-sm text-text-muted text-center py-4">No invite codes yet.</p>
+            <p className="text-sm text-text-muted text-center py-4">{t("invites.empty")}</p>
           ) : (
             <div className="space-y-1">
               {invites.map((ic) => (
@@ -387,8 +402,8 @@ function InvitesSection() {
                       <code className="text-sm font-mono text-text-primary block truncate">{ic.code}</code>
                       <p className="text-xs text-text-muted mt-0.5">
                         {ic.used_at
-                          ? `Used ${formatDate(ic.used_at)}`
-                          : `Expires ${formatDate(ic.expires_at)}`}
+                          ? t("invites.used", { date: formatDate(ic.used_at) })
+                          : t("invites.expires", { date: formatDate(ic.expires_at) })}
                       </p>
                     </div>
                     {!ic.used_at && (
@@ -399,15 +414,15 @@ function InvitesSection() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => { setSendingId(sendingId === ic.id ? null : ic.id); setSendEmail(""); }}
+                          onClick={() => { setSendingId(sendingId === ic.id ? null : ic.id); setSendEmail(""); setSendLanguage(locale); }}
                         >
                           <Mail className="h-3.5 w-3.5" />
                         </Button>
                         <ActionButton
                           icon={<Trash2 className="h-3.5 w-3.5" />}
-                          label="Revoke"
+                          label={t("invites.revoke")}
                           onClick={() => {
-                            if (confirm("Revoke this invite code? It will no longer be usable.")) {
+                            if (confirm(t("invites.confirmRevoke"))) {
                               deleteMutation.mutate(ic.id);
                             }
                           }}
@@ -418,7 +433,7 @@ function InvitesSection() {
                     )}
                   </div>
                   {sendingId === ic.id && (
-                    <div className="flex items-center gap-2 mt-2">
+                    <div className="flex flex-wrap items-end gap-2 mt-2">
                       <Input
                         type="email"
                         placeholder="recipient@example.com"
@@ -426,14 +441,15 @@ function InvitesSection() {
                         onChange={(e) => setSendEmail(e.target.value)}
                         className="flex-1 text-sm"
                       />
+                      <LanguageSelect label={tc("emailLanguage")} value={sendLanguage} onChange={setSendLanguage} />
                       <Button
                         size="sm"
                         loading={sendMutation.isPending}
-                        onClick={() => sendMutation.mutate({ id: ic.id, email: sendEmail })}
+                        onClick={() => sendMutation.mutate({ id: ic.id, email: sendEmail, language: sendLanguage })}
                       >
-                        Send
+                        {t("invites.send")}
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => setSendingId(null)}>Cancel</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setSendingId(null)}>{tc("cancel")}</Button>
                     </div>
                   )}
                 </div>
@@ -455,19 +471,20 @@ function SecretInput({ label, saved, value, onChange, onRemove }: {
   onChange: (value: string) => void;
   onRemove: () => void;
 }) {
+  const t = useTranslations("admin");
   return (
     <div>
       <Input
         label={label}
         type="password"
         autoComplete="new-password"
-        placeholder={saved ? "Saved. Leave blank to keep it." : ""}
+        placeholder={saved ? t("config.secretSaved") : ""}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
       {saved && (
         <button type="button" onClick={onRemove} className="mt-1 text-xs text-text-muted underline hover:text-destructive">
-          Remove the saved value
+          {t("config.removeSaved")}
         </button>
       )}
     </div>
@@ -475,6 +492,9 @@ function SecretInput({ label, saved, value, onChange, onRemove }: {
 }
 
 function ConfigSection() {
+  const t = useTranslations("admin");
+  const tc = useTranslations("common");
+  const locale = useLocale();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<Record<string, string>>({});
@@ -490,11 +510,11 @@ function ConfigSection() {
   const mutation = useMutation({
     mutationFn: (data: Record<string, string>) => api.updateAdminConfig(data),
     onSuccess: () => {
-      toast({ title: "Configuration saved", variant: "success" });
+      toast({ title: t("config.savedToast"), variant: "success" });
       setEditing(false);
       queryClient.invalidateQueries({ queryKey: ["admin-config"] });
     },
-    onError: (e) => toast({ title: e instanceof APIError ? e.message : "Failed to save", variant: "destructive" }),
+    onError: (e) => toast({ title: e instanceof APIError ? e.message : t("failedToSave"), variant: "destructive" }),
   });
 
   const handleSave = () => {
@@ -529,13 +549,13 @@ function ConfigSection() {
   };
 
   const handleTestSMTP = async () => {
-    if (!smtpTestEmail) { toast({ title: "Enter an email address to test with", variant: "destructive" }); return; }
+    if (!smtpTestEmail) { toast({ title: t("config.testEmailRequired"), variant: "destructive" }); return; }
     setTestingSmtp(true);
     try {
-      await api.testSMTP(smtpTestEmail);
-      toast({ title: "Test email sent", variant: "success" });
+      await api.testSMTP(smtpTestEmail, locale);
+      toast({ title: t("config.testEmailSent"), variant: "success" });
     } catch (e) {
-      toast({ title: e instanceof APIError ? e.message : "SMTP test failed", variant: "destructive" });
+      toast({ title: e instanceof APIError ? e.message : t("config.smtpTestFailed"), variant: "destructive" });
     } finally {
       setTestingSmtp(false);
     }
@@ -545,9 +565,9 @@ function ConfigSection() {
     setTestingStorage(true);
     try {
       await api.testStorage();
-      toast({ title: "Storage connection OK", variant: "success" });
+      toast({ title: t("config.storageOk"), variant: "success" });
     } catch (e) {
-      toast({ title: e instanceof APIError ? e.message : "Storage test failed", variant: "destructive" });
+      toast({ title: e instanceof APIError ? e.message : t("config.storageTestFailed"), variant: "destructive" });
     } finally {
       setTestingStorage(false);
     }
@@ -557,7 +577,7 @@ function ConfigSection() {
 
   return (
     <section>
-      <SectionHeader icon={<Settings2 className="h-4 w-4" />} title="System Configuration" />
+      <SectionHeader icon={<Settings2 className="h-4 w-4" />} title={t("config.title")} />
       <Card>
         <CardContent className="pt-5">
           {isLoading ? (
@@ -566,38 +586,38 @@ function ConfigSection() {
             <div className="space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <NumberInput
-                  label="Max file upload size (MB)"
+                  label={t("config.maxFileSize")}
                   value={form.max_file_size_mb}
                   onChange={(e) => setForm(f => ({ ...f, max_file_size_mb: e.target.value }))}
                   suggestions={[50, 100, 200, 500, 1000]}
                 />
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-text-secondary">Registration mode</label>
+                  <label className="text-xs font-medium text-text-secondary">{t("config.registrationMode")}</label>
                   <select
                     value={form.registration_mode}
                     onChange={(e) => setForm(f => ({ ...f, registration_mode: e.target.value }))}
                     className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
                   >
-                    <option value="open">Open — anyone can register</option>
-                    <option value="invite">Invite only</option>
-                    <option value="closed">Closed — no new registrations</option>
+                    <option value="open">{t("config.registrationOpenOption")}</option>
+                    <option value="invite">{t("config.inviteOnly")}</option>
+                    <option value="closed">{t("config.registrationClosedOption")}</option>
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-text-secondary">Login counts as check-in</label>
+                  <label className="text-xs font-medium text-text-secondary">{t("config.loginCheckin")}</label>
                   <select
                     value={form.login_counts_as_checkin}
                     onChange={(e) => setForm(f => ({ ...f, login_counts_as_checkin: e.target.value }))}
                     className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
                   >
-                    <option value="true">Yes — logging in resets the check-in timer</option>
-                    <option value="false">No — only explicit check-ins reset the timer</option>
+                    <option value="true">{t("config.loginYesOption")}</option>
+                    <option value="false">{t("config.loginNoOption")}</option>
                   </select>
                 </div>
                 <div className="space-y-1 sm:col-span-2">
                   <NumberInput
-                    label="Downtime grace threshold (hours)"
-                    hint="If the server was offline longer than this, affected check-in timers are reset and users are notified rather than triggered."
+                    label={t("config.graceHours")}
+                    hint={t("config.graceHint")}
                     value={form.downtime_grace_threshold_hours}
                     onChange={(e) => setForm(f => ({ ...f, downtime_grace_threshold_hours: e.target.value }))}
                     suggestions={[1, 2, 4, 6, 12, 24]}
@@ -605,8 +625,8 @@ function ConfigSection() {
                 </div>
                 <div className="space-y-1 sm:col-span-2">
                   <NumberInput
-                    label="Cascade window default (days)"
-                    hint="Default number of days each tier waits before the next tier unlocks when a vault uses cascading delivery. Applied at vault creation time."
+                    label={t("config.cascadeDays")}
+                    hint={t("config.cascadeHint")}
                     value={form.cascade_window_default}
                     onChange={(e) => setForm(f => ({ ...f, cascade_window_default: e.target.value }))}
                     suggestions={[7, 14, 21, 30]}
@@ -615,97 +635,97 @@ function ConfigSection() {
               </div>
 
               <hr className="border-border" />
-              <p className="text-xs font-semibold text-text-secondary uppercase tracking-wide">Storage Backend</p>
+              <p className="text-xs font-semibold text-text-secondary uppercase tracking-wide">{t("config.storageHeading")}</p>
               <div className="space-y-1">
-                <label className="text-xs font-medium text-text-secondary">Backend</label>
+                <label className="text-xs font-medium text-text-secondary">{t("config.backend")}</label>
                 <select
                   value={form.storage_backend}
                   onChange={(e) => setForm(f => ({ ...f, storage_backend: e.target.value }))}
                   className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
                 >
-                  <option value="local">Local disk</option>
-                  <option value="s3">S3-compatible (AWS S3, MinIO, Backblaze B2, Cloudflare R2)</option>
+                  <option value="local">{t("config.localDisk")}</option>
+                  <option value="s3">{t("config.s3Option")}</option>
                 </select>
               </div>
               {isS3 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Input label="S3 Endpoint" placeholder="s3.amazonaws.com" value={form.s3_endpoint} onChange={(e) => setForm(f => ({ ...f, s3_endpoint: e.target.value }))} />
-                  <Input label="Bucket" placeholder="my-vault-files" value={form.s3_bucket} onChange={(e) => setForm(f => ({ ...f, s3_bucket: e.target.value }))} />
-                  <Input label="Region" placeholder="us-east-1" value={form.s3_region} onChange={(e) => setForm(f => ({ ...f, s3_region: e.target.value }))} />
-                  <Input label="Access Key" value={form.s3_access_key} onChange={(e) => setForm(f => ({ ...f, s3_access_key: e.target.value }))} />
-                  <SecretInput label="Secret Key" saved={config.s3_secret_key_saved === "true"} value={form.s3_secret_key} onChange={(v) => setForm(f => ({ ...f, s3_secret_key: v }))} onRemove={() => mutation.mutate({ s3_secret_key: "" })} />
+                  <Input label={t("config.s3Endpoint")} placeholder="s3.amazonaws.com" value={form.s3_endpoint} onChange={(e) => setForm(f => ({ ...f, s3_endpoint: e.target.value }))} />
+                  <Input label={t("config.bucket")} placeholder="my-vault-files" value={form.s3_bucket} onChange={(e) => setForm(f => ({ ...f, s3_bucket: e.target.value }))} />
+                  <Input label={t("config.region")} placeholder="us-east-1" value={form.s3_region} onChange={(e) => setForm(f => ({ ...f, s3_region: e.target.value }))} />
+                  <Input label={t("config.accessKey")} value={form.s3_access_key} onChange={(e) => setForm(f => ({ ...f, s3_access_key: e.target.value }))} />
+                  <SecretInput label={t("config.secretKey")} saved={config.s3_secret_key_saved === "true"} value={form.s3_secret_key} onChange={(v) => setForm(f => ({ ...f, s3_secret_key: v }))} onRemove={() => mutation.mutate({ s3_secret_key: "" })} />
                 </div>
               )}
 
               <hr className="border-border" />
-              <p className="text-xs font-semibold text-text-secondary uppercase tracking-wide">SMTP Configuration</p>
-              <p className="text-xs text-text-muted -mt-3">If you set a host here, the server uses all SMTP settings from this form. Without a host, it uses the environment variables.</p>
+              <p className="text-xs font-semibold text-text-secondary uppercase tracking-wide">{t("config.smtpHeading")}</p>
+              <p className="text-xs text-text-muted -mt-3">{t("config.smtpNote")}</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <Input label="SMTP host" placeholder="smtp.example.com" value={form.smtp_host_override} onChange={(e) => setForm(f => ({ ...f, smtp_host_override: e.target.value }))} />
-                <Input label="SMTP port" placeholder="587" value={form.smtp_port_override} onChange={(e) => setForm(f => ({ ...f, smtp_port_override: e.target.value }))} />
-                <Input label="SMTP username" placeholder="user@example.com" value={form.smtp_user_override} onChange={(e) => setForm(f => ({ ...f, smtp_user_override: e.target.value }))} />
-                <SecretInput label="SMTP password" saved={config.smtp_pass_override_saved === "true"} value={form.smtp_pass_override} onChange={(v) => setForm(f => ({ ...f, smtp_pass_override: v }))} onRemove={() => mutation.mutate({ smtp_pass_override: "" })} />
-                <Input label="From address" placeholder="noreply@example.com" value={form.smtp_from_override} onChange={(e) => setForm(f => ({ ...f, smtp_from_override: e.target.value }))} />
+                <Input label={t("config.smtpHost")} placeholder="smtp.example.com" value={form.smtp_host_override} onChange={(e) => setForm(f => ({ ...f, smtp_host_override: e.target.value }))} />
+                <Input label={t("config.smtpPort")} placeholder="587" value={form.smtp_port_override} onChange={(e) => setForm(f => ({ ...f, smtp_port_override: e.target.value }))} />
+                <Input label={t("config.smtpUsername")} placeholder="user@example.com" value={form.smtp_user_override} onChange={(e) => setForm(f => ({ ...f, smtp_user_override: e.target.value }))} />
+                <SecretInput label={t("config.smtpPassword")} saved={config.smtp_pass_override_saved === "true"} value={form.smtp_pass_override} onChange={(v) => setForm(f => ({ ...f, smtp_pass_override: v }))} onRemove={() => mutation.mutate({ smtp_pass_override: "" })} />
+                <Input label={t("config.fromAddress")} placeholder="noreply@example.com" value={form.smtp_from_override} onChange={(e) => setForm(f => ({ ...f, smtp_from_override: e.target.value }))} />
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-text-secondary">TLS mode</label>
+                  <label className="text-xs font-medium text-text-secondary">{t("config.tlsMode")}</label>
                   <select
                     value={form.smtp_tls_override}
                     onChange={(e) => setForm(f => ({ ...f, smtp_tls_override: e.target.value }))}
                     className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
                   >
-                    <option value="tls">TLS (port 465)</option>
-                    <option value="starttls">STARTTLS (port 587)</option>
-                    <option value="none">None (port 25)</option>
+                    <option value="tls">{t("config.tlsImplicit")}</option>
+                    <option value="starttls">{t("config.starttls")}</option>
+                    <option value="none">{t("config.tlsNone")}</option>
                   </select>
                 </div>
               </div>
 
               <div className="flex justify-end gap-2">
-                <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
-                <Button size="sm" loading={mutation.isPending} onClick={handleSave}>Save</Button>
+                <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>{tc("cancel")}</Button>
+                <Button size="sm" loading={mutation.isPending} onClick={handleSave}>{tc("save")}</Button>
               </div>
             </div>
           ) : (
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
                 <div className="space-y-1.5 flex-1 min-w-0">
-                  <InfoRow label="Max upload size" value={`${config.max_file_size_mb ?? "—"} MB`} />
-                  <InfoRow label="Registration" value={
-                    config.registration_mode === "open" ? "Open"
-                    : config.registration_mode === "closed" ? "Closed"
-                    : "Invite only"
+                  <InfoRow label={t("config.maxUpload")} value={`${config.max_file_size_mb ?? "—"} MB`} />
+                  <InfoRow label={t("config.registration")} value={
+                    config.registration_mode === "open" ? t("config.open")
+                    : config.registration_mode === "closed" ? t("config.closed")
+                    : t("config.inviteOnly")
                   } />
                   <InfoRow
-                    label="Login counts as check-in"
-                    value={(config.login_counts_as_checkin ?? "true") === "false" ? "No — explicit check-in only" : "Yes — login resets timer"}
+                    label={t("config.loginCheckin")}
+                    value={(config.login_counts_as_checkin ?? "true") === "false" ? t("config.loginNo") : t("config.loginYes")}
                   />
                   <InfoRow
-                    label="Downtime grace threshold"
-                    value={`${config.downtime_grace_threshold_hours ?? "1"} hour${(config.downtime_grace_threshold_hours ?? "1") === "1" ? "" : "s"} — timers reset instead of trigger if server was offline longer than this`}
+                    label={t("config.graceThreshold")}
+                    value={t("config.graceValue", { count: Number(config.downtime_grace_threshold_hours ?? "1") })}
                   />
                   <InfoRow
-                    label="Cascade window default"
-                    value={`${config.cascade_window_default ?? "14"} day${(config.cascade_window_default ?? "14") === "1" ? "" : "s"} — per-tier delay for cascading vault delivery`}
+                    label={t("config.cascadeWindow")}
+                    value={t("config.cascadeValue", { count: Number(config.cascade_window_default ?? "14") })}
                   />
-                  <InfoRow label="Storage backend" value={config.storage_backend === "s3" ? "S3-compatible" : "Local disk"} />
+                  <InfoRow label={t("config.storageBackend")} value={config.storage_backend === "s3" ? t("config.s3Compatible") : t("config.localDisk")} />
                   {config.storage_backend === "s3" && config.s3_bucket && (
-                    <InfoRow label="S3 bucket" value={config.s3_bucket} />
+                    <InfoRow label={t("config.s3Bucket")} value={config.s3_bucket} />
                   )}
                 </div>
-                <Button size="sm" variant="outline" onClick={handleEdit} className="self-start">Edit</Button>
+                <Button size="sm" variant="outline" onClick={handleEdit} className="self-start">{tc("edit")}</Button>
               </div>
               <hr className="border-border" />
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-text-secondary">Test storage connection</p>
+                  <p className="text-sm text-text-secondary">{t("config.testConnection")}</p>
                   <p className="text-xs text-text-muted mt-0.5">
                     {config.storage_backend === "s3"
-                      ? `S3-compatible${config.s3_bucket ? ` — ${config.s3_bucket}` : ""}`
-                      : "Local disk"}
+                      ? config.s3_bucket ? t("config.s3WithBucket", { bucket: config.s3_bucket }) : t("config.s3Compatible")
+                      : t("config.localDisk")}
                   </p>
                 </div>
                 <Button size="sm" variant="outline" loading={testingStorage} onClick={handleTestStorage}>
-                  Test storage
+                  {t("config.testStorage")}
                 </Button>
               </div>
               <hr className="border-border" />
@@ -713,18 +733,18 @@ function ConfigSection() {
                 <p className="text-xs font-semibold text-text-secondary uppercase tracking-wide">SMTP</p>
                 {config.smtp_host_override ? (
                   <>
-                    <InfoRow label="Host" value={`${config.smtp_host_override}${config.smtp_port_override ? `:${config.smtp_port_override}` : ""}`} />
-                    <InfoRow label="From" value={config.smtp_from_override || "—"} />
-                    <InfoRow label="TLS mode" value={config.smtp_tls_override || "starttls"} />
+                    <InfoRow label={t("config.host")} value={`${config.smtp_host_override}${config.smtp_port_override ? `:${config.smtp_port_override}` : ""}`} />
+                    <InfoRow label={t("config.from")} value={config.smtp_from_override || "—"} />
+                    <InfoRow label={t("config.tlsMode")} value={config.smtp_tls_override || "starttls"} />
                   </>
                 ) : (
-                  <p className="text-xs text-text-muted">No overrides configured — email is sent using the SMTP credentials set via environment variables (DO_SMTP_HOST, DO_SMTP_PORT, DO_SMTP_USER, etc.).</p>
+                  <p className="text-xs text-text-muted">{t("config.noOverrides")}</p>
                 )}
               </div>
               <div className="flex items-end gap-2">
                 <div className="flex-1">
                   <Input
-                    label="Test SMTP — send a test email to"
+                    label={t("config.testSmtpLabel")}
                     type="email"
                     placeholder="you@example.com"
                     value={smtpTestEmail}
@@ -738,7 +758,7 @@ function ConfigSection() {
                   onClick={handleTestSMTP}
                   className="mb-0.5"
                 >
-                  Send test
+                  {t("config.sendTest")}
                 </Button>
               </div>
             </div>
@@ -752,6 +772,8 @@ function ConfigSection() {
 // ── Branding ──────────────────────────────────────────────────────────────
 
 function BrandingSection() {
+  const t = useTranslations("admin");
+  const tc = useTranslations("common");
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [appName, setAppName] = useState("");
@@ -765,7 +787,7 @@ function BrandingSection() {
   const mutation = useMutation({
     mutationFn: (data: Record<string, string>) => api.updateAdminConfig(data),
     onSuccess: (_, variables) => {
-      toast({ title: "Branding saved", variant: "success" });
+      toast({ title: t("branding.savedToast"), variant: "success" });
       setEditing(false);
       // Apply color immediately without waiting for a refetch
       if (variables.app_accent_color) applyAccentColor(variables.app_accent_color);
@@ -776,7 +798,7 @@ function BrandingSection() {
       });
       queryClient.invalidateQueries({ queryKey: ["admin-config"] });
     },
-    onError: (e) => toast({ title: e instanceof APIError ? e.message : "Failed to save", variant: "destructive" }),
+    onError: (e) => toast({ title: e instanceof APIError ? e.message : t("failedToSave"), variant: "destructive" }),
   });
 
   const handleEdit = () => {
@@ -787,21 +809,21 @@ function BrandingSection() {
 
   return (
     <section>
-      <SectionHeader icon={<Palette className="h-4 w-4" />} title="Branding" />
+      <SectionHeader icon={<Palette className="h-4 w-4" />} title={t("branding.title")} />
       <Card>
         <CardContent className="pt-5">
           {isLoading ? <div className="h-16 skeleton rounded-lg" /> : editing ? (
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input
-                  label="App name override"
+                  label={t("branding.appNameOverride")}
                   placeholder={DEFAULT_APP_NAME}
-                  hint="Leave blank to use the default"
+                  hint={t("branding.appNameHint")}
                   value={appName}
                   onChange={(e) => setAppName(e.target.value)}
                 />
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-text-secondary">Accent color</label>
+                  <label className="text-xs font-medium text-text-secondary">{t("branding.accentColor")}</label>
                   <div className="flex items-center gap-2">
                     <input
                       type="color"
@@ -818,25 +840,25 @@ function BrandingSection() {
                 </div>
               </div>
               <div className="flex justify-end gap-2">
-                <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
+                <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>{tc("cancel")}</Button>
                 <Button size="sm" loading={mutation.isPending} onClick={() => mutation.mutate({ app_name_override: appName, app_accent_color: accentColor })}>
-                  Save
+                  {tc("save")}
                 </Button>
               </div>
             </div>
           ) : (
             <div className="flex items-center justify-between">
               <div className="space-y-1">
-                <InfoRow label="App name" value={config.app_name_override || DEFAULT_APP_NAME + " (default)"} />
+                <InfoRow label={t("branding.appName")} value={config.app_name_override || t("branding.defaultValue", { value: DEFAULT_APP_NAME })} />
                 <div className="flex items-center gap-4 py-0.5">
-                  <span className="text-xs text-text-muted whitespace-nowrap w-44 flex-shrink-0">Accent color</span>
+                  <span className="text-xs text-text-muted whitespace-nowrap w-44 flex-shrink-0">{t("branding.accentColor")}</span>
                   <div className="flex items-center gap-2">
                     <span className="inline-block w-4 h-4 rounded border border-border flex-shrink-0" style={{ background: config.app_accent_color || "#3b82f6" }} />
-                    <span className="text-sm text-text-primary font-mono">{config.app_accent_color || "#3b82f6 (default)"}</span>
+                    <span className="text-sm text-text-primary font-mono">{config.app_accent_color || t("branding.defaultValue", { value: "#3b82f6" })}</span>
                   </div>
                 </div>
               </div>
-              <Button size="sm" variant="outline" onClick={handleEdit}>Edit</Button>
+              <Button size="sm" variant="outline" onClick={handleEdit}>{tc("edit")}</Button>
             </div>
           )}
         </CardContent>
@@ -859,6 +881,8 @@ type EmailQueueEntry = {
 };
 
 function EmailQueueSection() {
+  const t = useTranslations("admin");
+  const { formatDate } = useFormat();
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState("");
 
@@ -871,39 +895,39 @@ function EmailQueueSection() {
 
   const retryMutation = useMutation({
     mutationFn: (id: string) => api.retryEmail(id),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["admin-email-queue"] }); toast({ title: "Email queued for retry", variant: "success" }); },
-    onError: (e) => toast({ title: e instanceof APIError ? e.message : "Failed", variant: "destructive" }),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["admin-email-queue"] }); toast({ title: t("queue.retryToast"), variant: "success" }); },
+    onError: (e) => toast({ title: e instanceof APIError ? e.message : t("failed"), variant: "destructive" }),
   });
 
   return (
     <section>
       <div className="flex items-center justify-between mb-3">
-        <SectionHeader icon={<Mail className="h-4 w-4" />} title="Email Queue" noMargin />
+        <SectionHeader icon={<Mail className="h-4 w-4" />} title={t("queue.title")} noMargin />
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           className="text-sm rounded-md border border-border bg-surface px-2 py-1 text-text-secondary focus:outline-none focus:ring-1 focus:ring-primary/50"
         >
-          <option value="">All</option>
-          <option value="pending">Pending</option>
-          <option value="sent">Sent</option>
-          <option value="failed">Failed</option>
+          <option value="">{t("queue.filter.all")}</option>
+          <option value="pending">{t("queue.filter.pending")}</option>
+          <option value="sent">{t("queue.filter.sent")}</option>
+          <option value="failed">{t("queue.filter.failed")}</option>
         </select>
       </div>
       <Card>
         <CardContent className="pt-0 px-0 overflow-x-auto">
           {isLoading ? <div className="h-32 skeleton m-4 rounded-lg" /> : entries.length === 0 ? (
-            <p className="text-sm text-text-muted text-center py-8">No emails found.</p>
+            <p className="text-sm text-text-muted text-center py-8">{t("queue.empty")}</p>
           ) : (
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-xs text-text-muted">
-                  <th className="px-4 py-3 text-left font-medium">To</th>
-                  <th className="px-4 py-3 text-left font-medium">Template</th>
-                  <th className="px-4 py-3 text-left font-medium">Status</th>
-                  <th className="px-4 py-3 text-left font-medium">Attempts</th>
-                  <th className="px-4 py-3 text-left font-medium">Sent</th>
-                  <th className="px-4 py-3 text-right font-medium">Actions</th>
+                  <th className="px-4 py-3 text-left font-medium">{t("queue.columns.to")}</th>
+                  <th className="px-4 py-3 text-left font-medium">{t("queue.columns.template")}</th>
+                  <th className="px-4 py-3 text-left font-medium">{t("columns.status")}</th>
+                  <th className="px-4 py-3 text-left font-medium">{t("queue.columns.attempts")}</th>
+                  <th className="px-4 py-3 text-left font-medium">{t("queue.columns.sent")}</th>
+                  <th className="px-4 py-3 text-right font-medium">{t("columns.actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -920,7 +944,7 @@ function EmailQueueSection() {
                       {e.status === "failed" && (
                         <ActionButton
                           icon={<RefreshCw className="h-3.5 w-3.5" />}
-                          label="Retry"
+                          label={t("queue.retry")}
                           onClick={() => retryMutation.mutate(e.id)}
                           loading={retryMutation.isPending}
                         />
@@ -949,6 +973,8 @@ type AuditEntry = {
 };
 
 function AuditLogSection() {
+  const t = useTranslations("admin");
+  const { formatDate } = useFormat();
   const [eventFilter, setEventFilter] = useState("");
   const [page, setPage] = useState(0);
   const [exporting, setExporting] = useState(false);
@@ -965,7 +991,7 @@ function AuditLogSection() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
-      toast({ title: e instanceof APIError ? e.message : "Export failed", variant: "destructive" });
+      toast({ title: e instanceof APIError ? e.message : t("audit.exportFailed"), variant: "destructive" });
     } finally {
       setExporting(false);
     }
@@ -982,32 +1008,32 @@ function AuditLogSection() {
   return (
     <section>
       <div className="flex items-center justify-between mb-3">
-        <SectionHeader icon={<ScrollText className="h-4 w-4" />} title="Audit Log" noMargin />
+        <SectionHeader icon={<ScrollText className="h-4 w-4" />} title={t("audit.title")} noMargin />
         <div className="flex items-center gap-2">
           <Input
-            placeholder="Filter by event type"
+            placeholder={t("audit.filterPlaceholder")}
             value={eventFilter}
             onChange={(e) => { setEventFilter(e.target.value); setPage(0); }}
             className="w-48 text-sm"
           />
           <Button size="sm" variant="outline" loading={exporting} onClick={handleExport}>
             <Download className="h-3.5 w-3.5 mr-1" />
-            Export CSV
+            {t("audit.exportCsv")}
           </Button>
         </div>
       </div>
       <Card>
         <CardContent className="pt-0 px-0 overflow-x-auto">
           {isLoading ? <div className="h-32 skeleton m-4 rounded-lg" /> : entries.length === 0 ? (
-            <p className="text-sm text-text-muted text-center py-8">No audit events found.</p>
+            <p className="text-sm text-text-muted text-center py-8">{t("audit.empty")}</p>
           ) : (
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-xs text-text-muted">
-                  <th className="px-4 py-3 text-left font-medium">Event</th>
-                  <th className="px-4 py-3 text-left font-medium">User ID</th>
-                  <th className="px-4 py-3 text-left font-medium">IP</th>
-                  <th className="px-4 py-3 text-left font-medium">Time</th>
+                  <th className="px-4 py-3 text-left font-medium">{t("audit.columns.event")}</th>
+                  <th className="px-4 py-3 text-left font-medium">{t("audit.columns.userId")}</th>
+                  <th className="px-4 py-3 text-left font-medium">{t("audit.columns.ip")}</th>
+                  <th className="px-4 py-3 text-left font-medium">{t("audit.columns.time")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1026,10 +1052,10 @@ function AuditLogSection() {
       </Card>
       {total > limit && (
         <div className="flex items-center justify-between mt-2 text-sm text-text-secondary">
-          <span>Showing {page * limit + 1}–{Math.min((page + 1) * limit, total)} of {total}</span>
+          <span>{t("showing", { from: page * limit + 1, to: Math.min((page + 1) * limit, total), total })}</span>
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" disabled={page === 0} onClick={() => setPage(p => p - 1)}>Previous</Button>
-            <Button size="sm" variant="outline" disabled={(page + 1) * limit >= total} onClick={() => setPage(p => p + 1)}>Next</Button>
+            <Button size="sm" variant="outline" disabled={page === 0} onClick={() => setPage(p => p - 1)}>{t("previous")}</Button>
+            <Button size="sm" variant="outline" disabled={(page + 1) * limit >= total} onClick={() => setPage(p => p + 1)}>{t("next")}</Button>
           </div>
         </div>
       )}

@@ -1,0 +1,194 @@
+{
+  "form": {
+    "name": "Tên",
+    "needFile": "Hãy thêm ít nhất một tệp",
+    "updated": "Đã cập nhật mục",
+    "added": "Đã thêm mục",
+    "failed": "Không lưu được mục",
+    "fieldName": "Tên trường",
+    "fieldNamePlaceholder": "ví dụ: Mã PIN, số hợp đồng",
+    "value": "Giá trị",
+    "removeField": "Gỡ trường",
+    "addField": "Thêm trường",
+    "save": "Lưu mục"
+  },
+  "types": {
+    "login": "Tài khoản đăng nhập",
+    "note": "Ghi chú",
+    "file": "Tài liệu",
+    "contact": "Liên hệ",
+    "financial": "Tài khoản ngân hàng",
+    "card": "Thẻ",
+    "identity": "Giấy tờ tùy thân",
+    "crypto": "Ví tiền mã hóa",
+    "custom": "Khác"
+  },
+  "fields": {
+    "contact": {
+      "relationship": {
+        "label": "Mối quan hệ / Vai trò",
+        "placeholder": "ví dụ: Bác sĩ gia đình, luật sư, quản lý"
+      },
+      "phone": {
+        "label": "Số điện thoại",
+        "placeholder": "ví dụ: 0912 345 678"
+      },
+      "email": {
+        "label": "Email",
+        "placeholder": "ví dụ: lan@example.com"
+      },
+      "address": {
+        "label": "Địa chỉ",
+        "placeholder": "ví dụ: 12 Lê Lợi, Quận 1, TP.HCM"
+      },
+      "notes": {
+        "label": "Ghi chú",
+        "placeholder": "Thông tin thêm..."
+      }
+    },
+    "login": {
+      "username": {
+        "label": "Tên đăng nhập / Email",
+        "placeholder": "user@example.com"
+      },
+      "password": {
+        "label": "Mật khẩu",
+        "placeholder": "••••••••"
+      },
+      "url": {
+        "label": "Địa chỉ trang web",
+        "placeholder": "example.com hoặc http://192.168.1.1"
+      },
+      "notes": {
+        "label": "Ghi chú",
+        "placeholder": "Thông tin thêm..."
+      }
+    },
+    "note": {
+      "content": {
+        "label": "Nội dung",
+        "placeholder": "Viết ghi chú ở đây..."
+      }
+    },
+    "file": {
+      "description": {
+        "label": "Mô tả",
+        "placeholder": "Đây là gì? Bản gốc được cất ở đâu?"
+      }
+    },
+    "financial": {
+      "institution": {
+        "label": "Tổ chức",
+        "placeholder": "ví dụ: Vietcombank"
+      },
+      "account_number": {
+        "label": "Số tài khoản",
+        "placeholder": "****1234"
+      },
+      "account_type": {
+        "label": "Loại tài khoản",
+        "placeholder": "ví dụ: Thanh toán, tiết kiệm, chứng khoán"
+      },
+      "routing_number": {
+        "label": "Mã ngân hàng / chi nhánh",
+        "placeholder": "ví dụ: BFTVVNVX"
+      },
+      "online_username": {
+        "label": "Tên đăng nhập trực tuyến / email",
+        "placeholder": "user@example.com"
+      },
+      "online_password": {
+        "label": "Mật khẩu trực tuyến",
+        "placeholder": "••••••••"
+      },
+      "notes": {
+        "label": "Ghi chú",
+        "placeholder": "Hướng dẫn truy cập, thông tin liên hệ..."
+      }
+    },
+    "card": {
+      "cardholder_name": {
+        "label": "Tên chủ thẻ",
+        "placeholder": "NGUYEN VAN AN"
+      },
+      "card_number": {
+        "label": "Số thẻ",
+        "placeholder": "1234 5678 9012 3456"
+      },
+      "expiration": {
+        "label": "Ngày hết hạn",
+        "placeholder": "MM/YY"
+      },
+      "cvv": {
+        "label": "CVV",
+        "placeholder": "123"
+      },
+      "pin": {
+        "label": "Mã PIN",
+        "placeholder": "••••"
+      },
+      "bank": {
+        "label": "Ngân hàng phát hành",
+        "placeholder": "ví dụ: Vietcombank, Techcombank"
+      },
+      "card_type": {
+        "label": "Loại thẻ",
+        "placeholder": "ví dụ: Visa, Mastercard, Napas"
+      },
+      "notes": {
+        "label": "Ghi chú",
+        "placeholder": "Thông tin thêm..."
+      }
+    },
+    "identity": {
+      "doc_type": {
+        "label": "Loại giấy tờ",
+        "placeholder": "ví dụ: Hộ chiếu, bằng lái xe, căn cước"
+      },
+      "doc_number": {
+        "label": "Số giấy tờ",
+        "placeholder": "ví dụ: 001234567890"
+      },
+      "issuing_country": {
+        "label": "Nơi cấp",
+        "placeholder": "ví dụ: Cục Cảnh sát QLHC về TTXH"
+      },
+      "issue_date": {
+        "label": "Ngày cấp",
+        "placeholder": "ví dụ: 15/03/2020"
+      },
+      "expiry_date": {
+        "label": "Ngày hết hạn",
+        "placeholder": "ví dụ: 14/03/2030"
+      },
+      "notes": {
+        "label": "Ghi chú",
+        "placeholder": "Nơi cất giữ, nhắc gia hạn, v.v."
+      }
+    },
+    "crypto": {
+      "wallet_name": {
+        "label": "Ví / Sàn giao dịch",
+        "placeholder": "ví dụ: Binance, ví cứng"
+      },
+      "seed_phrase": {
+        "label": "Cụm từ khôi phục ví",
+        "placeholder": "Cụm 12 hoặc 24 từ..."
+      },
+      "notes": {
+        "label": "Ghi chú",
+        "placeholder": "Hướng dẫn truy cập..."
+      }
+    },
+    "custom": {
+      "category": {
+        "label": "Nhóm",
+        "placeholder": "ví dụ: Bảo hiểm, thẻ thành viên, pháp lý, y tế..."
+      },
+      "details": {
+        "label": "Chi tiết",
+        "placeholder": "Nhập thông tin bạn muốn gửi lại..."
+      }
+    }
+  }
+}

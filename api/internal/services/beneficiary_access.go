@@ -52,7 +52,7 @@ func (s *BeneficiaryService) InitiateAccess(ctx context.Context, email string) e
 
 	appName := resolveAppName(ctx, s.repos, s.cfg)
 	link := fmt.Sprintf("%s/access?token=%s", s.cfg.BaseURL, raw)
-	s.email.SendAsync(ctx, email, "beneficiary_access_link", map[string]string{
+	s.email.SendAsync(ctx, email, bens[0].Language, "beneficiary_access_link", map[string]string{
 		"link":     link,
 		"app_name": appName,
 	})

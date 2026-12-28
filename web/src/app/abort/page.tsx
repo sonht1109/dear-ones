@@ -1,6 +1,8 @@
 "use client";
 
 import { SourceNotice } from "@/components/source-notice";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { useTranslations } from "next-intl";
 import { DEFAULT_APP_NAME } from "@/lib/brand";
 import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -10,6 +12,8 @@ import { ShieldOff, ShieldCheck, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 function AbortContent() {
+  const t = useTranslations("portal");
+  const tc = useTranslations("common");
   const params = useSearchParams();
   const token = params.get("token") ?? "";
 
@@ -26,7 +30,7 @@ function AbortContent() {
   async function handleAbort() {
     if (!token) {
       setState("error");
-      setErrorMsg("No token found in this link. Please check the email and try again.");
+      setErrorMsg(t("abort.noToken"));
       return;
     }
     setState("loading");
@@ -35,7 +39,7 @@ function AbortContent() {
       setState("success");
     } catch (err) {
       setState("error");
-      setErrorMsg(err instanceof APIError ? err.message : "Something went wrong. Please try again.");
+      setErrorMsg(err instanceof APIError ? err.message : tc("somethingWrong"));
     }
   }
 
@@ -56,48 +60,49 @@ function AbortContent() {
         {state === "confirm" && (
           <>
             <div className="space-y-2">
-              <h2 className="text-xl font-semibold text-text-primary">Abort vault delivery?</h2>
+              <h2 className="text-xl font-semibold text-text-primary">{t("abort.title")}</h2>
               <p className="text-sm text-text-secondary leading-relaxed">
-                You were designated as a trusted contact with permission to stop a false-alarm delivery.
-                Clicking the button below will abort the trigger and reset the check-in timer.
+                {t("abort.intro")}
               </p>
               <p className="text-sm text-text-secondary leading-relaxed">
-                Only do this if you have confirmed that the vault owner is safe.
+                {t("abort.onlyIfSafe")}
               </p>
             </div>
             <Button className="w-full" onClick={handleAbort}>
-              Yes, abort delivery
+              {t("abort.submit")}
             </Button>
           </>
         )}
 
         {state === "loading" && (
           <div className="space-y-2">
-            <h2 className="text-xl font-semibold text-text-primary">Aborting...</h2>
-            <p className="text-sm text-text-secondary">Please wait.</p>
+            <h2 className="text-xl font-semibold text-text-primary">{t("abort.loading")}</h2>
+            <p className="text-sm text-text-secondary">{t("abort.wait")}</p>
           </div>
         )}
 
         {state === "success" && (
           <div className="space-y-2">
-            <h2 className="text-xl font-semibold text-text-primary">Delivery aborted</h2>
+            <h2 className="text-xl font-semibold text-text-primary">{t("abort.doneTitle")}</h2>
             <p className="text-sm text-text-secondary leading-relaxed">
-              The vault delivery has been stopped. The owner&apos;s check-in timer has been reset.
-              No vault contents were shared.
+              {t("abort.doneText")}
             </p>
           </div>
         )}
 
         {state === "error" && (
           <div className="space-y-2">
-            <h2 className="text-xl font-semibold text-text-primary">Link unavailable</h2>
+            <h2 className="text-xl font-semibold text-text-primary">{t("linkUnavailable")}</h2>
             <p className="text-sm text-text-secondary leading-relaxed">{errorMsg}</p>
             <p className="text-sm text-text-muted">
-              This can happen if the abort window has passed, the trigger was already aborted,
-              or the link was already used.
+              {t("abort.reasons")}
             </p>
           </div>
         )}
+
+        <div className="flex justify-center print:hidden">
+          <LanguageSwitcher />
+        </div>
       </div>
       <SourceNotice className="mt-6" />
     </div>

@@ -112,11 +112,11 @@ func (s *DeliveryService) sendLink(ctx context.Context, owner *models.User, r *r
 	if err := s.repos.Beneficiaries.CreateDeliveryToken(ctx, dt); err != nil {
 		return err
 	}
-	err = s.email.Send(r.Email, "beneficiary_delivery", map[string]string{
+	err = s.email.Send(r.Email, r.Language, "beneficiary_delivery", map[string]string{
 		"beneficiary_name": r.Name,
 		"owner_name":       owner.DisplayName,
 		"portal_url":       fmt.Sprintf("%s/portal/%s", s.cfg.BaseURL, rawToken),
-		"expires_at":       dt.ExpiresAt.Format("January 2, 2006"),
+		"expires_at":       formatDate(r.Language, dt.ExpiresAt),
 		"app_name":         resolveAppName(ctx, s.repos, s.cfg),
 	})
 	if err != nil {
@@ -131,7 +131,7 @@ func (s *DeliveryService) notifyLockedTiers(ctx context.Context, owner *models.U
 		if r.Tier == "" || r.TierUnlockedAt.Valid {
 			continue
 		}
-		s.email.SendAsync(ctx, r.Email, "beneficiary_locked_tier", map[string]string{
+		s.email.SendAsync(ctx, r.Email, r.Language, "beneficiary_locked_tier", map[string]string{
 			"beneficiary_name": r.Name,
 			"owner_name":       owner.DisplayName,
 			"tier":             r.Tier,

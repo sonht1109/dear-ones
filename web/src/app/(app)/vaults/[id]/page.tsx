@@ -5,6 +5,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal, flushSync } from "react-dom";
 import DOMPurify from "dompurify";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import {
@@ -62,9 +63,12 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { cn } from "@/lib/utils";
+import { useFormat } from "@/i18n/use-format";
 import type { Vault, VaultEntry, EntryType, VaultEntryVersion } from "@/types";
 
 export default function VaultDetailPage() {
+  const t = useTranslations("vault");
+  const tc = useTranslations("common");
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -182,9 +186,9 @@ export default function VaultDetailPage() {
         }
       })
       .catch(() => {
-        toast({ title: "Failed to decrypt vault. Your key may have changed.", variant: "destructive" });
+        toast({ title: t("toast.decryptVaultFailed"), variant: "destructive" });
       });
-  }, [vault, router]);
+  }, [vault, router, t]);
 
   // Decrypt entries as they come in
   useEffect(() => {
@@ -195,22 +199,22 @@ export default function VaultDetailPage() {
         try {
           decrypted[entry.id] = await decryptObject(entry.encrypted_data, cek);
         } catch {
-          decrypted[entry.id] = { _error: "Could not decrypt" };
+          decrypted[entry.id] = { _error: t("entry.couldNotDecrypt") };
         }
       }
       setDecryptedEntries(decrypted);
     };
     run();
-  }, [cek, entries]);
+  }, [cek, entries, t]);
 
   const deleteMutation = useMutation({
     mutationFn: (entryId: string) => api.deleteEntry(params.id, entryId),
     onSuccess: () => {
-      toast({ title: "Entry deleted" });
+      toast({ title: t("toast.entryDeleted") });
       queryClient.invalidateQueries({ queryKey: ["entries", params.id] });
     },
     onError: (err) => {
-      toast({ title: err instanceof APIError ? err.message : "Failed to delete entry", variant: "destructive" });
+      toast({ title: err instanceof APIError ? err.message : t("toast.deleteEntryFailed"), variant: "destructive" });
     },
   });
 
@@ -228,15 +232,15 @@ export default function VaultDetailPage() {
   }, []);
 
   const handleBulkDelete = async () => {
-    if (!confirm(`Delete ${selectedIds.size} entr${selectedIds.size === 1 ? "y" : "ies"}? This cannot be undone.`)) return;
+    if (!confirm(t("bulk.confirmDelete", { count: selectedIds.size }))) return;
     const ids = Array.from(selectedIds);
     try {
       await api.bulkDeleteEntries(params.id, ids);
       exitSelectMode();
       queryClient.invalidateQueries({ queryKey: ["entries", params.id] });
-      toast({ title: `${ids.length} entr${ids.length === 1 ? "y" : "ies"} deleted` });
+      toast({ title: t("bulk.deleted", { count: ids.length }) });
     } catch {
-      toast({ title: "Failed to delete entries", variant: "destructive" });
+      toast({ title: t("bulk.deleteFailed"), variant: "destructive" });
     }
   };
 
@@ -267,7 +271,7 @@ export default function VaultDetailPage() {
         }
       }
     } catch {
-      toast({ title: "Incorrect password. Please try again.", variant: "destructive" });
+      toast({ title: t("locked.wrongPassword"), variant: "destructive" });
     } finally {
       setUnlockLoading(false);
     }
@@ -291,21 +295,24 @@ export default function VaultDetailPage() {
             </div>
           </div>
           <div className="space-y-1">
-            <h2 className="text-xl font-semibold text-text-primary">Vault locked</h2>
+            <h2 className="text-xl font-semibold text-text-primary">{t("locked.title")}</h2>
             <p className="text-sm text-text-secondary">
-              Enter your password to access <span className="font-medium">{vault.name}</span>.
+              {t.rich("locked.description", {
+                name: vault.name,
+                b: (chunks) => <span className="font-medium">{chunks}</span>,
+              })}
             </p>
           </div>
           <form onSubmit={handleUnlock} className="space-y-3 text-left">
             <PasswordInput
-              placeholder="Password"
+              placeholder={tc("password")}
               value={unlockPassword}
               onChange={(e) => setUnlockPassword(e.target.value)}
               autoFocus
               autoComplete="current-password"
             />
             <Button type="submit" className="w-full" disabled={unlockLoading || !unlockPassword}>
-              {unlockLoading ? "Unlocking…" : "Unlock"}
+              {unlockLoading ? t("locked.unlocking") : t("locked.unlock")}
             </Button>
           </form>
           <button
@@ -313,7 +320,7 @@ export default function VaultDetailPage() {
             className="text-sm text-text-muted hover:text-text-secondary transition-colors"
             onClick={() => router.replace("/login")}
           >
-            Sign in as a different user
+            {t("locked.otherUser")}
           </button>
         </div>
       </div>
@@ -357,7 +364,7 @@ export default function VaultDetailPage() {
                     className="gap-1.5"
                     onClick={() => setShowPreview(true)}
                   >
-                    <Eye className="h-3.5 w-3.5" /> Preview
+                    <Eye className="h-3.5 w-3.5" /> {t("header.preview")}
                   </Button>
                 )}
                 <Button
@@ -371,13 +378,13 @@ export default function VaultDetailPage() {
                       const blob = await api.exportVault(params.id);
                       saveBlob(blob, `vault-${vault.name}-${new Date().toISOString().slice(0, 10)}.zip`);
                     } catch {
-                      toast({ title: "Export failed", variant: "destructive" });
+                      toast({ title: t("header.exportFailed"), variant: "destructive" });
                     } finally {
                       setExporting(false);
                     }
                   }}
                 >
-                  <Download className="h-3.5 w-3.5" /> Export
+                  <Download className="h-3.5 w-3.5" /> {t("header.export")}
                 </Button>
                 <Button
                   size="sm"
@@ -385,7 +392,7 @@ export default function VaultDetailPage() {
                   className="gap-1.5"
                   onClick={() => setEditingVault(true)}
                 >
-                  <Pencil className="h-3.5 w-3.5" /> Edit
+                  <Pencil className="h-3.5 w-3.5" /> {tc("edit")}
                 </Button>
               </div>
             </div>
@@ -397,7 +404,7 @@ export default function VaultDetailPage() {
       {cek && (
         <div>
           <h2 className="text-sm font-medium text-text-secondary uppercase tracking-wide mb-3">
-            Message to beneficiaries
+            {t("message.heading")}
           </h2>
 
           {editingMessage ? (
@@ -418,7 +425,7 @@ export default function VaultDetailPage() {
               <button
                 className="absolute top-2.5 right-2.5 p-1 rounded text-text-muted hover:text-text-primary hover:bg-border transition-colors opacity-0 group-hover:opacity-100"
                 onClick={() => setEditingMessage(true)}
-                title="Edit message"
+                title={t("message.edit")}
               >
                 <Pencil className="h-3.5 w-3.5" />
               </button>
@@ -429,7 +436,7 @@ export default function VaultDetailPage() {
               onClick={() => setEditingMessage(true)}
             >
               <p className="text-sm text-text-muted group-hover:text-text-secondary">
-                + Add a personal note your beneficiaries will see when they open this vault.
+                {t("message.addPrompt")}
               </p>
             </button>
           )}
@@ -440,24 +447,24 @@ export default function VaultDetailPage() {
       <div>
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-medium text-text-secondary uppercase tracking-wide">
-            Contents ({entries?.length ?? 0})
+            {t("entries.heading", { count: entries?.length ?? 0 })}
           </h2>
           {!showAddEntry && (
             <div className="flex items-center gap-2">
               {cek && localEntries.length > 0 && (
                 selectMode ? (
                   <Button size="sm" variant="ghost" onClick={exitSelectMode}>
-                    Cancel
+                    {tc("cancel")}
                   </Button>
                 ) : (
                   <Button size="sm" variant="ghost" className="gap-1.5" onClick={() => setSelectMode(true)}>
-                    <CheckSquare className="h-3.5 w-3.5" /> Select
+                    <CheckSquare className="h-3.5 w-3.5" /> {t("entries.select")}
                   </Button>
                 )
               )}
               {!selectMode && (
                 <Button size="sm" className="gap-1.5" onClick={() => setShowAddEntry(true)}>
-                  <Plus className="h-3.5 w-3.5" /> Add entry
+                  <Plus className="h-3.5 w-3.5" /> {t("entries.add")}
                 </Button>
               )}
             </div>
@@ -478,7 +485,7 @@ export default function VaultDetailPage() {
 
         {!cek && (
           <div className="text-sm text-text-muted text-center py-6">
-            Decrypting vault contents…
+            {t("entries.decrypting")}
           </div>
         )}
 
@@ -487,10 +494,10 @@ export default function VaultDetailPage() {
             <CardContent className="flex flex-col items-center justify-center py-10 gap-3">
               <FileText className="h-8 w-8 text-text-muted" />
               <p className="text-sm text-text-secondary text-center">
-                This vault is empty. Add entries to store information for your beneficiaries.
+                {t("entries.empty")}
               </p>
               <Button size="sm" className="gap-1.5" onClick={() => setShowAddEntry(true)}>
-                <Plus className="h-3.5 w-3.5" /> Add first entry
+                <Plus className="h-3.5 w-3.5" /> {t("entries.addFirst")}
               </Button>
             </CardContent>
           </Card>
@@ -502,7 +509,7 @@ export default function VaultDetailPage() {
             .filter((g) => g.items.length > 0);
           const knownTypes = new Set(VAULT_ENTRY_GROUPS.map((g) => g.type));
           const ungrouped = localEntries.filter((e) => !knownTypes.has(e.entry_type));
-          if (ungrouped.length > 0) grouped.push({ type: "_other", label: "Other", items: ungrouped });
+          if (ungrouped.length > 0) grouped.push({ type: "_other", labelKey: "groups.custom", items: ungrouped });
 
           return (
             <div className="space-y-2">
@@ -520,7 +527,7 @@ export default function VaultDetailPage() {
                     >
                       <div className="flex items-center gap-2.5">
                         <EntryTypeIcon type={group.type} />
-                        <span className="text-sm font-semibold text-text-primary">{group.label}</span>
+                        <span className="text-sm font-semibold text-text-primary">{t(group.labelKey)}</span>
                         <span className="text-xs text-text-muted bg-surface-muted px-2 py-0.5 rounded-full font-medium">
                           {group.items.length}
                         </span>
@@ -566,7 +573,7 @@ export default function VaultDetailPage() {
                                   setExpandedEntry((prev) => (prev === entry.id ? null : entry.id))
                                 }
                                 onDelete={() => {
-                                  if (confirm("Delete this entry? This cannot be undone.")) {
+                                  if (confirm(t("entry.confirmDelete"))) {
                                     deleteMutation.mutate(entry.id);
                                   }
                                 }}
@@ -596,11 +603,11 @@ export default function VaultDetailPage() {
       <div>
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-medium text-text-secondary uppercase tracking-wide">
-            Access ({vaultBeneficiaries?.length ?? 0})
+            {t("access.heading", { count: vaultBeneficiaries?.length ?? 0 })}
           </h2>
           {cek && !showAssignBeneficiary && (
             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setShowAssignBeneficiary(true)}>
-              <UserPlus className="h-3.5 w-3.5" /> Grant access
+              <UserPlus className="h-3.5 w-3.5" /> {t("access.grant")}
             </Button>
           )}
         </div>
@@ -625,7 +632,7 @@ export default function VaultDetailPage() {
 
         {vaultBeneficiaries && vaultBeneficiaries.length === 0 && !showAssignBeneficiary && (
           <p className="text-sm text-text-muted py-3">
-            No beneficiaries have access to this vault yet.
+            {t("access.none")}
           </p>
         )}
 
@@ -647,7 +654,7 @@ export default function VaultDetailPage() {
         )}
 
         <p className="text-xs text-text-muted mt-3">
-          Each beneficiary needs a unique access key that you share with them privately. This key is never sent to our servers.
+          {t("access.keyNote")}
         </p>
       </div>
     </div>
@@ -667,26 +674,26 @@ export default function VaultDetailPage() {
     {selectMode && selectedIds.size > 0 && cek && (
       <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-2.5 bg-surface border border-border rounded-full shadow-lg shadow-black/10 whitespace-nowrap">
         <span className="text-sm font-medium text-text-primary pr-1">
-          {selectedIds.size} selected
+          {t("bulk.selected", { count: selectedIds.size })}
         </span>
         <div className="h-4 w-px bg-border" />
         <button
           className="flex items-center gap-1.5 text-sm px-2.5 py-1.5 rounded-full text-destructive hover:bg-destructive/10 transition-colors"
           onClick={handleBulkDelete}
         >
-          <Trash2 className="h-3.5 w-3.5" /> Delete
+          <Trash2 className="h-3.5 w-3.5" /> {tc("delete")}
         </button>
         <button
           className="flex items-center gap-1.5 text-sm px-2.5 py-1.5 rounded-full hover:bg-surface-muted/60 transition-colors"
           onClick={() => setBulkAction("move")}
         >
-          <ArrowRightLeft className="h-3.5 w-3.5" /> Move
+          <ArrowRightLeft className="h-3.5 w-3.5" /> {t("bulk.move")}
         </button>
         <button
           className="flex items-center gap-1.5 text-sm px-2.5 py-1.5 rounded-full hover:bg-surface-muted/60 transition-colors"
           onClick={() => setBulkAction("copy")}
         >
-          <Copy className="h-3.5 w-3.5" /> Copy
+          <Copy className="h-3.5 w-3.5" /> {t("bulk.copy")}
         </button>
         <div className="h-4 w-px bg-border" />
         <button className="text-text-muted hover:text-text-secondary transition-colors" onClick={exitSelectMode}>
@@ -732,6 +739,8 @@ function VaultPickerDialog({
   onDone: () => void;
   onCancel: () => void;
 }) {
+  const t = useTranslations("vault");
+  const tc = useTranslations("common");
   const queryClient = useQueryClient();
   const { data: vaults } = useQuery({ queryKey: ["vaults"], queryFn: () => api.listVaults() });
   const [targetId, setTargetId] = useState<string | null>(null);
@@ -745,7 +754,7 @@ function VaultPickerDialog({
     if (!targetVault?.cek_envelope) return;
     const unreadable = (id: string) => !decryptedEntries[id] || "_error" in decryptedEntries[id];
     if (selectedEntries.some((e) => unreadable(e.id))) {
-      toast({ title: `Could not decrypt all entries, so nothing was ${action === "move" ? "moved" : "copied"}`, variant: "destructive" });
+      toast({ title: t(`picker.${action}.decryptFailed`), variant: "destructive" });
       return;
     }
     setLoading(true);
@@ -774,11 +783,10 @@ function VaultPickerDialog({
       }
 
       queryClient.invalidateQueries({ queryKey: ["entries", targetId] });
-      const label = action === "move" ? "moved" : "copied";
-      toast({ title: `${selectedEntries.length} entr${selectedEntries.length === 1 ? "y" : "ies"} ${label} to ${targetVault.name}` });
+      toast({ title: t(`picker.${action}.done`, { count: selectedEntries.length, name: targetVault.name }) });
       onDone();
     } catch (err) {
-      toast({ title: err instanceof APIError ? err.message : `Failed to ${action} entries`, variant: "destructive" });
+      toast({ title: err instanceof APIError ? err.message : t(`picker.${action}.failed`), variant: "destructive" });
     } finally {
       setLoading(false);
     }
@@ -789,7 +797,7 @@ function VaultPickerDialog({
       <div className="bg-surface rounded-xl border border-border shadow-xl w-full max-w-sm p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h3 className="text-base font-semibold">
-            {action === "move" ? "Move" : "Copy"} {selectedEntries.length} entr{selectedEntries.length === 1 ? "y" : "ies"} to…
+            {t(`picker.${action}.title`, { count: selectedEntries.length })}
           </h3>
           <button className="text-text-muted hover:text-text-secondary" onClick={onCancel}>
             <X className="h-4 w-4" />
@@ -797,7 +805,7 @@ function VaultPickerDialog({
         </div>
 
         {otherVaults.length === 0 ? (
-          <p className="text-sm text-text-secondary py-2">You have no other vaults to {action} to. Create another vault first.</p>
+          <p className="text-sm text-text-secondary py-2">{t(`picker.${action}.noVaults`)}</p>
         ) : (
           <div className="space-y-1 max-h-64 overflow-y-auto">
             {otherVaults.map((v) => (
@@ -820,9 +828,9 @@ function VaultPickerDialog({
         )}
 
         <div className="flex gap-2 pt-1">
-          <Button variant="outline" className="flex-1" onClick={onCancel} disabled={loading}>Cancel</Button>
+          <Button variant="outline" className="flex-1" onClick={onCancel} disabled={loading}>{tc("cancel")}</Button>
           <Button className="flex-1" disabled={!targetId || loading} loading={loading} onClick={run}>
-            {action === "move" ? "Move" : "Copy"}
+            {t(`picker.${action}.button`)}
           </Button>
         </div>
       </div>
@@ -831,11 +839,6 @@ function VaultPickerDialog({
 }
 
 // ---- Edit vault form ----
-const editVaultSchema = z.object({
-  name: z.string().min(1, "Name is required").max(100),
-  description: z.string().max(500).optional(),
-});
-
 function EditVaultForm({
   vault,
   onDone,
@@ -845,6 +848,12 @@ function EditVaultForm({
   onDone: () => void;
   onCancel: () => void;
 }) {
+  const t = useTranslations("vault");
+  const tc = useTranslations("common");
+  const editVaultSchema = z.object({
+    name: z.string().min(1, tc("nameRequired")).max(100, t("edit.nameTooLong")),
+    description: z.string().max(500).optional(),
+  });
   const { register, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(editVaultSchema),
     defaultValues: { name: vault.name, description: vault.description ?? "" },
@@ -854,21 +863,21 @@ function EditVaultForm({
     mutationFn: (data: { name: string; description?: string }) =>
       api.updateVault(vault.id, data),
     onSuccess: () => {
-      toast({ title: "Vault updated", variant: "success" });
+      toast({ title: t("edit.updated"), variant: "success" });
       onDone();
     },
     onError: (err) => {
-      toast({ title: err instanceof APIError ? err.message : "Update failed", variant: "destructive" });
+      toast({ title: err instanceof APIError ? err.message : t("edit.failed"), variant: "destructive" });
     },
   });
 
   return (
     <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-3">
-      <Input label="Name" error={errors.name?.message} {...register("name")} />
-      <Input label="Description" {...register("description")} />
+      <Input label={tc("name")} error={errors.name?.message} {...register("name")} />
+      <Input label={t("edit.description")} {...register("description")} />
       <div className="flex gap-2">
         <Button type="submit" size="sm" loading={mutation.isPending} className="gap-1.5">
-          <Save className="h-3.5 w-3.5" /> Save
+          <Save className="h-3.5 w-3.5" /> {tc("save")}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
           <X className="h-3.5 w-3.5" />
@@ -879,29 +888,23 @@ function EditVaultForm({
 }
 
 // ---- Entry group definitions ----
-const VAULT_ENTRY_GROUPS = [
-  { type: "contact",   label: "Contacts" },
-  { type: "login",     label: "Logins" },
-  { type: "financial", label: "Financial Accounts" },
-  { type: "card",      label: "Cards" },
-  { type: "identity",  label: "Identity Documents" },
-  { type: "crypto",    label: "Crypto" },
-  { type: "file",      label: "Documents" },
-  { type: "note",      label: "Notes" },
-  { type: "custom",    label: "Other" },
+type GroupKey = `groups.${EntryType}`;
+
+const VAULT_ENTRY_GROUPS: { type: EntryType | "_other"; labelKey: GroupKey }[] = [
+  { type: "contact",   labelKey: "groups.contact" },
+  { type: "login",     labelKey: "groups.login" },
+  { type: "financial", labelKey: "groups.financial" },
+  { type: "card",      labelKey: "groups.card" },
+  { type: "identity",  labelKey: "groups.identity" },
+  { type: "crypto",    labelKey: "groups.crypto" },
+  { type: "file",      labelKey: "groups.file" },
+  { type: "note",      labelKey: "groups.note" },
+  { type: "custom",    labelKey: "groups.custom" },
 ];
 
 // ---- Add entry form ----
-const ENTRY_TYPES: { value: EntryType; label: string; tooltip: string }[] = [
-  { value: "contact",  label: "Contact",      tooltip: "Important people to reach — doctor, lawyer, work manager, etc." },
-  { value: "login",    label: "Login",        tooltip: "Website & app credentials — email, streaming, online banking, etc." },
-  { value: "financial",label: "Financial",    tooltip: "Bank accounts, investments, retirement funds, routing numbers, etc." },
-  { value: "card",     label: "Card",         tooltip: "Credit & debit cards — card number, CVV, PIN, expiration, etc." },
-  { value: "identity", label: "ID / Passport",tooltip: "Passports, driver's licenses, national IDs, and other identity documents." },
-  { value: "crypto",   label: "Crypto",       tooltip: "Crypto wallets & exchanges — seed phrases, wallet addresses, etc." },
-  { value: "file",     label: "Document",     tooltip: "Physical documents — will, insurance policy, property deed, etc." },
-  { value: "note",     label: "Note",         tooltip: "A personal note — instructions, wishes, or anything in your own words." },
-  { value: "custom",   label: "Custom",       tooltip: "Anything that doesn't fit another category — memberships, subscriptions, etc." },
+const ENTRY_TYPES: EntryType[] = [
+  "contact", "login", "financial", "card", "identity", "crypto", "file", "note", "custom",
 ];
 
 function AddEntryForm({
@@ -915,30 +918,31 @@ function AddEntryForm({
   onDone: () => void;
   onCancel: () => void;
 }) {
+  const t = useTranslations("vault");
   const [type, setType] = useState<EntryType>("contact");
 
   return (
     <Card className="mb-3">
       <CardContent className="pt-5">
-        <h3 className="text-sm font-medium text-text-primary mb-4">New entry</h3>
+        <h3 className="text-sm font-medium text-text-primary mb-4">{t("addEntry.title")}</h3>
 
         {/* Type selector */}
         <TooltipProvider>
           <div className="flex flex-wrap gap-2 mb-4">
-            {ENTRY_TYPES.map((t) => (
-              <Tooltip key={t.value} content={t.tooltip}>
+            {ENTRY_TYPES.map((option) => (
+              <Tooltip key={option} content={t(`addEntry.types.${option}.tooltip`)}>
                 <button
                   type="button"
-                  onClick={() => setType(t.value)}
+                  onClick={() => setType(option)}
                   className={cn(
                     "flex items-center gap-1.5 pl-2 pr-3 py-1.5 rounded-full text-xs font-medium border transition-colors",
-                    type === t.value
+                    type === option
                       ? "bg-primary text-white border-primary"
                       : "border-border text-text-secondary hover:border-primary/50 hover:text-text-primary"
                   )}
                 >
-                  <EntryTypeIcon type={t.value} size="sm" selected={type === t.value} />
-                  {t.label}
+                  <EntryTypeIcon type={option} size="sm" selected={type === option} />
+                  {t(`addEntry.types.${option}.label`)}
                 </button>
               </Tooltip>
             ))}
@@ -949,17 +953,7 @@ function AddEntryForm({
           vaultId={vaultId}
           cek={cek}
           type={type}
-          titlePlaceholder={
-            type === "contact" ? "e.g. Dr. Sarah Johnson, John at State Farm" :
-            type === "login" ? "e.g. Netflix, Gmail, Amazon" :
-            type === "financial" ? "e.g. Chase Checking, Fidelity 401k" :
-            type === "card" ? "e.g. Visa ending in 4242" :
-            type === "identity" ? "e.g. US Passport, Driver's License" :
-            type === "crypto" ? "e.g. Coinbase, Ledger wallet" :
-            type === "file" ? "e.g. Life insurance policy" :
-            type === "note" ? "e.g. Instructions for my executor" :
-            "e.g. Gym membership, Storage unit"
-          }
+          titlePlaceholder={t(`addEntry.types.${type}.titlePlaceholder`)}
           onDone={onDone}
           onCancel={onCancel}
         />
@@ -989,12 +983,16 @@ function EntryCard({
   vaultId: string;
   cek: Uint8Array;
 }) {
+  const t = useTranslations("vault");
+  const tc = useTranslations("common");
   const queryClient = useQueryClient();
   const [menuOpen, setMenuOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const d = decrypted as Record<string, string> | undefined;
   const title = d?.title ?? entry.entry_type;
+  const typeKey = `entryType.${entry.entry_type}` as const;
+  const typeName = t.has(typeKey) ? t(typeKey) : entry.entry_type;
 
   const favMutation = useMutation({
     mutationFn: (val: boolean) => api.updateEntry(vaultId, entry.id, { is_favorite: val }),
@@ -1006,7 +1004,7 @@ function EntryCard({
     return (
       <Card className="mb-3">
         <CardContent className="pt-5">
-          <h3 className="text-sm font-medium text-text-primary mb-4">Edit entry</h3>
+          <h3 className="text-sm font-medium text-text-primary mb-4">{t("entry.edit")}</h3>
           <EntryForm
             vaultId={vaultId}
             cek={cek}
@@ -1033,9 +1031,9 @@ function EntryCard({
           />
           <EntryTypeIcon type={entry.entry_type} />
           <div className="min-w-0">
-            <p className="text-sm font-medium text-text-primary truncate">{title}</p>
+            <p className="text-sm font-medium text-text-primary truncate">{d?.title ?? typeName}</p>
             {title.toLowerCase() !== entry.entry_type.toLowerCase() && (
-              <p className="text-xs text-text-muted capitalize">{entry.entry_type}</p>
+              <p className="text-xs text-text-muted first-letter:uppercase">{typeName}</p>
             )}
           </div>
         </div>
@@ -1045,7 +1043,7 @@ function EntryCard({
             variant="ghost"
             className="h-7 w-7"
             onClick={(e) => { e.stopPropagation(); favMutation.mutate(!entry.is_favorite); }}
-            title={entry.is_favorite ? "Remove from favorites" : "Add to favorites"}
+            title={entry.is_favorite ? t("entry.unfavorite") : t("entry.favorite")}
           >
             <Star className={cn("h-3.5 w-3.5", entry.is_favorite ? "fill-amber-400 text-amber-400" : "text-text-muted/50")} />
           </Button>
@@ -1067,19 +1065,19 @@ function EntryCard({
                     disabled={!d || !!d._error}
                     onClick={(e) => { e.stopPropagation(); setEditing(true); setMenuOpen(false); }}
                   >
-                    <Pencil className="h-3.5 w-3.5" /> Edit
+                    <Pencil className="h-3.5 w-3.5" /> {tc("edit")}
                   </button>
                   <button
                     className="flex w-full items-center gap-2 px-3 py-2 text-sm text-text-primary hover:bg-surface-muted"
                     onClick={(e) => { e.stopPropagation(); setShowHistory(true); setMenuOpen(false); }}
                   >
-                    <History className="h-3.5 w-3.5" /> History
+                    <History className="h-3.5 w-3.5" /> {t("entry.history")}
                   </button>
                   <button
                     className="flex w-full items-center gap-2 px-3 py-2 text-sm text-destructive hover:bg-destructive-50"
                     onClick={(e) => { e.stopPropagation(); onDelete(); setMenuOpen(false); }}
                   >
-                    <Trash2 className="h-3.5 w-3.5" /> Delete
+                    <Trash2 className="h-3.5 w-3.5" /> {tc("delete")}
                   </button>
                 </div>
               </>
@@ -1130,6 +1128,8 @@ function HistoryDrawer({
   onClose: () => void;
   onRestored: () => void;
 }) {
+  const t = useTranslations("vault");
+  const { formatDateTime } = useFormat();
   const queryClient = useQueryClient();
   const [expanded, setExpanded] = useState<string | null>(null);
   const [decryptedVersions, setDecryptedVersions] = useState<Record<string, Record<string, string>>>({});
@@ -1149,7 +1149,7 @@ function HistoryDrawer({
       setDecryptedVersions((prev) => ({ ...prev, [v.id]: data }));
       setExpanded(v.id);
     } catch {
-      toast({ title: "Failed to decrypt this version.", variant: "destructive" });
+      toast({ title: t("history.decryptFailed"), variant: "destructive" });
     }
   };
 
@@ -1168,11 +1168,11 @@ function HistoryDrawer({
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["entries", vaultId] });
-      toast({ title: "Entry restored to selected version.", variant: "success" });
+      toast({ title: t("history.restored"), variant: "success" });
       onRestored();
     },
     onError: (err) => {
-      toast({ title: err instanceof APIError ? err.message : "Restore failed.", variant: "destructive" });
+      toast({ title: err instanceof APIError ? err.message : t("history.restoreFailed"), variant: "destructive" });
     },
   });
 
@@ -1183,7 +1183,7 @@ function HistoryDrawer({
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
           <div className="flex items-center gap-2">
             <History className="h-4 w-4 text-text-muted" />
-            <h2 className="text-sm font-semibold text-text-primary">Version history</h2>
+            <h2 className="text-sm font-semibold text-text-primary">{t("history.title")}</h2>
           </div>
           <Button size="icon" variant="ghost" className="h-7 w-7" onClick={onClose}>
             <X className="h-4 w-4" />
@@ -1202,8 +1202,8 @@ function HistoryDrawer({
           {!isLoading && versions.length === 0 && (
             <div className="flex flex-col items-center justify-center h-48 gap-2 text-center px-6">
               <History className="h-8 w-8 text-text-muted" />
-              <p className="text-sm text-text-secondary">No previous versions found.</p>
-              <p className="text-xs text-text-muted">Versions are saved each time you edit an entry. They have the text, but not the files.</p>
+              <p className="text-sm text-text-secondary">{t("history.empty")}</p>
+              <p className="text-xs text-text-muted">{t("history.emptyHelp")}</p>
             </div>
           )}
 
@@ -1220,10 +1220,10 @@ function HistoryDrawer({
                     >
                       <div>
                         <p className="text-sm font-medium text-text-primary">
-                          {i === 0 ? "Before the last change" : `Version ${versions.length - i}`}
+                          {i === 0 ? t("history.beforeLast") : t("history.version", { number: versions.length - i })}
                         </p>
                         <p className="text-xs text-text-muted mt-0.5">
-                          Replaced on {new Date(v.created_at).toLocaleString()}
+                          {t("history.replacedOn", { date: formatDateTime(v.created_at) })}
                         </p>
                       </div>
                       <ChevronDown className={cn("h-4 w-4 text-text-muted transition-transform", isOpen && "rotate-180")} />
@@ -1239,7 +1239,7 @@ function HistoryDrawer({
                           loading={restoreMutation.isPending}
                           onClick={() => restoreMutation.mutate(v)}
                         >
-                          <RotateCcw className="h-3.5 w-3.5" /> Restore this version
+                          <RotateCcw className="h-3.5 w-3.5" /> {t("history.restore")}
                         </Button>
                       </div>
                     )}
@@ -1269,6 +1269,8 @@ function DeliveryMessageForm({
   onDone: (msg: string) => void;
   onCancel: () => void;
 }) {
+  const t = useTranslations("vault");
+  const tc = useTranslations("common");
   const [message, setMessage] = useState(currentMessage ?? "");
   const [isLoading, setIsLoading] = useState(false);
 
@@ -1281,10 +1283,10 @@ function DeliveryMessageForm({
         ? await encrypt(message.trim(), cek)
         : "";
       await api.updateVault(vaultId, { delivery_message_enc: delivery_message_enc || null } as Parameters<typeof api.updateVault>[1]);
-      toast({ title: "Message saved", variant: "success" });
+      toast({ title: t("message.saved"), variant: "success" });
       onDone(message.trim());
     } catch (err) {
-      toast({ title: err instanceof APIError ? err.message : "Failed to save message", variant: "destructive" });
+      toast({ title: err instanceof APIError ? err.message : t("message.saveFailed"), variant: "destructive" });
     } finally {
       setIsLoading(false);
     }
@@ -1295,18 +1297,18 @@ function DeliveryMessageForm({
       <CardContent className="pt-5">
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-text-secondary">Personal message</label>
+            <label className="text-xs font-medium text-text-secondary">{t("message.label")}</label>
             <RichTextEditor
               content={message}
               onChange={setMessage}
             />
           </div>
           <p className="text-xs text-text-muted">
-            This message is encrypted and can only be read by your beneficiaries after they unlock the vault.
+            {t("message.encrypted")}
           </p>
           <div className="flex gap-2 justify-end">
-            <Button type="button" variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
-            <Button type="submit" size="sm" loading={isLoading}>Save message</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={onCancel}>{tc("cancel")}</Button>
+            <Button type="submit" size="sm" loading={isLoading}>{t("message.save")}</Button>
           </div>
         </form>
       </CardContent>
@@ -1316,6 +1318,8 @@ function DeliveryMessageForm({
 
 // ---- Access mode control ----
 function AccessModeControl({ vault, onUpdated }: { vault: Vault; onUpdated: () => void }) {
+  const t = useTranslations("vault");
+  const tc = useTranslations("common");
   const isCascading = vault.access_mode === "cascading";
   const [cascadeDays, setCascadeDays] = useState(String(vault.cascade_window_days ?? 30));
   const [saving, setSaving] = useState(false);
@@ -1325,10 +1329,10 @@ function AccessModeControl({ vault, onUpdated }: { vault: Vault; onUpdated: () =
     setSaving(true);
     try {
       await api.updateVault(vault.id, { access_mode: cascading ? "cascading" : "simultaneous" });
-      toast({ title: cascading ? "Cascading mode enabled" : "Simultaneous mode enabled", variant: "success" });
+      toast({ title: cascading ? t("mode.cascadingEnabled") : t("mode.simultaneousEnabled"), variant: "success" });
       onUpdated();
     } catch (err) {
-      toast({ title: err instanceof APIError ? err.message : "Failed to update", variant: "destructive" });
+      toast({ title: err instanceof APIError ? err.message : t("mode.updateFailed"), variant: "destructive" });
     } finally { setSaving(false); }
   }
 
@@ -1338,10 +1342,10 @@ function AccessModeControl({ vault, onUpdated }: { vault: Vault; onUpdated: () =
     setSaving(true);
     try {
       await api.updateVault(vault.id, { cascade_window_days: days });
-      toast({ title: "Cascade window updated", variant: "success" });
+      toast({ title: t("mode.windowUpdated"), variant: "success" });
       onUpdated();
     } catch (err) {
-      toast({ title: err instanceof APIError ? err.message : "Failed to update", variant: "destructive" });
+      toast({ title: err instanceof APIError ? err.message : t("mode.updateFailed"), variant: "destructive" });
     } finally { setSaving(false); }
   }
 
@@ -1349,10 +1353,10 @@ function AccessModeControl({ vault, onUpdated }: { vault: Vault; onUpdated: () =
     setSavingNotify(true);
     try {
       await api.updateVault(vault.id, { notify_locked_tiers: checked });
-      toast({ title: checked ? "Locked-tier notifications on" : "Locked-tier notifications off", variant: "success" });
+      toast({ title: checked ? t("mode.notifyOn") : t("mode.notifyOff"), variant: "success" });
       onUpdated();
     } catch (err) {
-      toast({ title: err instanceof APIError ? err.message : "Failed to update", variant: "destructive" });
+      toast({ title: err instanceof APIError ? err.message : t("mode.updateFailed"), variant: "destructive" });
     } finally { setSavingNotify(false); }
   }
 
@@ -1360,20 +1364,20 @@ function AccessModeControl({ vault, onUpdated }: { vault: Vault; onUpdated: () =
     <div className="rounded-lg border border-border bg-surface-muted/40 px-4 py-3 mb-3 space-y-3">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-xs font-medium text-text-primary">Delivery mode</p>
+          <p className="text-xs font-medium text-text-primary">{t("mode.title")}</p>
           <p className="text-xs text-text-muted mt-0.5">
             {isCascading
-              ? "Cascading — beneficiaries receive access in tiers, one after another."
-              : "Simultaneous — all beneficiaries receive access at the same time."}
+              ? t("mode.cascadingHelp")
+              : t("mode.simultaneousHelp")}
           </p>
         </div>
         <div className="flex rounded-md border border-border overflow-hidden flex-shrink-0">
           {([
-            { value: false, label: "Simultaneous" },
-            { value: true, label: "Cascading" },
+            { value: false, label: "mode.simultaneous" },
+            { value: true, label: "mode.cascading" },
           ] as const).map(({ value, label }) => (
             <button
-              key={label}
+              key={String(value)}
               disabled={saving}
               onClick={() => handleModeToggle(value)}
               className={cn(
@@ -1383,7 +1387,7 @@ function AccessModeControl({ vault, onUpdated }: { vault: Vault; onUpdated: () =
                   : "text-text-muted hover:bg-surface-muted"
               )}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
@@ -1392,7 +1396,7 @@ function AccessModeControl({ vault, onUpdated }: { vault: Vault; onUpdated: () =
         <>
           <div className="flex items-center gap-2">
             <p className="text-xs text-text-secondary flex-1">
-              Cascade window — days before moving to the next tier if unreached:
+              {t("mode.window")}
             </p>
             <div className="flex items-center gap-1.5">
               <input
@@ -1403,11 +1407,11 @@ function AccessModeControl({ vault, onUpdated }: { vault: Vault; onUpdated: () =
                 onChange={(e) => setCascadeDays(e.target.value)}
                 className="w-16 text-sm rounded-md border border-border bg-surface px-2 py-1 text-center text-text-primary outline-none focus:ring-2 focus:ring-primary/30"
               />
-              <span className="text-xs text-text-muted">days</span>
+              <span className="text-xs text-text-muted">{t("mode.days")}</span>
               <Button size="sm" variant="outline" loading={saving}
                 disabled={parseInt(cascadeDays, 10) === vault.cascade_window_days}
                 onClick={handleSaveDays}>
-                Save
+                {tc("save")}
               </Button>
             </div>
           </div>
@@ -1431,10 +1435,10 @@ function AccessModeControl({ vault, onUpdated }: { vault: Vault; onUpdated: () =
             </button>
             <div>
               <p className="text-xs font-medium text-text-primary leading-tight">
-                Notify secondary &amp; tertiary on trigger
+                {t("mode.notifyTitle")}
               </p>
               <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
-                Send a heads-up email when the switch fires — no access link, just awareness that their turn is coming.
+                {t("mode.notifyHelp")}
               </p>
             </div>
           </div>
@@ -1458,6 +1462,7 @@ function AssignBeneficiaryForm({
   onDone: () => void;
   onCancel: () => void;
 }) {
+  const t = useTranslations("vault");
   const { data: beneficiaries } = useQuery({
     queryKey: ["beneficiaries"],
     queryFn: () => api.listBeneficiaries(),
@@ -1481,27 +1486,27 @@ function AssignBeneficiaryForm({
       beneficiary_cek_envelope: envelope,
       hint,
     });
-    toast({ title: "Access granted", variant: "success" });
+    toast({ title: t("assign.granted"), variant: "success" });
     onDone();
   };
 
   return (
     <Card className="mb-3">
       <CardContent className="pt-5">
-        <h3 className="text-sm font-medium text-text-primary mb-1">Grant vault access</h3>
+        <h3 className="text-sm font-medium text-text-primary mb-1">{t("assign.title")}</h3>
         <p className="text-xs text-text-muted mb-4">
-          Choose a beneficiary and set an access key. Share the access key with them directly — it&apos;s never stored on our servers.
+          {t("assign.description")}
         </p>
         <div className="space-y-3">
           <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-text-secondary">Beneficiary</label>
+            <label className="text-xs font-medium text-text-secondary">{t("assign.beneficiary")}</label>
             <select
               className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
               value={selectedId}
               onChange={(e) => setSelectedId(e.target.value)}
               required
             >
-              <option value="">Select a beneficiary...</option>
+              <option value="">{t("assign.select")}</option>
               {available.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name} ({b.email})
@@ -1511,13 +1516,13 @@ function AssignBeneficiaryForm({
             {available.length === 0 && beneficiaries && (
               <p className="text-xs text-text-muted mt-1">
                 {beneficiaries.length === 0
-                  ? "No beneficiaries yet. Add one from the Beneficiaries page."
-                  : "All beneficiaries already have access to this vault."}
+                  ? t("assign.noneYet")
+                  : t("assign.allAssigned")}
               </p>
             )}
           </div>
           <AccessKeyForm
-            submitLabel="Grant access"
+            submitLabel={t("access.grant")}
             about={[selected?.name ?? "", selected?.email ?? "", vaultName]}
             disabled={!selectedId}
             onSubmit={handleGrant}
@@ -1545,12 +1550,6 @@ type VaultBeneficiaryInfo = {
   tier_unlocked_at: string | null;
 };
 
-const TIER_LABELS: Record<string, string> = {
-  primary: "Primary",
-  secondary: "Secondary",
-  tertiary: "Tertiary",
-};
-
 const TIER_COLORS: Record<string, string> = {
   primary: "bg-amber-500 text-white border-amber-500",
   secondary: "bg-sky-500 text-white border-sky-500",
@@ -1574,6 +1573,8 @@ function VaultBeneficiaryRow({
   onRemoved: () => void;
   onChanged: () => void;
 }) {
+  const t = useTranslations("vault");
+  const tc = useTranslations("common");
   const [rekey, setRekey] = useState(false);
   const [hintDraft, setHintDraft] = useState<string | null>(null);
   const [tierLoading, setTierLoading] = useState(false);
@@ -1581,23 +1582,23 @@ function VaultBeneficiaryRow({
   const removeMutation = useMutation({
     mutationFn: () => api.removeVaultBeneficiary(vaultId, vb.beneficiary_id),
     onSuccess: () => {
-      toast({ title: "Access revoked" });
+      toast({ title: t("row.revoked") });
       onRemoved();
     },
     onError: (err) => {
-      toast({ title: err instanceof APIError ? err.message : "Failed to revoke", variant: "destructive" });
+      toast({ title: err instanceof APIError ? err.message : t("row.revokeFailed"), variant: "destructive" });
     },
   });
 
   const hintMutation = useMutation({
     mutationFn: (hint: string) => api.updateBeneficiaryHint(vaultId, vb.beneficiary_id, hint),
     onSuccess: () => {
-      toast({ title: "Hint updated", variant: "success" });
+      toast({ title: t("row.hintUpdated"), variant: "success" });
       setHintDraft(null);
       onChanged();
     },
     onError: (err) => {
-      toast({ title: err instanceof APIError ? err.message : "Failed to update the hint", variant: "destructive" });
+      toast({ title: err instanceof APIError ? err.message : t("row.hintFailed"), variant: "destructive" });
     },
   });
 
@@ -1605,10 +1606,10 @@ function VaultBeneficiaryRow({
     setTierLoading(true);
     try {
       await api.setBeneficiaryTier(vaultId, vb.beneficiary_id, { tier });
-      toast({ title: tier ? `Set to ${TIER_LABELS[tier]}` : "Tier cleared", variant: "success" });
+      toast({ title: tier ? t(`tier.setTo.${tier}`) : t("tier.cleared"), variant: "success" });
       onChanged();
     } catch (err) {
-      toast({ title: err instanceof APIError ? err.message : "Failed to set tier", variant: "destructive" });
+      toast({ title: err instanceof APIError ? err.message : t("tier.failed"), variant: "destructive" });
     } finally {
       setTierLoading(false);
     }
@@ -1642,13 +1643,13 @@ function VaultBeneficiaryRow({
             vb.email_confirmed ? "bg-success-50 text-success-700" : "bg-surface-muted text-text-muted"
           )}>
             {vb.email_confirmed ? <CheckCircle2 className="h-3 w-3" /> : <MailCheck className="h-3 w-3" />}
-            {vb.email_confirmed ? "Confirmed" : "Invited"}
+            {vb.email_confirmed ? t("row.confirmed") : t("row.invited")}
           </span>
           <Button
             size="icon"
             variant="ghost"
             className="h-8 w-8 text-text-muted hover:text-text-primary"
-            title="Change access key"
+            title={t("row.changeKey")}
             onClick={() => { setRekey((v) => !v); setHintDraft(null); }}
           >
             <Key className="h-3.5 w-3.5" />
@@ -1657,10 +1658,10 @@ function VaultBeneficiaryRow({
             size="icon"
             variant="ghost"
             className="h-8 w-8 text-text-muted hover:text-destructive hover:bg-destructive-50"
-            title="Revoke access"
+            title={t("row.revoke")}
             loading={removeMutation.isPending}
             onClick={() => {
-              if (confirm(`Revoke ${vb.beneficiary_name}'s access to this vault?`)) {
+              if (confirm(t("row.confirmRevoke", { name: vb.beneficiary_name }))) {
                 removeMutation.mutate();
               }
             }}
@@ -1673,9 +1674,9 @@ function VaultBeneficiaryRow({
         <div className="border-t border-border px-4 py-2.5 bg-surface-muted/30">
           {hintDraft === null ? (
             <div className="flex items-center gap-2">
-              <p className="text-xs text-text-muted truncate">{vb.hint ? `Hint: ${vb.hint}` : "No hint"}</p>
+              <p className="text-xs text-text-muted truncate">{vb.hint ? t("row.hint", { hint: vb.hint }) : t("row.noHint")}</p>
               <button className="text-xs text-primary hover:underline flex-shrink-0" onClick={() => setHintDraft(vb.hint)}>
-                {vb.hint ? "Edit hint" : "Add hint"}
+                {vb.hint ? t("row.editHint") : t("row.addHint")}
               </button>
             </div>
           ) : (
@@ -1685,16 +1686,16 @@ function VaultBeneficiaryRow({
             >
               <Input
                 id={`hint-${vb.id}`}
-                label="Hint"
+                label={t("row.hintLabel")}
                 maxLength={MAX_HINT_LENGTH}
                 value={hintDraft}
                 onChange={(e) => setHintDraft(e.target.value)}
-                hint="It is not encrypted, so do not write the key here. The access key does not change."
+                hint={t("row.hintHelp")}
                 autoFocus
               />
               <div className="flex gap-2 justify-end">
-                <Button type="button" size="sm" variant="ghost" onClick={() => setHintDraft(null)}>Cancel</Button>
-                <Button type="submit" size="sm" loading={hintMutation.isPending}>Save hint</Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setHintDraft(null)}>{tc("cancel")}</Button>
+                <Button type="submit" size="sm" loading={hintMutation.isPending}>{t("row.saveHint")}</Button>
               </div>
             </form>
           )}
@@ -1702,9 +1703,9 @@ function VaultBeneficiaryRow({
       )}
       {rekey && cek && (
         <div className="border-t border-border px-4 py-3 bg-surface-muted/50">
-          <p className="text-xs text-text-muted mb-3">The old key stops working when you save the new one.</p>
+          <p className="text-xs text-text-muted mb-3">{t("row.oldKey")}</p>
           <AccessKeyForm
-            submitLabel="Update key"
+            submitLabel={t("row.updateKey")}
             initialHint={vb.hint}
             about={[vb.beneficiary_name, vb.beneficiary_email, vaultName]}
             onCancel={() => setRekey(false)}
@@ -1715,7 +1716,7 @@ function VaultBeneficiaryRow({
                 beneficiary_cek_envelope: envelope,
                 hint,
               });
-              toast({ title: "Access key updated", variant: "success" });
+              toast({ title: t("row.keyUpdated"), variant: "success" });
               setRekey(false);
               onChanged();
             }}
@@ -1724,20 +1725,20 @@ function VaultBeneficiaryRow({
       )}
       {isCascading && (
         <div className="border-t border-border px-4 py-2.5 bg-surface-muted/30 flex items-center gap-2 flex-wrap">
-          <span className="text-xs text-text-muted">Cascade tier:</span>
-          {(["primary", "secondary", "tertiary"] as const).map((t) => (
+          <span className="text-xs text-text-muted">{t("tier.label")}</span>
+          {(["primary", "secondary", "tertiary"] as const).map((level) => (
             <button
-              key={t}
+              key={level}
               disabled={tierLoading}
-              onClick={() => handleTierChange(vb.tier === t ? null : t)}
+              onClick={() => handleTierChange(vb.tier === level ? null : level)}
               className={cn(
                 "px-2.5 py-0.5 rounded-full text-xs font-medium border transition-colors disabled:opacity-50",
-                vb.tier === t
-                  ? TIER_COLORS[t]
+                vb.tier === level
+                  ? TIER_COLORS[level]
                   : "border-border text-text-muted hover:bg-surface-muted"
               )}
             >
-              {TIER_LABELS[t]}
+              {t(`tier.${level}`)}
             </button>
           ))}
           {vb.tier && (
@@ -1746,7 +1747,7 @@ function VaultBeneficiaryRow({
               onClick={() => handleTierChange(null)}
               className="text-xs text-text-muted hover:text-text-primary ml-1 transition-colors disabled:opacity-50"
             >
-              Clear
+              {t("tier.clear")}
             </button>
           )}
         </div>
@@ -1771,22 +1772,23 @@ function VaultPreviewModal({
   cek: Uint8Array;
   onClose: () => void;
 }) {
+  const t = useTranslations("vault");
   const { data: branding } = useQuery({ queryKey: ["branding"], queryFn: () => api.getBranding(), staleTime: Infinity });
   const appName = branding?.app_name || DEFAULT_APP_NAME;
   const [expandedEntry, setExpandedEntry] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
 
-  const PREVIEW_GROUPS = [
-    { type: "contact",   label: "Contacts" },
-    { type: "login",     label: "Logins" },
-    { type: "financial", label: "Financial Accounts" },
-    { type: "card",      label: "Cards" },
-    { type: "identity",  label: "Identity Documents" },
-    { type: "crypto",    label: "Crypto" },
-    { type: "file",      label: "Documents" },
-    { type: "note",      label: "Notes" },
-    { type: "custom",    label: "Other" },
+  const PREVIEW_GROUPS: typeof VAULT_ENTRY_GROUPS = [
+    { type: "contact",   labelKey: "groups.contact" },
+    { type: "login",     labelKey: "groups.login" },
+    { type: "financial", labelKey: "groups.financial" },
+    { type: "card",      labelKey: "groups.card" },
+    { type: "identity",  labelKey: "groups.identity" },
+    { type: "crypto",    labelKey: "groups.crypto" },
+    { type: "file",      labelKey: "groups.file" },
+    { type: "note",      labelKey: "groups.note" },
+    { type: "custom",    labelKey: "groups.custom" },
   ];
 
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(
@@ -1808,7 +1810,7 @@ function VaultPreviewModal({
 
   const knownTypes = new Set(PREVIEW_GROUPS.map((g) => g.type));
   const ungrouped = entries.filter((e) => !knownTypes.has(e.entry_type));
-  if (ungrouped.length > 0) grouped.push({ type: "_other", label: "Other", items: ungrouped });
+  if (ungrouped.length > 0) grouped.push({ type: "_other", labelKey: "groups.custom", items: ungrouped });
 
   const toggleGroup = (type: string) =>
     setCollapsedGroups((prev) => {
@@ -1828,10 +1830,10 @@ function VaultPreviewModal({
         )}
         <span className="text-base font-semibold text-text-primary">{appName}</span>
         <span className="text-text-muted mx-1">·</span>
-        <span className="text-sm text-text-muted">Secure delivery</span>
+        <span className="text-sm text-text-muted">{t("preview.secureDelivery")}</span>
         <div className="ml-auto flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-medium border border-amber-200">
-            <Eye className="h-3 w-3" /> Owner preview
+            <Eye className="h-3 w-3" /> {t("preview.ownerPreview")}
           </span>
           <Button size="sm" variant="ghost" onClick={onClose}>
             <X className="h-4 w-4" />
@@ -1856,7 +1858,7 @@ function VaultPreviewModal({
           {/* Delivery message — matches portal style */}
           {deliveryMessage && (
             <div className="rounded-xl border border-amber-200/80 dark:border-amber-700/60 bg-amber-50/60 dark:bg-amber-950/30 px-5 py-5">
-              <p className="text-xs font-semibold text-amber-700/80 dark:text-amber-400/80 mb-3 uppercase tracking-wider">A message left for you</p>
+              <p className="text-xs font-semibold text-amber-700/80 dark:text-amber-400/80 mb-3 uppercase tracking-wider">{t("preview.messageTitle")}</p>
               <div className="text-sm text-text-primary leading-relaxed prose-sm" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(deliveryMessage) }} />
             </div>
           )}
@@ -1864,12 +1866,12 @@ function VaultPreviewModal({
           {/* Entries — grouped, matches portal exactly */}
           {entries.length === 0 ? (
             <div className="rounded-xl bg-surface/80 py-10 text-center text-sm text-text-muted" style={{ boxShadow: "0 1px 6px rgba(0,0,0,0.05)" }}>
-              This vault doesn&apos;t contain any entries yet.
+              {t("preview.empty")}
             </div>
           ) : (
             <div className="space-y-2">
               <p className="text-xs text-text-muted font-medium px-1 mb-1">
-                {entries.length} item{entries.length === 1 ? "" : "s"} · {grouped.length} group{grouped.length === 1 ? "" : "s"}
+                {t("preview.summary", { items: entries.length, groups: grouped.length })}
               </p>
               {grouped.map((group) => {
                 const isCollapsed = collapsedGroups.has(group.type);
@@ -1881,7 +1883,7 @@ function VaultPreviewModal({
                     >
                       <div className="flex items-center gap-2.5">
                         <EntryTypeIcon type={group.type} />
-                        <span className="text-sm font-semibold text-text-primary">{group.label}</span>
+                        <span className="text-sm font-semibold text-text-primary">{t(group.labelKey)}</span>
                         <span className="text-xs text-text-muted bg-surface-muted px-2 py-0.5 rounded-full font-medium">
                           {group.items.length}
                         </span>
@@ -1894,7 +1896,8 @@ function VaultPreviewModal({
                       <div className="border-t border-border/40">
                         {group.items.map((entry, idx) => {
                           const d = decryptedEntries[entry.id] as Record<string, string> | undefined;
-                          const title = d?.title ?? entry.entry_type;
+                          const typeKey = `entryType.${entry.entry_type}` as const;
+                          const title = d?.title ?? (t.has(typeKey) ? t(typeKey) : entry.entry_type);
                           const expanded = expandedEntry === entry.id;
                           const isLast = idx === group.items.length - 1;
                           return (
@@ -1926,22 +1929,22 @@ function VaultPreviewModal({
 
           {/* Save options — matches portal style */}
           <div className="rounded-xl border border-border bg-surface-muted px-5 py-4 space-y-3 print:hidden">
-            <p className="text-sm font-medium text-text-primary">This is how it will look to your beneficiary</p>
+            <p className="text-sm font-medium text-text-primary">{t("preview.howItLooks")}</p>
             <p className="text-xs text-text-secondary leading-relaxed">
-              They will see a Save as JSON and Print button to keep a copy before the link expires. You can print this preview or close it to continue editing.
+              {t("preview.howItLooksHelp")}
             </p>
             <button
               onClick={handlePrint}
               className="w-full rounded-lg border border-border bg-surface hover:bg-surface-muted text-text-primary text-sm font-medium py-2.5 transition-colors"
             >
-              Print this preview
+              {t("preview.print")}
             </button>
           </div>
         </div>
       </main>
 
       <footer className="py-4 text-center text-xs text-text-muted border-t border-border">
-        {appName} · Your information is end-to-end encrypted and decrypted only in your browser.
+        {t("preview.footer", { appName })}
       </footer>
     </div>
   );

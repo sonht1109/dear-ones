@@ -1,8 +1,10 @@
+import { cookies, headers } from "next/headers";
 import { getRequestConfig } from "next-intl/server";
+import { LANGUAGE_COOKIE, pickLanguage } from "./config";
+import { messages } from "./messages";
 
-export default getRequestConfig(async ({ locale }) => {
-  return {
-    locale: locale ?? "en",
-    messages: (await import(`../../locales/${locale ?? "en"}.json`)).default,
-  };
+export default getRequestConfig(async () => {
+  const saved = (await cookies()).get(LANGUAGE_COOKIE)?.value;
+  const locale = pickLanguage(saved, (await headers()).get("accept-language"));
+  return { locale, messages: messages[locale] };
 });

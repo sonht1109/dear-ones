@@ -28,7 +28,7 @@ func TestEveryEmailHasATemplate(t *testing.T) {
 		}
 		for _, m := range send.FindAllStringSubmatch(string(src), -1) {
 			found++
-			if _, _, err := s.render(m[1], map[string]string{}); err != nil {
+			if _, _, err := s.render("en", m[1], map[string]string{}); err != nil {
 				t.Errorf("%s: %v", f, err)
 			}
 		}
@@ -53,7 +53,7 @@ func TestEmailWithSpecialCharactersInNames(t *testing.T) {
 		body = string(content)
 		return err
 	}
-	err := s.Send("to@example.com", "beneficiary_delivery", map[string]string{"owner_name": "{{.x}} <b>Bo</b>\r\nBcc: x@example.com"})
+	err := s.Send("to@example.com", "en", "beneficiary_delivery", map[string]string{"owner_name": "{{.x}} <b>Bo</b>\r\nBcc: x@example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}

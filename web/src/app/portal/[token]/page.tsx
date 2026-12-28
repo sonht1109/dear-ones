@@ -5,6 +5,9 @@ import { DEFAULT_APP_NAME } from "@/lib/brand";
 import { useState, useEffect } from "react";
 import { flushSync } from "react-dom";
 import DOMPurify from "dompurify";
+import { useTranslations } from "next-intl";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { useFormat } from "@/i18n/use-format";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -57,6 +60,7 @@ type PortalState =
   | "error";
 
 export default function PortalPage() {
+  const t = useTranslations("portal");
   const params = useParams<{ token: string }>();
   const { data: branding } = useQuery({
     queryKey: ["branding"],
@@ -90,7 +94,7 @@ export default function PortalPage() {
       setState("unlock");
     },
     onError: (err) => {
-      setErrorMsg(err instanceof APIError ? err.message : "This link is invalid or has expired.");
+      setErrorMsg(err instanceof APIError ? err.message : t("delivery.invalidLink"));
       setState("error");
     },
   });
@@ -121,7 +125,7 @@ export default function PortalPage() {
       try {
         cek = await unwrapCEKForBeneficiary(vault.beneficiary_cek_envelope, sharedSecret);
       } catch {
-        setErrorMsg("The access key is incorrect. Please check it and try again.");
+        setErrorMsg(t("delivery.wrongKey"));
         return;
       }
       setCek(cek);
@@ -142,7 +146,7 @@ export default function PortalPage() {
         try {
           decrypted[entry.id] = await decryptObject(entry.encrypted_data, cek);
         } catch {
-          decrypted[entry.id] = { _error: "Could not decrypt this entry" };
+          decrypted[entry.id] = { _error: t("delivery.badEntry") };
         }
       }
 
@@ -150,7 +154,7 @@ export default function PortalPage() {
       setDecryptedEntries(decrypted);
       setState("vaults");
     } catch (err) {
-      setErrorMsg(err instanceof APIError ? err.message : "Failed to load vault.");
+      setErrorMsg(err instanceof APIError ? err.message : t("delivery.loadFailed"));
     } finally {
       setUnlocking(false);
     }
@@ -167,12 +171,12 @@ export default function PortalPage() {
         )}
         <span className="text-base font-semibold text-text-primary">{appName}</span>
         <span className="text-text-muted mx-1">·</span>
-        <span className="text-sm text-text-muted">Secure delivery</span>
+        <span className="text-sm text-text-muted">{t("delivery.header")}</span>
       </header>
 
       <main className="flex-1 flex flex-col items-center justify-center p-4">
         {state === "verifying" && (
-          <div className="text-center text-text-muted text-sm">Verifying your link…</div>
+          <div className="text-center text-text-muted text-sm">{t("delivery.verifying")}</div>
         )}
 
         {state === "error" && <ErrorState message={errorMsg} />}
@@ -206,7 +210,10 @@ export default function PortalPage() {
       </main>
 
       <footer className="py-5 text-center text-xs text-text-muted">
-        {appName} · Your information is end-to-end encrypted and decrypted only in your browser.
+        <div className="mb-3 print:hidden">
+          <LanguageSwitcher />
+        </div>
+        {t("delivery.footer", { appName })}
         <SourceNotice className="mt-2" />
       </footer>
     </div>
@@ -228,6 +235,8 @@ function UnlockForm({
   error?: string;
   hint?: string | null;
 }) {
+  const t = useTranslations("portal");
+  const tc = useTranslations("common");
   return (
     <div className="w-full max-w-md space-y-6">
       <div className="text-center">
@@ -237,9 +246,9 @@ function UnlockForm({
         >
           <Heart className="h-9 w-9 text-rose-400" />
         </div>
-        <h1 className="text-2xl font-semibold text-text-primary">Someone left something for you</h1>
+        <h1 className="text-2xl font-semibold text-text-primary">{t("delivery.title")}</h1>
         <p className="text-sm text-text-secondary mt-2.5 max-w-xs mx-auto leading-relaxed">
-          You&apos;ve been named as a beneficiary. Enter the access key you were given to unlock what was left for you.
+          {t("delivery.intro")}
         </p>
       </div>
 
@@ -247,21 +256,21 @@ function UnlockForm({
         <div className="flex items-start gap-2.5 p-3 rounded-xl bg-rose-50/70 border border-rose-100">
           <Lock className="h-4 w-4 text-rose-400 flex-shrink-0 mt-0.5" />
           <p className="text-xs text-rose-700/80">
-            End-to-end encrypted. Only someone with the access key can read the contents — not even our servers.
+            {t("delivery.encrypted")}
           </p>
         </div>
 
         {hint && (
           <div className="px-1">
-            <p className="text-xs text-text-muted mb-1">Hint from the vault owner</p>
+            <p className="text-xs text-text-muted mb-1">{t("delivery.hintTitle")}</p>
             <p className="text-sm text-text-primary font-medium">{hint}</p>
           </div>
         )}
 
         <PasswordInput
-          label="Access key"
-          placeholder="Enter the key you were given"
-          hint="Capital letters and extra spaces do not matter."
+          label={tc("accessKey.label")}
+          placeholder={t("delivery.keyPlaceholder")}
+          hint={t("delivery.keyHint")}
           value={sharedSecret}
           onChange={(e) => onSecretChange(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && onUnlock()}
@@ -281,28 +290,28 @@ function UnlockForm({
           disabled={!sharedSecret.trim()}
         >
           <Unlock className="h-4 w-4" />
-          Unlock vault
+          {t("delivery.unlock")}
         </Button>
       </div>
 
       <p className="text-xs text-text-muted text-center">
-        If you don&apos;t have an access key, the person who set up this vault should have shared it with you privately.
+        {t("delivery.noKey")}
       </p>
     </div>
   );
 }
 
 const ENTRY_GROUPS = [
-  { type: "contact",   label: "Contacts" },
-  { type: "login",     label: "Logins" },
-  { type: "financial", label: "Financial Accounts" },
-  { type: "card",      label: "Cards" },
-  { type: "identity",  label: "Identity Documents" },
-  { type: "crypto",    label: "Crypto" },
-  { type: "file",      label: "Documents" },
-  { type: "note",      label: "Notes" },
-  { type: "custom",    label: "Other" },
-];
+  { type: "contact",   label: "groups.contact" },
+  { type: "login",     label: "groups.login" },
+  { type: "financial", label: "groups.financial" },
+  { type: "card",      label: "groups.card" },
+  { type: "identity",  label: "groups.identity" },
+  { type: "crypto",    label: "groups.crypto" },
+  { type: "file",      label: "groups.file" },
+  { type: "note",      label: "groups.note" },
+  { type: "custom",    label: "groups.other" },
+] as const;
 
 function VaultView({
   vault,
@@ -325,19 +334,26 @@ function VaultView({
   accessToken: string;
   onToggleEntry: (id: string) => void;
 }) {
+  const t = useTranslations("portal");
+  const tEntries = useTranslations("entries");
+  const { formatDate } = useFormat();
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(
-    () => new Set(ENTRY_GROUPS.map((g) => g.type))
+    () => new Set<string>(ENTRY_GROUPS.map((g) => g.type))
   );
   const [printing, setPrinting] = useState(false);
 
-  const grouped = ENTRY_GROUPS
+  const grouped: Array<{
+    type: string;
+    label: (typeof ENTRY_GROUPS)[number]["label"];
+    items: typeof entries;
+  }> = ENTRY_GROUPS
     .map((g) => ({ ...g, items: entries.filter((e) => e.entry_type === g.type) }))
     .filter((g) => g.items.length > 0);
 
   // Catch any entry types not in ENTRY_GROUPS
-  const knownTypes = new Set(ENTRY_GROUPS.map((g) => g.type));
+  const knownTypes = new Set<string>(ENTRY_GROUPS.map((g) => g.type));
   const ungrouped = entries.filter((e) => !knownTypes.has(e.entry_type));
-  if (ungrouped.length > 0) grouped.push({ type: "_other", label: "Other", items: ungrouped });
+  if (ungrouped.length > 0) grouped.push({ type: "_other", label: "groups.other", items: ungrouped });
 
   const toggleGroup = (type: string) =>
     setCollapsedGroups((prev) => {
@@ -360,7 +376,7 @@ function VaultView({
         return {
           type: entry.entry_type,
           title: d.title,
-          fields: getEntryFields(entry.entry_type as EntryType, d).map(({ label, value }) => ({ label, value })),
+          fields: getEntryFields(entry.entry_type as EntryType, d, tEntries).map(({ label, value }) => ({ label, value })),
           files: parseAttachments(d).map((a) => a.name),
         };
       })
@@ -392,19 +408,19 @@ function VaultView({
 
       {deliveryMessage && (
         <div className="rounded-xl border border-amber-200/80 dark:border-amber-700/60 bg-amber-50/60 dark:bg-amber-950/30 px-5 py-5">
-          <p className="text-xs font-semibold text-amber-700/80 dark:text-amber-400/80 mb-3 uppercase tracking-wider">A message left for you</p>
+          <p className="text-xs font-semibold text-amber-700/80 dark:text-amber-400/80 mb-3 uppercase tracking-wider">{t("delivery.message")}</p>
           <div className="text-sm text-text-primary leading-relaxed prose-sm" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(deliveryMessage) }} />
         </div>
       )}
 
       {entries.length === 0 ? (
         <div className="rounded-xl bg-surface/80 py-10 text-center text-sm text-text-muted" style={{ boxShadow: "0 1px 6px rgba(0,0,0,0.05)" }}>
-          This vault doesn&apos;t contain any entries.
+          {t("delivery.empty")}
         </div>
       ) : (
         <div className="space-y-2">
           <p className="text-xs text-text-muted font-medium px-1 mb-1">
-            {entries.length} item{entries.length === 1 ? "" : "s"} · {grouped.length} group{grouped.length === 1 ? "" : "s"}
+            {t("delivery.summary", { items: entries.length, groups: grouped.length })}
           </p>
           {grouped.map((group) => {
             const isCollapsed = collapsedGroups.has(group.type);
@@ -417,7 +433,7 @@ function VaultView({
                 >
                   <div className="flex items-center gap-2.5">
                     <EntryTypeIcon type={group.type} />
-                    <span className="text-sm font-semibold text-text-primary">{group.label}</span>
+                    <span className="text-sm font-semibold text-text-primary">{t(group.label)}</span>
                     <span className="text-xs text-text-muted bg-surface-muted px-2 py-0.5 rounded-full font-medium">
                       {group.items.length}
                     </span>
@@ -470,9 +486,9 @@ function VaultView({
         <div className="flex items-start gap-3">
           <AlertTriangle className="h-5 w-5 flex-shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
           <div className="space-y-1">
-            <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">Save this information now</p>
+            <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">{t("delivery.saveTitle")}</p>
             <p className="text-sm text-amber-800 dark:text-amber-300 leading-relaxed">
-              This link expires on <strong>{new Date(expiresAt).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</strong>. After that, you will no longer be able to access this vault. Save a copy before then.
+              {t.rich("delivery.expires", { date: formatDate(expiresAt), b: (c) => <strong>{c}</strong> })}
             </p>
           </div>
         </div>
@@ -482,17 +498,17 @@ function VaultView({
             className="rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-amber-900/30 hover:bg-amber-50 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-200 text-sm font-medium py-2.5 transition-colors flex items-center justify-center gap-2"
           >
             <Download className="h-4 w-4" />
-            Save as JSON
+            {t("delivery.saveJson")}
           </button>
           <button
             onClick={handlePrint}
             className="rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-amber-900/30 hover:bg-amber-50 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-200 text-sm font-medium py-2.5 transition-colors"
           >
-            Print / Save as PDF
+            {t("delivery.print")}
           </button>
         </div>
         <p className="text-xs text-amber-700/70 dark:text-amber-400/70 text-center">
-          JSON and Print save the text only. Open each entry and download its files too.
+          {t("delivery.filesNote")}
         </p>
       </div>
     </div>
@@ -500,17 +516,18 @@ function VaultView({
 }
 
 function ErrorState({ message }: { message: string }) {
+  const t = useTranslations("portal");
   return (
     <div className="w-full max-w-md text-center space-y-4">
       <div className="h-14 w-14 rounded-full bg-destructive-50 flex items-center justify-center mx-auto">
         <AlertCircle className="h-7 w-7 text-destructive" />
       </div>
       <div>
-        <h1 className="text-xl font-semibold text-text-primary">Link unavailable</h1>
+        <h1 className="text-xl font-semibold text-text-primary">{t("linkUnavailable")}</h1>
         <p className="text-sm text-text-secondary mt-2">{message}</p>
       </div>
       <p className="text-xs text-text-muted">
-        If you believe this is an error, please reach out to the person who shared this link with you.
+        {t("delivery.errorHelp")}
       </p>
     </div>
   );

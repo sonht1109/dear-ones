@@ -18,11 +18,11 @@ func (r *UserRepo) Create(ctx context.Context, u *models.User) error {
 		INSERT INTO users (
 			id, email, display_name, password_hash,
 			argon2_params, mek_salt, mek_envelope,
-			email_verify_token, email_verify_expires, role, timezone
+			email_verify_token, email_verify_expires, role, timezone, language
 		) VALUES (
 			:id, :email, :display_name, :password_hash,
 			:argon2_params, :mek_salt, :mek_envelope,
-			:email_verify_token, :email_verify_expires, :role, :timezone
+			:email_verify_token, :email_verify_expires, :role, :timezone, :language
 		)`
 	_, err := r.db.NamedExecContext(ctx, query, u)
 	return err
@@ -63,6 +63,11 @@ func (r *UserRepo) UpdateDisplayName(ctx context.Context, id, name string) error
 
 func (r *UserRepo) UpdateTimezone(ctx context.Context, id, timezone string) error {
 	_, err := r.db.ExecContext(ctx, `UPDATE users SET timezone = $2, updated_at = NOW() WHERE id = $1`, id, timezone)
+	return err
+}
+
+func (r *UserRepo) UpdateLanguage(ctx context.Context, id, language string) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE users SET language = $2, updated_at = NOW() WHERE id = $1`, id, language)
 	return err
 }
 

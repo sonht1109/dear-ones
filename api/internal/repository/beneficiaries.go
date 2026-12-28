@@ -34,11 +34,11 @@ func (r *BeneficiaryRepo) Create(ctx context.Context, b *models.Beneficiary) err
 		INSERT INTO beneficiaries (
 			id, user_id, name, email, phone, relationship, notes_enc,
 			email_confirm_token, email_confirm_expires, verification_method,
-			photo_data
+			photo_data, language
 		) VALUES (
 			:id, :user_id, :name, :email, :phone, :relationship, :notes_enc,
 			:email_confirm_token, :email_confirm_expires, :verification_method,
-			:photo_data
+			:photo_data, :language
 		)`, b)
 	return err
 }
@@ -90,6 +90,7 @@ func (r *BeneficiaryRepo) Update(ctx context.Context, b *models.Beneficiary) err
 			email_confirm_expires = :email_confirm_expires,
 			verification_method = :verification_method,
 			photo_data = :photo_data,
+			language = :language,
 			phone_verified = :phone_verified,
 			is_active = :is_active,
 			updated_at = NOW()
@@ -190,6 +191,7 @@ type Recipient struct {
 	AssignmentID   string           `db:"id"`
 	Name           string           `db:"name"`
 	Email          string           `db:"email"`
+	Language       string           `db:"language"`
 	Tier           string           `db:"tier"`
 	TierUnlockedAt models.NullTime  `db:"tier_unlocked_at"`
 	TierWindowDays models.NullInt32 `db:"tier_cascade_window_days"`
@@ -200,7 +202,7 @@ type Recipient struct {
 func (r *BeneficiaryRepo) ListRecipients(ctx context.Context, vaultID string) ([]*Recipient, error) {
 	recipients := make([]*Recipient, 0)
 	err := r.db.SelectContext(ctx, &recipients, `
-		SELECT vb.id, b.name, b.email, COALESCE(vb.tier, '') AS tier, vb.tier_unlocked_at, vb.tier_cascade_window_days,
+		SELECT vb.id, b.name, b.email, b.language, COALESCE(vb.tier, '') AS tier, vb.tier_unlocked_at, vb.tier_cascade_window_days,
 		       COUNT(dt.id) > 0 AS has_link, COALESCE(MAX(dt.access_count), 0) > 0 AS opened
 		FROM vault_beneficiaries vb
 		JOIN beneficiaries b ON b.id = vb.beneficiary_id AND b.is_active
@@ -265,8 +267,8 @@ func (r *BeneficiaryRepo) GetTrustedContacts(ctx context.Context, userID string)
 
 func (r *BeneficiaryRepo) CreateTrustedContact(ctx context.Context, tc *models.TrustedContact) error {
 	_, err := r.db.NamedExecContext(ctx, `
-		INSERT INTO trusted_contacts (id, user_id, name, email, phone, photo_data, notify_on_final_warning, can_abort)
-		VALUES (:id, :user_id, :name, :email, :phone, :photo_data, :notify_on_final_warning, :can_abort)`, tc)
+		INSERT INTO trusted_contacts (id, user_id, name, email, phone, photo_data, notify_on_final_warning, can_abort, language)
+		VALUES (:id, :user_id, :name, :email, :phone, :photo_data, :notify_on_final_warning, :can_abort, :language)`, tc)
 	return err
 }
 
@@ -279,6 +281,7 @@ func (r *BeneficiaryRepo) UpdateTrustedContact(ctx context.Context, tc *models.T
 			photo_data = :photo_data,
 			notify_on_final_warning = :notify_on_final_warning,
 			can_abort = :can_abort,
+			language = :language,
 			abort_token_hash = :abort_token_hash,
 			abort_token_expires = :abort_token_expires,
 			updated_at = NOW()

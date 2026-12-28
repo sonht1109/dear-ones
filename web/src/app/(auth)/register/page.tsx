@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useLocale, useTranslations } from "next-intl";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input, PasswordInput, PasswordStrengthMeter } from "@/components/ui/input";
@@ -20,19 +21,31 @@ import {
 } from "@/lib/crypto";
 import { useAuthStore } from "@/store/auth";
 
-const registerSchema = z.object({
-  display_name: z.string().min(1, "Your name is required").max(100),
-  email: z.string().email("Please enter a valid email address"),
+const makeSchema = (m: { noName: string; badEmail: string; shortSecret: string }) => z.object({
+  display_name: z.string().min(1, m.noName).max(100),
+  email: z.string().email(m.badEmail),
   password: z
     .string()
-    .min(12, "Password must be at least 12 characters"),
+    .min(12, m.shortSecret),
   invite_code: z.string().optional(),
 });
 
-type RegisterForm = z.infer<typeof registerSchema>;
+type RegisterFields = z.infer<ReturnType<typeof makeSchema>>;
 
 export default function RegisterPage() {
+  return <Suspense><RegisterForm /></Suspense>;
+}
+
+function RegisterForm() {
+  const t = useTranslations("auth");
+  const tc = useTranslations("common");
+  const language = useLocale();
+  const schema = useMemo(
+    () => makeSchema({ noName: t("register.nameRequired"), badEmail: tc("invalidEmail"), shortSecret: tc("passwordTooShort") }),
+    [t, tc]
+  );
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { setAuth } = useAuthStore();
   const [isLoading, setIsLoading] = useState(false);
 
@@ -41,13 +54,14 @@ export default function RegisterPage() {
     handleSubmit,
     control,
     formState: { errors },
-  } = useForm<RegisterForm>({
-    resolver: zodResolver(registerSchema),
+  } = useForm<RegisterFields>({
+    resolver: zodResolver(schema),
+    defaultValues: { invite_code: searchParams.get("code") ?? "" },
   });
 
   const passwordValue = useWatch({ control, name: "password", defaultValue: "" });
 
-  const onSubmit = async (data: RegisterForm) => {
+  const onSubmit = async (data: RegisterFields) => {
     setIsLoading(true);
     try {
       // 1. Generate crypto material client-side before contacting the server
@@ -64,6 +78,7 @@ export default function RegisterPage() {
         invite_code: data.invite_code,
         mek_salt: mekSalt,
         mek_envelope: mekEnvelope,
+        language,
       });
 
       // 3. Store MEK and crypto session in sessionStorage
@@ -77,7 +92,7 @@ export default function RegisterPage() {
         ? err.message
         : err instanceof Error
         ? err.message
-        : "Something went wrong. Please try again.";
+        : tc("somethingWrong");
       toast({ title: msg, variant: "destructive" });
     } finally {
       setIsLoading(false);
@@ -87,23 +102,23 @@ export default function RegisterPage() {
   return (
     <>
       <h1 className="text-xl font-semibold text-text-primary mb-1">
-        Create your vault
+        {t("register.title")}
       </h1>
       <p className="text-sm text-text-secondary mb-6">
-        Set up your account to get started
+        {t("register.subtitle")}
       </p>
 
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
         <Input
-          label="Your name"
+          label={t("yourName")}
           type="text"
           autoComplete="name"
-          placeholder="Jane Smith"
+          placeholder={t("namePlaceholder")}
           error={errors.display_name?.message}
           {...register("display_name")}
         />
         <Input
-          label="Email address"
+          label={tc("emailAddress")}
           type="email"
           autoComplete="email"
           error={errors.email?.message}
@@ -111,37 +126,35 @@ export default function RegisterPage() {
         />
         <div>
           <PasswordInput
-            label="Password"
+            label={tc("password")}
             autoComplete="new-password"
-            hint="At least 12 characters"
+            hint={t("passwordHint")}
             error={errors.password?.message}
             {...register("password")}
           />
           <PasswordStrengthMeter value={passwordValue} />
         </div>
         <Input
-          label="Invite code"
+          label={t("register.inviteCode")}
           type="text"
-          placeholder="Optional"
+          placeholder={tc("optional")}
           error={errors.invite_code?.message}
           {...register("invite_code")}
         />
 
         <Button type="submit" loading={isLoading} className="w-full mt-2">
-          Create account
+          {t("register.submit")}
         </Button>
       </form>
 
       <p className="mt-4 text-center text-xs text-text-muted leading-relaxed">
-        By creating an account, you acknowledge this is a personal tool and
-        not a substitute for legal estate planning.
+        {t("register.disclaimer")}
       </p>
 
       <p className="mt-4 text-center text-sm text-text-secondary">
-        Already have an account?{" "}
-        <Link href="/login" className="text-primary font-medium hover:underline">
-          Sign in
-        </Link>
+        {t.rich("register.haveAccount", {
+          link: (c) => <Link href="/login" className="text-primary font-medium hover:underline">{c}</Link>,
+        })}
       </p>
     </>
   );

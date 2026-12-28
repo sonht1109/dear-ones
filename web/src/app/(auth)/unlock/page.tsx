@@ -3,6 +3,7 @@
 import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Lock } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
@@ -20,6 +21,8 @@ export default function UnlockPage() {
 }
 
 function UnlockForm() {
+  const t = useTranslations("auth");
+  const tc = useTranslations("common");
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, logout } = useAuthStore();
@@ -47,7 +50,7 @@ function UnlockForm() {
       storeMEK(mek);
       router.replace(safeReturnPath(searchParams.get("return"), "/vaults"));
     } catch {
-      toast({ title: "Incorrect password. Please try again.", variant: "destructive" });
+      toast({ title: t("unlock.wrongPassword"), variant: "destructive" });
     } finally {
       setIsLoading(false);
     }
@@ -61,18 +64,17 @@ function UnlockForm() {
             <Lock className="h-6 w-6 text-primary" />
           </div>
         </div>
-        <h1 className="text-xl font-semibold text-text-primary">Vault locked</h1>
+        <h1 className="text-xl font-semibold text-text-primary">{t("unlock.title")}</h1>
         <p className="text-sm text-text-secondary">
           {user?.display_name
-            ? `Welcome back, ${user.display_name}. `
-            : ""}
-          Enter your password to continue.
+            ? t("unlock.promptNamed", { name: user.display_name })
+            : t("unlock.prompt")}
         </p>
       </div>
 
       <form onSubmit={handleUnlock} className="space-y-4">
         <PasswordInput
-          placeholder="Password"
+          placeholder={tc("password")}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoFocus
@@ -80,7 +82,7 @@ function UnlockForm() {
         />
 
         <Button type="submit" className="w-full" disabled={isLoading || !password}>
-          {isLoading ? "Unlocking…" : "Unlock"}
+          {isLoading ? t("unlock.unlocking") : t("unlock.submit")}
         </Button>
       </form>
 
@@ -93,7 +95,7 @@ function UnlockForm() {
             router.replace("/login");
           }}
         >
-          Sign in as a different user
+          {t("unlock.otherUser")}
         </button>
       </div>
     </div>

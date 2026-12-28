@@ -1,0 +1,240 @@
+{
+  "locked": {
+    "title": "Két đã khóa",
+    "description": "Nhập mật khẩu để mở <b>{name}</b>.",
+    "unlock": "Mở khóa",
+    "unlocking": "Đang mở khóa…",
+    "otherUser": "Đăng nhập bằng tài khoản khác",
+    "wrongPassword": "Mật khẩu không đúng. Vui lòng thử lại."
+  },
+  "toast": {
+    "decryptVaultFailed": "Không giải mã được két. Có thể khóa của bạn đã thay đổi.",
+    "entryDeleted": "Đã xóa mục",
+    "deleteEntryFailed": "Không xóa được mục"
+  },
+  "header": {
+    "preview": "Xem trước",
+    "export": "Xuất dữ liệu",
+    "exportFailed": "Không xuất được dữ liệu"
+  },
+  "edit": {
+    "description": "Mô tả",
+    "nameTooLong": "Tên chỉ được dài tối đa 100 ký tự",
+    "updated": "Đã cập nhật két",
+    "failed": "Không cập nhật được"
+  },
+  "message": {
+    "heading": "Lời nhắn cho người nhận",
+    "edit": "Sửa lời nhắn",
+    "addPrompt": "+ Thêm lời nhắn riêng để người nhận đọc khi mở két này.",
+    "label": "Lời nhắn riêng",
+    "encrypted": "Lời nhắn này được mã hóa. Chỉ người nhận mới đọc được, sau khi họ mở khóa két.",
+    "save": "Lưu lời nhắn",
+    "saved": "Đã lưu lời nhắn",
+    "saveFailed": "Không lưu được lời nhắn"
+  },
+  "entries": {
+    "heading": "Nội dung ({count})",
+    "select": "Chọn",
+    "add": "Thêm mục",
+    "decrypting": "Đang giải mã nội dung két…",
+    "empty": "Két này đang trống. Hãy thêm mục để lưu thông tin cho người nhận.",
+    "addFirst": "Thêm mục đầu tiên"
+  },
+  "groups": {
+    "contact": "Liên hệ",
+    "login": "Đăng nhập",
+    "financial": "Tài khoản tài chính",
+    "card": "Thẻ",
+    "identity": "Giấy tờ tùy thân",
+    "crypto": "Tiền mã hóa",
+    "file": "Tài liệu",
+    "note": "Ghi chú",
+    "custom": "Khác"
+  },
+  "entryType": {
+    "contact": "liên hệ",
+    "login": "đăng nhập",
+    "financial": "tài chính",
+    "card": "thẻ",
+    "identity": "giấy tờ tùy thân",
+    "crypto": "tiền mã hóa",
+    "file": "tài liệu",
+    "note": "ghi chú",
+    "custom": "tùy chỉnh"
+  },
+  "addEntry": {
+    "title": "Mục mới",
+    "types": {
+      "contact": {
+        "label": "Liên hệ",
+        "tooltip": "Những người quan trọng cần liên lạc — bác sĩ, luật sư, quản lý ở chỗ làm, v.v.",
+        "titlePlaceholder": "ví dụ: BS. Nguyễn Thu Hà, anh Minh bên bảo hiểm"
+      },
+      "login": {
+        "label": "Đăng nhập",
+        "tooltip": "Tài khoản trang web và ứng dụng — email, xem phim, ngân hàng trực tuyến, v.v.",
+        "titlePlaceholder": "ví dụ: Netflix, Gmail, Shopee"
+      },
+      "financial": {
+        "label": "Tài chính",
+        "tooltip": "Tài khoản ngân hàng, đầu tư, quỹ hưu trí, số tài khoản, v.v.",
+        "titlePlaceholder": "ví dụ: Tài khoản thanh toán Vietcombank, tài khoản chứng khoán"
+      },
+      "card": {
+        "label": "Thẻ",
+        "tooltip": "Thẻ tín dụng và thẻ ghi nợ — số thẻ, CVV, PIN, ngày hết hạn, v.v.",
+        "titlePlaceholder": "ví dụ: Thẻ Visa có số cuối 4242"
+      },
+      "identity": {
+        "label": "CCCD / Hộ chiếu",
+        "tooltip": "Hộ chiếu, bằng lái xe, căn cước công dân và các giấy tờ tùy thân khác.",
+        "titlePlaceholder": "ví dụ: Hộ chiếu, bằng lái xe"
+      },
+      "crypto": {
+        "label": "Tiền mã hóa",
+        "tooltip": "Ví và sàn tiền mã hóa — cụm từ khôi phục, địa chỉ ví, v.v.",
+        "titlePlaceholder": "ví dụ: Coinbase, ví Ledger"
+      },
+      "file": {
+        "label": "Tài liệu",
+        "tooltip": "Giấy tờ bản cứng — di chúc, hợp đồng bảo hiểm, giấy tờ nhà đất, v.v.",
+        "titlePlaceholder": "ví dụ: Hợp đồng bảo hiểm nhân thọ"
+      },
+      "note": {
+        "label": "Ghi chú",
+        "tooltip": "Lời nhắn riêng — hướng dẫn, mong muốn hoặc bất cứ điều gì bạn muốn viết.",
+        "titlePlaceholder": "ví dụ: Hướng dẫn cho người lo liệu di sản"
+      },
+      "custom": {
+        "label": "Tùy chỉnh",
+        "tooltip": "Những gì không thuộc loại nào ở trên — thẻ hội viên, gói đăng ký, v.v.",
+        "titlePlaceholder": "ví dụ: Thẻ tập gym, kho gửi đồ"
+      }
+    }
+  },
+  "entry": {
+    "edit": "Sửa mục",
+    "history": "Lịch sử",
+    "favorite": "Thêm vào mục yêu thích",
+    "unfavorite": "Bỏ khỏi mục yêu thích",
+    "confirmDelete": "Xóa mục này? Bạn sẽ không thể hoàn tác.",
+    "couldNotDecrypt": "Không giải mã được"
+  },
+  "history": {
+    "title": "Lịch sử phiên bản",
+    "empty": "Chưa có phiên bản cũ nào.",
+    "emptyHelp": "Mỗi lần bạn sửa một mục, phiên bản cũ sẽ được lưu lại. Phiên bản cũ chỉ có phần chữ, không có tệp.",
+    "beforeLast": "Trước lần sửa gần nhất",
+    "version": "Phiên bản {number}",
+    "replacedOn": "Được thay thế lúc {date}",
+    "restore": "Khôi phục phiên bản này",
+    "restored": "Đã khôi phục mục về phiên bản đã chọn.",
+    "restoreFailed": "Không khôi phục được.",
+    "decryptFailed": "Không giải mã được phiên bản này."
+  },
+  "bulk": {
+    "selected": "Đã chọn {count}",
+    "move": "Chuyển",
+    "copy": "Sao chép",
+    "confirmDelete": "Xóa {count} mục? Bạn sẽ không thể hoàn tác.",
+    "deleted": "Đã xóa {count} mục",
+    "deleteFailed": "Không xóa được các mục"
+  },
+  "picker": {
+    "move": {
+      "title": "Chuyển {count} mục đến…",
+      "button": "Chuyển",
+      "done": "Đã chuyển {count} mục đến {name}",
+      "failed": "Không chuyển được các mục",
+      "decryptFailed": "Có mục không giải mã được, nên chưa chuyển mục nào",
+      "noVaults": "Bạn không có két nào khác để chuyển đến. Hãy tạo thêm một két trước."
+    },
+    "copy": {
+      "title": "Sao chép {count} mục đến…",
+      "button": "Sao chép",
+      "done": "Đã sao chép {count} mục đến {name}",
+      "failed": "Không sao chép được các mục",
+      "decryptFailed": "Có mục không giải mã được, nên chưa sao chép mục nào",
+      "noVaults": "Bạn không có két nào khác để sao chép đến. Hãy tạo thêm một két trước."
+    }
+  },
+  "access": {
+    "heading": "Quyền truy cập ({count})",
+    "grant": "Cấp quyền truy cập",
+    "none": "Chưa có người nhận nào được truy cập két này.",
+    "keyNote": "Mỗi người nhận cần một khóa truy cập riêng, do bạn tự đưa cho họ một cách kín đáo. Khóa này không bao giờ được gửi đến máy chủ của chúng tôi."
+  },
+  "mode": {
+    "title": "Cách chuyển giao",
+    "simultaneous": "Cùng lúc",
+    "cascading": "Lần lượt",
+    "simultaneousHelp": "Cùng lúc — tất cả người nhận được truy cập cùng một thời điểm.",
+    "cascadingHelp": "Lần lượt — người nhận được truy cập theo từng bậc, hết bậc này đến bậc khác.",
+    "simultaneousEnabled": "Đã bật chế độ mở cùng lúc",
+    "cascadingEnabled": "Đã bật chế độ mở lần lượt theo bậc",
+    "updateFailed": "Không cập nhật được",
+    "window": "Thời gian chờ mỗi bậc — số ngày trước khi chuyển sang bậc tiếp theo nếu chưa liên lạc được:",
+    "days": "ngày",
+    "windowUpdated": "Đã cập nhật thời gian chờ mỗi bậc",
+    "notifyTitle": "Báo cho bậc thứ hai và thứ ba khi kích hoạt",
+    "notifyHelp": "Gửi email báo trước khi việc chuyển giao được kích hoạt. Email không có đường dẫn truy cập, chỉ để họ biết sẽ đến lượt mình.",
+    "notifyOn": "Đã bật thông báo cho các bậc còn khóa",
+    "notifyOff": "Đã tắt thông báo cho các bậc còn khóa"
+  },
+  "assign": {
+    "title": "Cấp quyền truy cập két",
+    "description": "Chọn người nhận và đặt khóa truy cập. Hãy tự đưa khóa cho họ — khóa không bao giờ được lưu trên máy chủ của chúng tôi.",
+    "beneficiary": "Người nhận",
+    "select": "Chọn người nhận...",
+    "noneYet": "Chưa có người nhận nào. Hãy thêm ở trang Người nhận.",
+    "allAssigned": "Tất cả người nhận đã được truy cập két này.",
+    "granted": "Đã cấp quyền truy cập"
+  },
+  "row": {
+    "confirmed": "Đã xác nhận",
+    "invited": "Đã mời",
+    "changeKey": "Đổi khóa truy cập",
+    "revoke": "Thu hồi quyền truy cập",
+    "confirmRevoke": "Thu hồi quyền truy cập két này của {name}?",
+    "revoked": "Đã thu hồi quyền truy cập",
+    "revokeFailed": "Không thu hồi được",
+    "hint": "Gợi ý: {hint}",
+    "noHint": "Chưa có gợi ý",
+    "editHint": "Sửa gợi ý",
+    "addHint": "Thêm gợi ý",
+    "hintLabel": "Gợi ý",
+    "hintHelp": "Gợi ý không được mã hóa, vì vậy đừng viết khóa ở đây. Khóa truy cập không thay đổi.",
+    "saveHint": "Lưu gợi ý",
+    "hintUpdated": "Đã cập nhật gợi ý",
+    "hintFailed": "Không cập nhật được gợi ý",
+    "oldKey": "Khóa cũ sẽ không dùng được nữa khi bạn lưu khóa mới.",
+    "updateKey": "Cập nhật khóa",
+    "keyUpdated": "Đã cập nhật khóa truy cập"
+  },
+  "tier": {
+    "label": "Bậc mở lần lượt:",
+    "primary": "Thứ nhất",
+    "secondary": "Thứ hai",
+    "tertiary": "Thứ ba",
+    "clear": "Bỏ chọn",
+    "setTo": {
+      "primary": "Đã đặt vào bậc thứ nhất",
+      "secondary": "Đã đặt vào bậc thứ hai",
+      "tertiary": "Đã đặt vào bậc thứ ba"
+    },
+    "cleared": "Đã bỏ bậc",
+    "failed": "Không đặt được bậc"
+  },
+  "preview": {
+    "secureDelivery": "Chuyển giao an toàn",
+    "ownerPreview": "Chủ két xem trước",
+    "messageTitle": "Lời nhắn dành cho bạn",
+    "empty": "Két này chưa có mục nào.",
+    "summary": "{items} mục · {groups} nhóm",
+    "howItLooks": "Người nhận sẽ thấy như thế này",
+    "howItLooksHelp": "Họ sẽ thấy nút lưu dạng JSON và nút in để giữ một bản trước khi đường dẫn hết hạn. Bạn có thể in bản xem trước này, hoặc đóng lại để tiếp tục chỉnh sửa.",
+    "print": "In bản xem trước",
+    "footer": "{appName} · Thông tin của bạn được mã hóa đầu cuối và chỉ được giải mã trong trình duyệt của bạn."
+  }
+}

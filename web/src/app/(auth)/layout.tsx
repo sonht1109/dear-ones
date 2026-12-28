@@ -2,7 +2,9 @@
 
 import { DEFAULT_APP_NAME } from "@/lib/brand";
 import { SourceNotice } from "@/components/source-notice";
+import { LanguageSwitcher } from "@/components/language-switcher";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import { ShieldEllipsis } from "lucide-react";
 import { api } from "@/lib/api";
 
@@ -11,6 +13,7 @@ export default function AuthLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const t = useTranslations("common");
   const { data: branding } = useQuery({
     queryKey: ["branding"],
     queryFn: () => api.getBranding(),
@@ -33,7 +36,7 @@ export default function AuthLayout({
             <span className="text-3xl font-semibold text-text-primary">{appName}</span>
           </>
         )}
-        <p className="text-base text-text-muted">Your final message, safely delivered.</p>
+        <p className="text-base text-text-muted">{t("tagline")}</p>
       </div>
 
       {/* Card */}
@@ -43,9 +46,10 @@ export default function AuthLayout({
 
       {/* Disclaimer */}
       <p className="mt-6 max-w-md text-center text-xs text-text-muted leading-relaxed">
-        {appName} is a personal tool for sharing information with loved ones.
-        It is not a substitute for a legal will or estate plan.
+        {t("disclaimer", { appName })}
       </p>
+
+      <LanguageSwitcher className="mt-4" />
 
       {/* Attribution */}
       <SourceNotice className="mt-3" />

@@ -16,6 +16,7 @@ func safeUser(u *models.User) map[string]interface{} {
 		"mfa_enabled":      u.MFAEnabled,
 		"has_recovery_key": u.RecoveryKeyEnvelope.Valid,
 		"timezone":         u.Timezone,
+		"language":         u.Language,
 		"created_at":       u.CreatedAt,
 	}
 }

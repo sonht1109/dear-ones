@@ -1,6 +1,8 @@
 "use client";
 
 import { SourceNotice } from "@/components/source-notice";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { useTranslations } from "next-intl";
 import { DEFAULT_APP_NAME } from "@/lib/brand";
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -15,6 +17,8 @@ import Link from "next/link";
 type PortalInfo = Awaited<ReturnType<typeof api.getBeneficiaryPortal>>;
 
 function AccessContent() {
+  const t = useTranslations("portal");
+  const tc = useTranslations("common");
   const params = useSearchParams();
   const token = params.get("token") ?? "";
 
@@ -39,7 +43,7 @@ function AccessContent() {
         setPortal(info);
         setStep("portal");
       } catch {
-        setErrorMsg("This link is invalid or has expired. Please request a new one.");
+        setErrorMsg(t("access.invalidLink"));
         setStep("error");
       }
     })();
@@ -53,7 +57,7 @@ function AccessContent() {
       await api.initiateBeneficiaryAccess(email.trim());
       setStep("sent");
     } catch (err) {
-      setErrorMsg(err instanceof APIError ? err.message : "Something went wrong. Please try again.");
+      setErrorMsg(err instanceof APIError ? err.message : tc("somethingWrong"));
       setStep("error");
     }
   }
@@ -89,7 +93,7 @@ function AccessContent() {
             <span className="text-3xl font-semibold text-text-primary">{appName}</span>
           </>
         )}
-        <p className="text-base text-text-muted">Your final message, safely delivered.</p>
+        <p className="text-base text-text-muted">{tc("tagline")}</p>
       </div>
 
       {/* Card */}
@@ -100,29 +104,28 @@ function AccessContent() {
           </div>
           <div>
             <h1 className="text-lg font-semibold text-text-primary">
-              {isPortal ? `Welcome, ${portal?.beneficiary_name}` : "Check your beneficiary status"}
+              {isPortal ? t("access.welcome", { name: portal?.beneficiary_name ?? "" }) : t("access.title")}
             </h1>
-            <p className="text-xs text-text-muted">Beneficiary portal</p>
+            <p className="text-xs text-text-muted">{t("access.subtitle")}</p>
           </div>
         </div>
 
         {step === "email" && (
           <>
             <p className="text-sm text-text-secondary leading-relaxed">
-              If you have been listed as a beneficiary, enter your email address to see which
-              vaults you have been assigned to and verify your status.
+              {t("access.intro")}
             </p>
             <form onSubmit={handleEmailSubmit} className="space-y-4">
               <Input
-                label="Your email address"
+                label={t("access.emailLabel")}
                 type="email"
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
+                placeholder={t("access.emailPlaceholder")}
               />
               <Button type="submit" className="w-full bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 dark:bg-green-950/30 dark:hover:bg-green-950/50 dark:text-green-400 dark:border-green-700/50">
-                Send access link
+                {t("access.send")}
               </Button>
             </form>
           </>
@@ -130,23 +133,21 @@ function AccessContent() {
 
         {step === "sent" && (
           <div className="space-y-2">
-            <h2 className="text-base font-semibold text-text-primary">Check your inbox</h2>
+            <h2 className="text-base font-semibold text-text-primary">{t("access.sentTitle")}</h2>
             <p className="text-sm text-text-secondary leading-relaxed">
-              If your email is registered as a beneficiary, you&apos;ll receive a secure link to view your status.
-              The link expires in 30 minutes and can only be used once.
+              {t("access.sentText")}
             </p>
           </div>
         )}
 
         {step === "loading_token" && (
-          <p className="text-sm text-text-secondary">Verifying link…</p>
+          <p className="text-sm text-text-secondary">{t("access.verifying")}</p>
         )}
 
         {step === "portal" && portal && (
           <div className="space-y-4">
             <p className="text-sm text-text-secondary leading-relaxed">
-              You are listed as a beneficiary for the following {portal.owners.length === 1 ? "person" : "people"}.
-              Vault contents are not accessible until the vault owner&apos;s switch triggers.
+              {t("access.listed", { count: portal.owners.length })}
             </p>
 
             <div className="space-y-3">
@@ -159,7 +160,7 @@ function AccessContent() {
                     <div>
                       <p className="text-sm font-semibold text-text-primary">{owner.owner_display_name}</p>
                       <p className="text-xs text-text-muted mt-0.5">
-                        {owner.vault_count} vault{owner.vault_count !== 1 ? "s" : ""} assigned
+                        {t("access.vaultCount", { count: owner.vault_count })}
                       </p>
                     </div>
                     <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
@@ -167,7 +168,7 @@ function AccessContent() {
                         ? "bg-green-50 text-green-700"
                         : "bg-amber-50 text-amber-700"
                     }`}>
-                      {owner.email_confirmed ? "Confirmed" : "Pending confirmation"}
+                      {owner.email_confirmed ? t("access.confirmed") : t("access.pending")}
                     </span>
                   </div>
                 </div>
@@ -176,7 +177,7 @@ function AccessContent() {
 
             {portal.owners.length === 0 && (
               <p className="text-sm text-text-muted text-center py-4">
-                No vault assignments found for this email.
+                {t("access.none")}
               </p>
             )}
           </div>
@@ -186,11 +187,12 @@ function AccessContent() {
           <div className="space-y-4">
             <p className="text-sm text-text-secondary leading-relaxed">{errorMsg}</p>
             <Button variant="outline" className="w-full" onClick={() => setStep("email")}>
-              Start over
+              {t("access.startOver")}
             </Button>
           </div>
         )}
       </div>
+      <LanguageSwitcher className="mt-6 print:hidden" />
       <SourceNotice className="mt-6" />
     </div>
   );

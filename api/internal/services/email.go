@@ -7,6 +7,7 @@ import (
 	"html"
 	"html/template"
 	"log"
+	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -19,15 +20,18 @@ import (
 type EmailService struct {
 	cfg       *config.Config
 	repos     *repository.Repos
-	templates *template.Template
+	templates map[string]*template.Template // by language
 	transport func(smtpSettings, *mail.Msg) error
 }
 
 func NewEmailService(cfg *config.Config, repos *repository.Repos) *EmailService {
 	return &EmailService{
-		cfg:       cfg,
-		repos:     repos,
-		templates: template.Must(template.New("").Parse(emailTemplates)),
+		cfg:   cfg,
+		repos: repos,
+		templates: map[string]*template.Template{
+			"en": template.Must(template.New("").Parse(emailTemplates)),
+			"vi": template.Must(template.New("").Parse(emailTemplatesVI)),
+		},
 		transport: sendBySMTP,
 	}
 }
@@ -67,8 +71,14 @@ func (s *EmailService) smtpSettings(ctx context.Context) smtpSettings {
 }
 
 // Send sends an email synchronously. Returns an error if sending fails.
-func (s *EmailService) Send(toEmail, templateName string, data map[string]string) error {
-	subject, body, err := s.render(templateName, data)
+func (s *EmailService) Send(toEmail, lang, templateName string, data map[string]string) error {
+	lang = languageOr(lang)
+	subject, body, err := s.render(lang, templateName, data)
+	if err != nil && lang != defaultLanguage {
+		// An email in English is better than no email.
+		log.Printf("email: could not render %s in %s: %v", templateName, lang, err)
+		subject, body, err = s.render(defaultLanguage, templateName, data)
+	}
 	if err != nil {
 		return fmt.Errorf("rendering template %s: %w", templateName, err)
 	}
@@ -108,9 +118,9 @@ func sendBySMTP(smtp smtpSettings, msg *mail.Msg) error {
 }
 
 // SendAsync sends an email in a goroutine, logging errors.
-func (s *EmailService) SendAsync(ctx context.Context, toEmail, templateName string, data map[string]string) {
+func (s *EmailService) SendAsync(ctx context.Context, toEmail, lang, templateName string, data map[string]string) {
 	go func() {
-		if err := s.Send(toEmail, templateName, data); err != nil {
+		if err := s.Send(toEmail, lang, templateName, data); err != nil {
 			log.Printf("email: could not send %s: %v", templateName, err)
 		} else {
 			log.Printf("email: sent %s", templateName)
@@ -118,10 +128,18 @@ func (s *EmailService) SendAsync(ctx context.Context, toEmail, templateName stri
 	}()
 }
 
-func (s *EmailService) render(templateName string, data map[string]string) (subject, body string, err error) {
+func (s *EmailService) render(lang, templateName string, data map[string]string) (subject, body string, err error) {
+	templates := s.templates[lang]
+	values := maps.Clone(data)
+	for key, value := range values {
+		if key == "link" || strings.HasSuffix(key, "_url") {
+			values[key] = linkWithLanguage(value, lang)
+		}
+	}
+
 	// Get subject
 	var subjectBuf bytes.Buffer
-	if err = s.templates.ExecuteTemplate(&subjectBuf, templateName+"_subject", data); err != nil {
+	if err = templates.ExecuteTemplate(&subjectBuf, templateName+"_subject", values); err != nil {
 		return "", "", err
 	}
 	// The template escapes names for HTML, but a subject is plain text on one line.
@@ -129,7 +147,7 @@ func (s *EmailService) render(templateName string, data map[string]string) (subj
 
 	// Get body
 	var bodyBuf bytes.Buffer
-	if err = s.templates.ExecuteTemplate(&bodyBuf, templateName+"_body", data); err != nil {
+	if err = templates.ExecuteTemplate(&bodyBuf, templateName+"_body", values); err != nil {
 		return "", "", err
 	}
 	body = bodyBuf.String()
@@ -137,7 +155,7 @@ func (s *EmailService) render(templateName string, data map[string]string) (subj
 	return subject, body, nil
 }
 
-// emailTemplates contains all transactional email templates.
+// emailTemplates contains all transactional email templates in English. Change emailTemplatesVI too.
 // Each template has a _subject and _body variant.
 const emailTemplates = `
 {{define "verify_email_subject"}}Verify your email — {{index . "app_name"}}{{end}}
@@ -414,7 +432,7 @@ const emailTemplates = `
   <h1 style="color:#1e1e1e;font-size:22px;font-weight:600;">Your timer has been reset</h1>
   <p style="color:#555;font-size:15px;line-height:1.6;">Hi {{index . "display_name"}},</p>
   <p style="color:#555;font-size:15px;line-height:1.6;">{{index . "app_name"}} was briefly offline and your check-in deadline passed during that time. Your timer has been reset automatically — no action is needed on your part.</p>
-  <p style="color:#555;font-size:15px;line-height:1.6;">Your next check-in is now due in <strong>{{index . "interval_days"}} day{{index . "interval_plural"}}</strong>.</p>
+  <p style="color:#555;font-size:15px;line-height:1.6;">Your next check-in is now due in <strong>{{index . "interval"}}</strong>.</p>
   <div style="text-align:center;margin:32px 0;">
     <a href="{{index . "dashboard_url"}}" style="background:#3b82f6;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-size:15px;font-weight:500;display:inline-block;">Go to Dashboard</a>
   </div>

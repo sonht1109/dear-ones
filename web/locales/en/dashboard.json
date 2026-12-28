@@ -1,0 +1,116 @@
+{
+  "greeting": {
+    "plain": {
+      "welcomeBack": "Welcome back.",
+      "hey": "Hey.",
+      "heyThere": "Hey there.",
+      "hi": "Hi.",
+      "goodToSeeYou": "Good to see you."
+    },
+    "named": {
+      "welcomeBack": "Welcome back, {name}.",
+      "hey": "Hey, {name}.",
+      "heyThere": "Hey there, {name}.",
+      "hi": "Hi, {name}.",
+      "goodToSeeYou": "Good to see you, {name}."
+    }
+  },
+  "subtitle": {
+    "setup": "Let's get your vault set up.",
+    "delivered": "Your vault has been delivered to your beneficiaries.",
+    "pendingDelivery": "Your vault is pending delivery — act now to cancel.",
+    "deliveryInProgress": "Delivery is in progress.",
+    "paused": "Your switch is currently paused.",
+    "overdue": "Your check-in is overdue — check in now.",
+    "comingSoon": "Your check-in is coming up soon.",
+    "ready": "Everything looks good. Your vault is ready."
+  },
+  "steps": {
+    "vault": {
+      "label": "Create your first vault",
+      "cta": "Create vault"
+    },
+    "beneficiary": {
+      "label": "Add a beneficiary",
+      "cta": "Add beneficiary"
+    },
+    "access": {
+      "label": "Grant vault access to a beneficiary",
+      "cta": "Grant access"
+    },
+    "switch": {
+      "label": "Activate your switch",
+      "cta": "Set up switch"
+    }
+  },
+  "checklist": {
+    "title": "Getting started",
+    "complete": "Setup complete",
+    "review": "Review setup"
+  },
+  "dismiss": "Dismiss",
+  "stats": {
+    "vaults": "Vaults",
+    "beneficiaries": "Beneficiaries",
+    "lastCheckin": "Last check-in"
+  },
+  "recent": {
+    "title": "Your vaults",
+    "viewAll": "View all"
+  },
+  "empty": {
+    "body": "No vaults yet. Create your first vault to get started.",
+    "cta": "Create vault"
+  },
+  "nudges": {
+    "recoveryKey": {
+      "title": "Set up your recovery key",
+      "body": "Without a recovery key, a forgotten password means permanent loss of access to your vaults.",
+      "cta": "Set up"
+    },
+    "mfa": {
+      "title": "Enable two-factor authentication",
+      "body": "Add an extra layer of security to protect your account from unauthorized access.",
+      "cta": "Enable"
+    }
+  },
+  "toast": {
+    "checkedIn": "Checked in — timer reset.",
+    "checkinFailed": "Check-in failed",
+    "deliveryCancelled": "Delivery cancelled — switch reset.",
+    "cancelFailed": "Failed to cancel delivery",
+    "revoked": "{count, plural, one {Access revoked. # delivery link invalidated. Switch reset.} other {Access revoked. # delivery links invalidated. Switch reset.}}",
+    "revokedNone": "Switch reset. No active delivery links to revoke.",
+    "revokeFailed": "Failed to revoke access"
+  },
+  "confirm": {
+    "abort": "This will cancel the delivery and reset your check-in timer. Continue?",
+    "revoke": "This will invalidate all active delivery links and reset your switch. Beneficiaries will lose portal access and your check-in timer will restart. Continue?"
+  },
+  "card": {
+    "inactiveTitle": "Your switch is not active",
+    "inactiveBody": "Add a vault and beneficiary to activate your Emergency Release Switch.",
+    "setUp": "Set up",
+    "pausedTitle": "Switch is paused",
+    "resumes": "Resumes {date}",
+    "pausedIndefinitely": "Paused indefinitely",
+    "manage": "Manage",
+    "triggeredTitle": "Your switch has triggered",
+    "abortCloses": "Abort window closes {time}",
+    "inProgress": "Delivery in progress — revoke to cut off access and reset your switch",
+    "imHere": "I'm here",
+    "revokeReset": "Revoke & reset",
+    "deliveredTitle": "Vault delivered",
+    "deliveredBody": "Your vault was delivered to your beneficiaries. Revoke access to reset the switch.",
+    "overdueTitle": "Check-in overdue",
+    "overdueBody": "Your check-in window has passed. Check in now to prevent vault delivery.",
+    "checkInNow": "Check in now",
+    "activeTitle": "Switch is active",
+    "checkInSoon": "Check in soon — due in {time}",
+    "nextDueDays": "{count, plural, one {Next check-in due in # day} other {Next check-in due in # days}}",
+    "nextDueToday": "Next check-in due today",
+    "waitingFirst": "Waiting for first check-in",
+    "checkIn": "Check in",
+    "loginCounts": "Logging in also counts"
+  }
+}

@@ -26,6 +26,7 @@ You run it on your own server.
 - Trusted contacts, who get a warning and can stop a false alarm
 - Pause with an automatic restart
 - Two-factor login (TOTP) with backup codes, passkeys, and a recovery key
+- English and Vietnamese, in the app and in all emails. You choose the language of the emails for each recipient.
 - Admin panel: users, invites, email, storage, branding and audit log
 
 ## Quick start
@@ -61,10 +62,35 @@ cd api && go vet ./... && go test ./...
 
 The database tests are skipped if `DO_TEST_DB_URL` is not set. It must point to an empty PostgreSQL database.
 
+## Compared with P.S. Vault
+
+Dear Ones started from P.S. Vault 1.0.10. Both apps are self-hosted, encrypt vault contents in the browser, and have a check-in timer, two-factor login, passkeys, a recovery key and an admin panel.
+
+| | What is different in Dear Ones |
+|---|---|
+| Login | The browser never sends your password to the server. It sends a key that cannot open your vaults. |
+| Access keys | The app suggests six random words for each person and vault, and refuses keys that are easy to guess. |
+| Stored secrets | Two-factor secrets, and the SMTP and S3 passwords from the admin panel, are encrypted in the database. |
+| Account lock | Wrong passwords block only the address that sent them, so a stranger cannot lock you out. |
+| Delivery | If an email to a recipient fails, the server sends it again. After you revoke a delivery, nobody gets access later. |
+| Check-in | The email link needs a click on a button, so a mail program that opens links cannot check in for you. |
+| Attachments | You can add many files to any entry. The browser sends them in small parts, so large files work. |
+| Languages | The app and the emails are in English and Vietnamese. |
+
+There are also fixes for pause, sign-up, account recovery, email change and backup.
+
+P.S. Vault can be the better choice if you need one of these. Dear Ones does not have them:
+
+- iOS and Android apps with push notifications
+- Import from 1Password, Bitwarden, LastPass, KeePass or CSV
+- Death reports
+
+Dear Ones is also newer and has had less real use. Do a full test with a short check-in interval before you trust it with important data.
+
 ## License and origin
 
 Dear Ones is a modified version of [P.S. Vault](https://github.com/anieto/ps-vault) by anieto. The changes started on 2026-12-27. The author of P.S. Vault does not endorse or support this version.
 
-Main changes: a new name and logo, web only (no mobile apps or push service), no death reports, no import from password managers, a login that never sends the password to the server, stronger access keys with a hint for each vault, a safer timer and delivery, and fixes for pause, sign-up, account recovery and backup.
+See [Compared with P.S. Vault](#compared-with-ps-vault) for the main changes. The name and the logo are also new.
 
 The license is the [GNU Affero General Public License v3.0](LICENSE). If you change the code and other people use your server, you must give them the source code of your version. Set `DO_SOURCE_URL` to show the correct link in the footer.

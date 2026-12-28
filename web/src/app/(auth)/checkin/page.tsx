@@ -3,6 +3,7 @@
 import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { api, APIError } from "@/lib/api";
@@ -16,6 +17,8 @@ export default function CheckInPage() {
 }
 
 function CheckInContent() {
+  const t = useTranslations("auth");
+  const tc = useTranslations("common");
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
   const [status, setStatus] = useState<"confirm" | "loading" | "success" | "error">(token ? "confirm" : "error");
@@ -28,7 +31,7 @@ function CheckInContent() {
       await api.checkInByEmail(token ?? "");
       setStatus("success");
     } catch (err) {
-      setErrorMsg(err instanceof APIError ? err.message : "Something went wrong. Please try again.");
+      setErrorMsg(err instanceof APIError ? err.message : tc("somethingWrong"));
       setStatus("error");
     }
   };
@@ -37,30 +40,30 @@ function CheckInContent() {
     <div className="text-center space-y-4">
       {status === "confirm" && (
         <>
-          <h1 className="text-xl font-semibold text-text-primary">Are you OK?</h1>
+          <h1 className="text-xl font-semibold text-text-primary">{t("checkin.title")}</h1>
           <p className="text-sm text-text-secondary">
-            Press the button to check in. This resets your timer, and it stops a delivery that waits to start.
+            {t("checkin.intro")}
           </p>
-          <Button className="w-full mt-2" onClick={checkIn}>I&apos;m OK, check me in</Button>
+          <Button className="w-full mt-2" onClick={checkIn}>{t("checkin.submit")}</Button>
         </>
       )}
 
       {status === "loading" && (
         <>
           <Loader2 className="h-10 w-10 text-primary animate-spin mx-auto" />
-          <p className="text-sm text-text-secondary">Checking you in…</p>
+          <p className="text-sm text-text-secondary">{t("checkin.loading")}</p>
         </>
       )}
 
       {status === "success" && (
         <>
           <CheckCircle2 className="h-12 w-12 text-success-600 mx-auto" />
-          <h1 className="text-xl font-semibold text-text-primary">You&apos;re checked in</h1>
+          <h1 className="text-xl font-semibold text-text-primary">{t("checkin.doneTitle")}</h1>
           <p className="text-sm text-text-secondary">
-            Your timer has been reset. We&apos;ll reach out again when your next check-in is due.
+            {t("checkin.doneText")}
           </p>
           <Button asChild className="w-full mt-2">
-            <Link href="/dashboard">Go to dashboard</Link>
+            <Link href="/dashboard">{t("goToDashboard")}</Link>
           </Button>
         </>
       )}
@@ -68,12 +71,12 @@ function CheckInContent() {
       {status === "error" && (
         <>
           <XCircle className="h-12 w-12 text-destructive mx-auto" />
-          <h1 className="text-xl font-semibold text-text-primary">Check-in did not work</h1>
+          <h1 className="text-xl font-semibold text-text-primary">{t("checkin.failedTitle")}</h1>
           <p className="text-sm text-text-secondary">
-            {errorMsg || "This link is not complete."} You can check in directly from your dashboard.
+            {t("checkin.failedText", { error: errorMsg || t("checkin.incomplete") })}
           </p>
           <Button asChild variant="outline" className="w-full mt-2">
-            <Link href="/dashboard">Go to dashboard</Link>
+            <Link href="/dashboard">{t("goToDashboard")}</Link>
           </Button>
         </>
       )}

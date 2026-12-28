@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useState } from "react";
 import { Copy, RefreshCw } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
@@ -24,8 +25,10 @@ interface AccessKeyFormProps {
 
 /** Sets the access key and the hint of one recipient for one vault. */
 export function AccessKeyForm({
-  submitLabel, cancelLabel = "Cancel", initialHint = "", about, disabled, onSubmit, onCancel,
+  submitLabel, cancelLabel, initialHint = "", about, disabled, onSubmit, onCancel,
 }: AccessKeyFormProps) {
+  const t = useTranslations("common.accessKey");
+  const tc = useTranslations("common");
   const id = useId();
   const ownerName = useAuthStore((s) => s.user?.display_name) ?? "";
   const [suggestion, setSuggestion] = useState("");
@@ -48,9 +51,9 @@ export function AccessKeyForm({
   async function copy() {
     try {
       await navigator.clipboard.writeText(accessKey);
-      toast({ title: "Access key copied" });
+      toast({ title: t("copied") });
     } catch {
-      toast({ title: "Copy failed. Select the text and copy it.", variant: "destructive" });
+      toast({ title: t("copyFailed"), variant: "destructive" });
     }
   }
 
@@ -62,7 +65,7 @@ export function AccessKeyForm({
       const key = normalizeAccessKey(accessKey);
       const found = {
         key: key === suggestion ? undefined : (await checkAccessKey(key, [...about, ownerName])) ?? undefined,
-        repeat: normalizeAccessKey(repeat) === key ? undefined : "The two keys are different.",
+        repeat: normalizeAccessKey(repeat) === key ? undefined : t("different"),
         hint: checkHint(key, hint) ?? undefined,
       };
       if (found.key || found.repeat || found.hint) {
@@ -71,7 +74,7 @@ export function AccessKeyForm({
       }
       await onSubmit(key, hint.trim());
     } catch (err) {
-      setErrors({ form: err instanceof Error ? err.message : "The key was not saved. Try again." });
+      setErrors({ form: err instanceof Error ? err.message : t("notSaved") });
     } finally {
       setSaving(false);
     }
@@ -82,7 +85,7 @@ export function AccessKeyForm({
       <div>
         <Input
           id={`${id}-key`}
-          label="Access key"
+          label={t("label")}
           type="text"
           className="font-mono"
           autoCapitalize="none"
@@ -90,20 +93,20 @@ export function AccessKeyForm({
           value={accessKey}
           onChange={(e) => setAccessKey(e.target.value)}
           error={errors.key}
-          hint="Write this key on paper now. You cannot see it again later. You can also type your own key."
+          hint={t("help")}
         />
         <div className="flex gap-2 mt-1">
           <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={copy} disabled={!accessKey}>
-            <Copy className="h-3.5 w-3.5" /> Copy
+            <Copy className="h-3.5 w-3.5" /> {tc("copy")}
           </Button>
           <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={suggest}>
-            <RefreshCw className="h-3.5 w-3.5" /> New suggestion
+            <RefreshCw className="h-3.5 w-3.5" /> {t("suggest")}
           </Button>
         </div>
       </div>
       <Input
         id={`${id}-repeat`}
-        label="Type the key again"
+        label={t("repeat")}
         type="text"
         className="font-mono"
         autoCapitalize="none"
@@ -111,22 +114,22 @@ export function AccessKeyForm({
         value={repeat}
         onChange={(e) => setRepeat(e.target.value)}
         error={errors.repeat}
-        hint="Read it from your paper. This finds writing mistakes."
+        hint={t("repeatHelp")}
       />
       <Input
         id={`${id}-hint`}
-        label="Hint (optional)"
+        label={t("hint")}
         type="text"
         maxLength={MAX_HINT_LENGTH}
-        placeholder="e.g. It is in the blue envelope in my desk"
+        placeholder={t("hintPlaceholder")}
         value={hint}
         onChange={(e) => setHint(e.target.value)}
         error={errors.hint}
-        hint="Only for this person and this vault. It is not encrypted, so do not write the key here."
+        hint={t("hintHelp")}
       />
       {errors.form && <p className="text-xs text-destructive" role="alert">{errors.form}</p>}
       <div className="flex gap-2 justify-end pt-1">
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>{cancelLabel}</Button>
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>{cancelLabel ?? tc("cancel")}</Button>
         <Button type="submit" size="sm" loading={saving} disabled={disabled || !accessKey.trim() || !repeat.trim()}>
           {submitLabel}
         </Button>

@@ -1,0 +1,240 @@
+{
+  "locked": {
+    "title": "Vault locked",
+    "description": "Enter your password to access <b>{name}</b>.",
+    "unlock": "Unlock",
+    "unlocking": "Unlocking…",
+    "otherUser": "Sign in as a different user",
+    "wrongPassword": "Incorrect password. Please try again."
+  },
+  "toast": {
+    "decryptVaultFailed": "Failed to decrypt vault. Your key may have changed.",
+    "entryDeleted": "Entry deleted",
+    "deleteEntryFailed": "Failed to delete entry"
+  },
+  "header": {
+    "preview": "Preview",
+    "export": "Export",
+    "exportFailed": "Export failed"
+  },
+  "edit": {
+    "description": "Description",
+    "nameTooLong": "Too big: expected string to have <=100 characters",
+    "updated": "Vault updated",
+    "failed": "Update failed"
+  },
+  "message": {
+    "heading": "Message to beneficiaries",
+    "edit": "Edit message",
+    "addPrompt": "+ Add a personal note your beneficiaries will see when they open this vault.",
+    "label": "Personal message",
+    "encrypted": "This message is encrypted and can only be read by your beneficiaries after they unlock the vault.",
+    "save": "Save message",
+    "saved": "Message saved",
+    "saveFailed": "Failed to save message"
+  },
+  "entries": {
+    "heading": "Contents ({count})",
+    "select": "Select",
+    "add": "Add entry",
+    "decrypting": "Decrypting vault contents…",
+    "empty": "This vault is empty. Add entries to store information for your beneficiaries.",
+    "addFirst": "Add first entry"
+  },
+  "groups": {
+    "contact": "Contacts",
+    "login": "Logins",
+    "financial": "Financial Accounts",
+    "card": "Cards",
+    "identity": "Identity Documents",
+    "crypto": "Crypto",
+    "file": "Documents",
+    "note": "Notes",
+    "custom": "Other"
+  },
+  "entryType": {
+    "contact": "contact",
+    "login": "login",
+    "financial": "financial",
+    "card": "card",
+    "identity": "identity",
+    "crypto": "crypto",
+    "file": "file",
+    "note": "note",
+    "custom": "custom"
+  },
+  "addEntry": {
+    "title": "New entry",
+    "types": {
+      "contact": {
+        "label": "Contact",
+        "tooltip": "Important people to reach — doctor, lawyer, work manager, etc.",
+        "titlePlaceholder": "e.g. Dr. Sarah Johnson, John at State Farm"
+      },
+      "login": {
+        "label": "Login",
+        "tooltip": "Website & app credentials — email, streaming, online banking, etc.",
+        "titlePlaceholder": "e.g. Netflix, Gmail, Amazon"
+      },
+      "financial": {
+        "label": "Financial",
+        "tooltip": "Bank accounts, investments, retirement funds, routing numbers, etc.",
+        "titlePlaceholder": "e.g. Chase Checking, Fidelity 401k"
+      },
+      "card": {
+        "label": "Card",
+        "tooltip": "Credit & debit cards — card number, CVV, PIN, expiration, etc.",
+        "titlePlaceholder": "e.g. Visa ending in 4242"
+      },
+      "identity": {
+        "label": "ID / Passport",
+        "tooltip": "Passports, driver's licenses, national IDs, and other identity documents.",
+        "titlePlaceholder": "e.g. US Passport, Driver's License"
+      },
+      "crypto": {
+        "label": "Crypto",
+        "tooltip": "Crypto wallets & exchanges — seed phrases, wallet addresses, etc.",
+        "titlePlaceholder": "e.g. Coinbase, Ledger wallet"
+      },
+      "file": {
+        "label": "Document",
+        "tooltip": "Physical documents — will, insurance policy, property deed, etc.",
+        "titlePlaceholder": "e.g. Life insurance policy"
+      },
+      "note": {
+        "label": "Note",
+        "tooltip": "A personal note — instructions, wishes, or anything in your own words.",
+        "titlePlaceholder": "e.g. Instructions for my executor"
+      },
+      "custom": {
+        "label": "Custom",
+        "tooltip": "Anything that doesn't fit another category — memberships, subscriptions, etc.",
+        "titlePlaceholder": "e.g. Gym membership, Storage unit"
+      }
+    }
+  },
+  "entry": {
+    "edit": "Edit entry",
+    "history": "History",
+    "favorite": "Add to favorites",
+    "unfavorite": "Remove from favorites",
+    "confirmDelete": "Delete this entry? This cannot be undone.",
+    "couldNotDecrypt": "Could not decrypt"
+  },
+  "history": {
+    "title": "Version history",
+    "empty": "No previous versions found.",
+    "emptyHelp": "Versions are saved each time you edit an entry. They have the text, but not the files.",
+    "beforeLast": "Before the last change",
+    "version": "Version {number}",
+    "replacedOn": "Replaced on {date}",
+    "restore": "Restore this version",
+    "restored": "Entry restored to selected version.",
+    "restoreFailed": "Restore failed.",
+    "decryptFailed": "Failed to decrypt this version."
+  },
+  "bulk": {
+    "selected": "{count} selected",
+    "move": "Move",
+    "copy": "Copy",
+    "confirmDelete": "Delete {count, plural, one {# entry} other {# entries}}? This cannot be undone.",
+    "deleted": "{count, plural, one {# entry} other {# entries}} deleted",
+    "deleteFailed": "Failed to delete entries"
+  },
+  "picker": {
+    "move": {
+      "title": "Move {count, plural, one {# entry} other {# entries}} to…",
+      "button": "Move",
+      "done": "{count, plural, one {# entry} other {# entries}} moved to {name}",
+      "failed": "Failed to move entries",
+      "decryptFailed": "Could not decrypt all entries, so nothing was moved",
+      "noVaults": "You have no other vaults to move to. Create another vault first."
+    },
+    "copy": {
+      "title": "Copy {count, plural, one {# entry} other {# entries}} to…",
+      "button": "Copy",
+      "done": "{count, plural, one {# entry} other {# entries}} copied to {name}",
+      "failed": "Failed to copy entries",
+      "decryptFailed": "Could not decrypt all entries, so nothing was copied",
+      "noVaults": "You have no other vaults to copy to. Create another vault first."
+    }
+  },
+  "access": {
+    "heading": "Access ({count})",
+    "grant": "Grant access",
+    "none": "No beneficiaries have access to this vault yet.",
+    "keyNote": "Each beneficiary needs a unique access key that you share with them privately. This key is never sent to our servers."
+  },
+  "mode": {
+    "title": "Delivery mode",
+    "simultaneous": "Simultaneous",
+    "cascading": "Cascading",
+    "simultaneousHelp": "Simultaneous — all beneficiaries receive access at the same time.",
+    "cascadingHelp": "Cascading — beneficiaries receive access in tiers, one after another.",
+    "simultaneousEnabled": "Simultaneous mode enabled",
+    "cascadingEnabled": "Cascading mode enabled",
+    "updateFailed": "Failed to update",
+    "window": "Cascade window — days before moving to the next tier if unreached:",
+    "days": "days",
+    "windowUpdated": "Cascade window updated",
+    "notifyTitle": "Notify secondary & tertiary on trigger",
+    "notifyHelp": "Send a heads-up email when the switch fires — no access link, just awareness that their turn is coming.",
+    "notifyOn": "Locked-tier notifications on",
+    "notifyOff": "Locked-tier notifications off"
+  },
+  "assign": {
+    "title": "Grant vault access",
+    "description": "Choose a beneficiary and set an access key. Share the access key with them directly — it's never stored on our servers.",
+    "beneficiary": "Beneficiary",
+    "select": "Select a beneficiary...",
+    "noneYet": "No beneficiaries yet. Add one from the Beneficiaries page.",
+    "allAssigned": "All beneficiaries already have access to this vault.",
+    "granted": "Access granted"
+  },
+  "row": {
+    "confirmed": "Confirmed",
+    "invited": "Invited",
+    "changeKey": "Change access key",
+    "revoke": "Revoke access",
+    "confirmRevoke": "Revoke {name}'s access to this vault?",
+    "revoked": "Access revoked",
+    "revokeFailed": "Failed to revoke",
+    "hint": "Hint: {hint}",
+    "noHint": "No hint",
+    "editHint": "Edit hint",
+    "addHint": "Add hint",
+    "hintLabel": "Hint",
+    "hintHelp": "It is not encrypted, so do not write the key here. The access key does not change.",
+    "saveHint": "Save hint",
+    "hintUpdated": "Hint updated",
+    "hintFailed": "Failed to update the hint",
+    "oldKey": "The old key stops working when you save the new one.",
+    "updateKey": "Update key",
+    "keyUpdated": "Access key updated"
+  },
+  "tier": {
+    "label": "Cascade tier:",
+    "primary": "Primary",
+    "secondary": "Secondary",
+    "tertiary": "Tertiary",
+    "clear": "Clear",
+    "setTo": {
+      "primary": "Set to Primary",
+      "secondary": "Set to Secondary",
+      "tertiary": "Set to Tertiary"
+    },
+    "cleared": "Tier cleared",
+    "failed": "Failed to set tier"
+  },
+  "preview": {
+    "secureDelivery": "Secure delivery",
+    "ownerPreview": "Owner preview",
+    "messageTitle": "A message left for you",
+    "empty": "This vault doesn't contain any entries yet.",
+    "summary": "{items, plural, one {# item} other {# items}} · {groups, plural, one {# group} other {# groups}}",
+    "howItLooks": "This is how it will look to your beneficiary",
+    "howItLooksHelp": "They will see a Save as JSON and Print button to keep a copy before the link expires. You can print this preview or close it to continue editing.",
+    "print": "Print this preview",
+    "footer": "{appName} · Your information is end-to-end encrypted and decrypted only in your browser."
+  }
+}

@@ -58,6 +58,7 @@ type User struct {
 	Role                string     `db:"role"                  json:"role"`
 	IsActive            bool       `db:"is_active"             json:"is_active"`
 	Timezone            string     `db:"timezone"              json:"timezone"`
+	Language            string     `db:"language"              json:"language"`
 	FailedLoginAttempts int        `db:"failed_login_attempts" json:"-"`
 	LockedUntil         NullTime   `db:"locked_until"          json:"-"`
 	LastLoginAt         NullTime   `db:"last_login_at"         json:"last_login_at,omitempty"`
@@ -177,6 +178,7 @@ type Beneficiary struct {
 	EmailConfirmExpires NullTime   `db:"email_confirm_expires" json:"-"`
 	VerificationMethod  string     `db:"verification_method"  json:"verification_method"`
 	PhotoData           NullString `db:"photo_data"           json:"photo_data,omitempty"`
+	Language            string     `db:"language"             json:"language"`
 	PhoneVerified       bool       `db:"phone_verified"       json:"phone_verified"`
 	IsActive            bool       `db:"is_active"            json:"is_active"`
 	CreatedAt           time.Time  `db:"created_at"           json:"created_at"`
@@ -207,6 +209,7 @@ type TrustedContact struct {
 	NotifyOnFinalWarning bool       `db:"notify_on_final_warning" json:"notify_on_final_warning"`
 	CanAbort             bool       `db:"can_abort"               json:"can_abort"`
 	PhotoData            NullString `db:"photo_data"              json:"photo_data,omitempty"`
+	Language             string     `db:"language"                json:"language"`
 	AbortTokenHash       NullString `db:"abort_token_hash"        json:"-"`
 	AbortTokenExpires    NullTime   `db:"abort_token_expires"     json:"-"`
 	CreatedAt            time.Time  `db:"created_at"              json:"created_at"`

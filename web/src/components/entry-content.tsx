@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { AttachmentList } from "@/components/attachments";
 import { getEntryFields } from "@/lib/entry-fields";
 import { parseAttachments, type ReadPart } from "@/lib/files";
@@ -5,9 +6,10 @@ import { cn } from "@/lib/utils";
 import type { EntryType } from "@/types";
 
 export function EntryFields({ type, data }: { type: string; data: Record<string, string> }) {
+  const t = useTranslations("entries");
   return (
     <>
-      {getEntryFields(type as EntryType, data).map((f) => (
+      {getEntryFields(type as EntryType, data, t).map((f) => (
         <div key={f.key}>
           <p className="text-xs font-medium text-text-muted">{f.label}</p>
           {f.href ? (

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import {
@@ -24,14 +25,16 @@ import { getMEK } from "@/lib/crypto";
 import * as crypto from "@/lib/crypto";
 import type { Vault as VaultType } from "@/types";
 
-const createVaultSchema = z.object({
-  name: z.string().min(1, "Name is required").max(100),
-  description: z.string().max(500).optional(),
-});
+const makeCreateVaultSchema = (nameRequired: string, tooLong: (max: number) => string) =>
+  z.object({
+    name: z.string().min(1, nameRequired).max(100, tooLong(100)),
+    description: z.string().max(500, tooLong(500)).optional(),
+  });
 
-type CreateVaultForm = z.infer<typeof createVaultSchema>;
+type CreateVaultForm = z.infer<ReturnType<typeof makeCreateVaultSchema>>;
 
 export default function VaultsPage() {
+  const t = useTranslations("vaults");
   const [showCreate, setShowCreate] = useState(false);
   const queryClient = useQueryClient();
 
@@ -46,14 +49,14 @@ export default function VaultsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-text-primary">Vaults</h1>
+          <h1 className="text-2xl font-semibold text-text-primary">{t("title")}</h1>
           <p className="text-sm text-text-secondary mt-1">
-            Organize your important information into vaults.
+            {t("subtitle")}
           </p>
         </div>
         <Button onClick={() => setShowCreate(true)} className="gap-2">
           <Plus className="h-4 w-4" />
-          New vault
+          {t("newVault")}
         </Button>
       </div>
 
@@ -89,18 +92,24 @@ function CreateVaultForm({
   onClose: () => void;
   onCreated: () => void;
 }) {
+  const t = useTranslations("vaults");
+  const tc = useTranslations("common");
+  const schema = useMemo(
+    () => makeCreateVaultSchema(tc("nameRequired"), (max) => t("form.tooLong", { max })),
+    [t, tc]
+  );
   const {
     register,
     handleSubmit,
     formState: { errors },
   } = useForm<CreateVaultForm>({
-    resolver: zodResolver(createVaultSchema),
+    resolver: zodResolver(schema),
   });
 
   const mutation = useMutation({
     mutationFn: async (data: CreateVaultForm) => {
       const mek = getMEK();
-      if (!mek) throw new Error("Session expired. Please sign in again.");
+      if (!mek) throw new Error(t("form.sessionExpired"));
 
       const cek = await crypto.generateCEK();
       const cekEnvelope = await crypto.wrapCEK(cek, mek);
@@ -112,7 +121,7 @@ function CreateVaultForm({
       });
     },
     onSuccess: () => {
-      toast({ title: "Vault created", variant: "success" });
+      toast({ title: t("form.created"), variant: "success" });
       onCreated();
     },
     onError: (err) => {
@@ -124,29 +133,29 @@ function CreateVaultForm({
   return (
     <Card>
       <CardContent className="pt-5">
-        <h2 className="text-base font-medium text-text-primary mb-4">New vault</h2>
+        <h2 className="text-base font-medium text-text-primary mb-4">{t("newVault")}</h2>
         <form
           onSubmit={handleSubmit((d) => mutation.mutate(d))}
           className="space-y-4"
         >
           <Input
-            label="Name"
-            placeholder="e.g. Financial accounts, Digital life..."
+            label={tc("name")}
+            placeholder={t("form.namePlaceholder")}
             error={errors.name?.message}
             {...register("name")}
           />
           <Input
-            label="Description"
-            placeholder="Optional — a brief note about what's inside"
+            label={t("form.description")}
+            placeholder={t("form.descriptionPlaceholder")}
             error={errors.description?.message}
             {...register("description")}
           />
           <div className="flex gap-2 justify-end">
             <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
+              {tc("cancel")}
             </Button>
             <Button type="submit" loading={mutation.isPending}>
-              Create vault
+              {t("form.submit")}
             </Button>
           </div>
         </form>
@@ -156,23 +165,25 @@ function CreateVaultForm({
 }
 
 function VaultCard({ vault }: { vault: VaultType }) {
+  const t = useTranslations("vaults");
+  const tc = useTranslations("common");
   const queryClient = useQueryClient();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const deleteMutation = useMutation({
     mutationFn: () => api.deleteVault(vault.id),
     onSuccess: () => {
-      toast({ title: "Vault deleted", variant: "default" });
+      toast({ title: t("card.deleted"), variant: "default" });
       queryClient.invalidateQueries({ queryKey: ["vaults"] });
     },
     onError: (err) => {
-      const msg = err instanceof APIError ? err.message : "Failed to delete vault";
+      const msg = err instanceof APIError ? err.message : t("card.deleteFailed");
       toast({ title: msg, variant: "destructive" });
     },
   });
 
   const handleDelete = () => {
-    if (confirm(`Delete "${vault.name}"? This cannot be undone.`)) {
+    if (confirm(t("card.deleteConfirm", { name: vault.name }))) {
       deleteMutation.mutate();
     }
     setMenuOpen(false);
@@ -194,7 +205,7 @@ function VaultCard({ vault }: { vault: VaultType }) {
 
       <div className="flex items-center gap-1 ml-3 flex-shrink-0">
         <Button asChild size="icon" variant="ghost" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity">
-          <Link href={`/vaults/${vault.id}`} title="View vault">
+          <Link href={`/vaults/${vault.id}`} title={t("card.viewVault")}>
             <ChevronRight className="h-4 w-4" />
           </Link>
         </Button>
@@ -216,20 +227,20 @@ function VaultCard({ vault }: { vault: VaultType }) {
                   className="flex items-center gap-2 px-3 py-2 text-sm text-text-primary hover:bg-surface-muted"
                   onClick={() => setMenuOpen(false)}
                 >
-                  <Eye className="h-3.5 w-3.5" /> View
+                  <Eye className="h-3.5 w-3.5" /> {t("card.view")}
                 </Link>
                 <Link
                   href={`/vaults/${vault.id}?edit=true`}
                   className="flex items-center gap-2 px-3 py-2 text-sm text-text-primary hover:bg-surface-muted"
                   onClick={() => setMenuOpen(false)}
                 >
-                  <Pencil className="h-3.5 w-3.5" /> Edit
+                  <Pencil className="h-3.5 w-3.5" /> {tc("edit")}
                 </Link>
                 <button
                   className="flex w-full items-center gap-2 px-3 py-2 text-sm text-destructive hover:bg-destructive-50"
                   onClick={handleDelete}
                 >
-                  <Trash2 className="h-3.5 w-3.5" /> Delete
+                  <Trash2 className="h-3.5 w-3.5" /> {tc("delete")}
                 </button>
               </div>
             </>
@@ -241,6 +252,7 @@ function VaultCard({ vault }: { vault: VaultType }) {
 }
 
 function EmptyVaults({ onCreateClick }: { onCreateClick: () => void }) {
+  const t = useTranslations("vaults");
   return (
     <Card className="border-dashed">
       <CardContent className="flex flex-col items-center justify-center py-14 gap-4">
@@ -248,14 +260,14 @@ function EmptyVaults({ onCreateClick }: { onCreateClick: () => void }) {
           <Vault className="h-6 w-6 text-primary" />
         </div>
         <div className="text-center">
-          <p className="text-sm font-medium text-text-primary">No vaults yet</p>
+          <p className="text-sm font-medium text-text-primary">{t("empty.title")}</p>
           <p className="text-xs text-text-muted mt-1 max-w-xs">
-            Create a vault to start organizing important information for your loved ones.
+            {t("empty.body")}
           </p>
         </div>
         <Button onClick={onCreateClick} className="gap-2">
           <Plus className="h-4 w-4" />
-          Create your first vault
+          {t("empty.cta")}
         </Button>
       </CardContent>
     </Card>

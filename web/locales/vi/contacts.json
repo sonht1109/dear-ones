@@ -1,0 +1,102 @@
+{
+  "title": "Liên hệ",
+  "subtitle": "Quản lý những người gắn với các két và chế độ tự động chuyển giao của bạn.",
+  "tabs": {
+    "beneficiaries": "Người nhận",
+    "trusted": "Người tin cậy"
+  },
+  "photo": {
+    "zoom": "Thu phóng",
+    "use": "Dùng ảnh này",
+    "alt": "Ảnh liên hệ"
+  },
+  "form": {
+    "fullName": "Họ và tên",
+    "fullNamePlaceholder": "Nguyễn Thị Lan",
+    "emailPlaceholder": "lan@example.com",
+    "relationship": "Mối quan hệ",
+    "relationshipPlaceholder": "ví dụ: Vợ/chồng, con, bạn thân",
+    "relationshipPlaceholderShort": "ví dụ: Vợ/chồng, con",
+    "phone": "Số điện thoại (không bắt buộc)",
+    "phonePlaceholder": "+84 90 000 0000",
+    "emailRequired": "Vui lòng nhập email",
+    "emailInvalid": "Địa chỉ email không hợp lệ",
+    "emailLanguageHint": "Người này sẽ nhận email bằng ngôn ngữ này, kể cả khi các két được chuyển giao."
+  },
+  "errors": {
+    "add": "Không thêm được",
+    "update": "Không cập nhật được",
+    "remove": "Không gỡ được",
+    "resend": "Không gửi lại được",
+    "vaultNotFound": "Không tìm thấy két. Hãy tải lại trang.",
+    "sessionExpired": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+  },
+  "beneficiaries": {
+    "whatIs": "Người nhận là ai?",
+    "explainer": "Người nhận là những người <b>được mở các két của bạn</b> sau khi chế độ tự động chuyển giao được kích hoạt. Mỗi người có một khóa truy cập riêng, được mã hóa. Bạn tự trao khóa cho họ một cách riêng tư, và khóa không bao giờ được lưu trên máy chủ của chúng tôi. Bạn quyết định mỗi người được mở những két nào.",
+    "alsoTrusted": "Nếu muốn ai đó được báo trước hoặc can thiệp trước khi chuyển giao, hãy thêm cả người đó làm người tin cậy.",
+    "add": "Thêm người nhận",
+    "addTitle": "Thêm một người nhận",
+    "addSubtitle": "Sau khi thêm, bạn có thể chọn két cho người này.",
+    "alreadyTrusted": "Người này đã là người tin cậy. Bạn vẫn có thể thêm họ làm người nhận, vì đây là hai vai trò riêng.",
+    "nextStep": "<b>Bước tiếp theo:</b> Mở từng két và bấm <b>Cấp quyền truy cập</b> để chọn người nhận và đặt khóa truy cập cho họ. Hãy trao khóa một cách riêng tư: gặp trực tiếp, viết thư hoặc gửi tin nhắn an toàn.",
+    "added": "Đã thêm người nhận.",
+    "updated": "Đã cập nhật người nhận",
+    "removed": "Đã gỡ người nhận",
+    "invitationResent": "Đã gửi lại lời mời",
+    "confirmed": "Đã xác nhận",
+    "invited": "Đã mời",
+    "resend": "Gửi lại lời mời",
+    "remove": "Gỡ người nhận",
+    "removeConfirm": "Gỡ {name} khỏi danh sách người nhận?",
+    "emptyTitle": "Chưa có người nhận nào",
+    "emptyBody": "Hãy thêm một hoặc vài người bạn tin tưởng. Bạn quyết định mỗi người được mở những két nào.",
+    "addFirst": "Thêm người nhận đầu tiên"
+  },
+  "access": {
+    "title": "Quyền mở két",
+    "none": "Chưa được cấp quyền mở két nào.",
+    "changeKey": "Đổi khóa truy cập của két \"{vault}\"",
+    "removeTitle": "Thu hồi quyền của {name} đối với két \"{vault}\"",
+    "removeConfirm": "Thu hồi quyền của {name} đối với két \"{vault}\"?",
+    "removed": "Đã thu hồi quyền mở két",
+    "updateKey": "Cập nhật khóa",
+    "keyUpdated": "Đã cập nhật khóa truy cập",
+    "grantVault": "Cấp quyền mở két",
+    "vault": "Két",
+    "selectVault": "Chọn một két...",
+    "grant": "Cấp quyền truy cập",
+    "granted": "Đã cấp quyền mở két"
+  },
+  "tier": {
+    "primary": "Bậc thứ nhất",
+    "secondary": "Bậc thứ hai",
+    "tertiary": "Bậc thứ ba"
+  },
+  "trusted": {
+    "emailLanguageHint": "Người này sẽ nhận email bằng ngôn ngữ này, ví dụ như email cảnh báo trước khi chuyển giao.",
+    "permissions": "Quyền",
+    "notifyLabel": "Báo trước khi kích hoạt",
+    "notifyDescription": "Nhận email khi có cảnh báo cuối, trước khi chế độ tự động chuyển giao được kích hoạt.",
+    "abortLabel": "Được hủy chuyển giao",
+    "abortDescription": "Có thể ngăn việc kích hoạt bằng liên kết hủy dùng một lần được gửi cho họ.",
+    "notified": "Được báo trước khi kích hoạt",
+    "canAbort": "Được hủy",
+    "noPermissions": "Chưa được cấp quyền nào",
+    "editTitle": "Sửa người tin cậy",
+    "updated": "Đã cập nhật người liên hệ",
+    "added": "Đã thêm người liên hệ",
+    "removed": "Đã gỡ người liên hệ",
+    "remove": "Gỡ người liên hệ",
+    "removeConfirm": "Gỡ {name} khỏi danh sách người tin cậy?",
+    "whatIs": "Người tin cậy là ai?",
+    "explainer": "Người tin cậy là những người <b>được thông báo hoặc có thể can thiệp</b> khi chế độ tự động chuyển giao kích hoạt, nhưng họ <b>không được mở két</b>. Đó là những người có thể hỏi thăm bạn và ngăn một báo động nhầm.",
+    "both": "Một người có thể vừa là người tin cậy vừa là người nhận. Nếu cần, hãy thêm họ ở cả hai thẻ.",
+    "add": "Thêm liên hệ",
+    "addTitle": "Thêm người tin cậy",
+    "addSubtitle": "Chọn những việc người này được làm. Họ sẽ không nhận được nội dung trong két. Nếu muốn họ nhận, hãy dùng thẻ Người nhận.",
+    "alreadyBeneficiary": "Người này đã là người nhận. Bạn vẫn có thể thêm họ làm người tin cậy, vì đây là hai vai trò riêng.",
+    "emptyTitle": "Chưa có người tin cậy nào",
+    "emptyBody": "Không bắt buộc nhưng nên có: người tin cậy có thể hỏi thăm bạn và ngăn một báo động nhầm."
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "dashboard": "Tổng quan",
+  "vaults": "Két",
+  "contacts": "Liên hệ",
+  "settings": "Cài đặt",
+  "admin": "Trang quản trị",
+  "mainNavigation": "Điều hướng chính",
+  "mobileNavigation": "Điều hướng trên di động",
+  "appearance": "Giao diện",
+  "theme": {
+    "light": "Sáng",
+    "system": "Theo thiết bị",
+    "dark": "Tối"
+  },
+  "signOut": "Đăng xuất",
+  "more": "Thêm",
+  "moreOptions": "Tùy chọn khác"
+}

@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, useMemo, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useTranslations } from "next-intl";
 import { z } from "zod";
 import { CheckCircle2, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -35,18 +36,21 @@ function RecoverFlow() {
 
 // ─── Step 1: Enter email to receive recovery link ────────────────────────────
 
-const requestSchema = z.object({
-  email: z.string().email("Please enter a valid email address"),
+const makeRequestSchema = (badEmail: string) => z.object({
+  email: z.string().email(badEmail),
 });
 
-type RequestForm = z.infer<typeof requestSchema>;
+type RequestForm = z.infer<ReturnType<typeof makeRequestSchema>>;
 
 function RequestRecovery() {
+  const t = useTranslations("auth");
+  const tc = useTranslations("common");
+  const schema = useMemo(() => makeRequestSchema(tc("invalidEmail")), [tc]);
   const [sent, setSent] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   const { register, handleSubmit, formState: { errors } } = useForm<RequestForm>({
-    resolver: zodResolver(requestSchema),
+    resolver: zodResolver(schema),
   });
 
   const onSubmit = async (data: RequestForm) => {
@@ -66,13 +70,13 @@ function RequestRecovery() {
           <CheckCircle2 className="h-6 w-6 text-success-700" />
         </div>
         <div>
-          <h1 className="text-xl font-semibold text-text-primary">Check your email</h1>
+          <h1 className="text-xl font-semibold text-text-primary">{t("checkEmail")}</h1>
           <p className="text-sm text-text-secondary mt-2">
-            If an account with a recovery key exists at that address, we&apos;ve sent a recovery link.
+            {t("recover.sentText")}
           </p>
         </div>
         <Link href="/login" className="text-sm text-primary hover:underline block">
-          Back to sign in
+          {tc("backToSignIn")}
         </Link>
       </div>
     );
@@ -82,28 +86,28 @@ function RequestRecovery() {
     <>
       <div className="flex items-center gap-2 mb-1">
         <KeyRound className="h-5 w-5 text-primary" />
-        <h1 className="text-xl font-semibold text-text-primary">Recover your account</h1>
+        <h1 className="text-xl font-semibold text-text-primary">{t("recover.title")}</h1>
       </div>
       <p className="text-sm text-text-secondary mb-6">
-        Enter your email and we&apos;ll send a recovery link. You&apos;ll need your 24-word recovery key to complete the process.
+        {t("recover.intro")}
       </p>
 
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
         <Input
-          label="Email address"
+          label={tc("emailAddress")}
           type="email"
           autoComplete="email"
           error={errors.email?.message}
           {...register("email")}
         />
         <Button type="submit" loading={isLoading} className="w-full">
-          Send recovery link
+          {t("recover.send")}
         </Button>
       </form>
 
       <p className="mt-5 text-center text-sm text-text-secondary">
         <Link href="/forgot-password" className="text-primary font-medium hover:underline">
-          Back to password reset
+          {t("recover.backToReset")}
         </Link>
       </p>
     </>
@@ -112,24 +116,36 @@ function RequestRecovery() {
 
 // ─── Step 2: Enter recovery mnemonic + new password ──────────────────────────
 
-const newPasswordSchema = z.object({
-  mnemonic: z.string().min(1, "Recovery key is required"),
-  password: z.string().min(12, "Password must be at least 12 characters"),
-  password_confirm: z.string().min(1, "Please confirm your password"),
+const makeNewSchema = (m: { noKey: string; shortSecret: string; noConfirm: string; mismatch: string }) => z.object({
+  mnemonic: z.string().min(1, m.noKey),
+  password: z.string().min(12, m.shortSecret),
+  password_confirm: z.string().min(1, m.noConfirm),
 }).refine((d) => d.password === d.password_confirm, {
-  message: "Passwords don't match",
+  message: m.mismatch,
   path: ["password_confirm"],
 });
 
-type NewPasswordForm = z.infer<typeof newPasswordSchema>;
+type NewPasswordForm = z.infer<ReturnType<typeof makeNewSchema>>;
 
 function SetNewPassword({ token }: { token: string }) {
+  const t = useTranslations("auth");
+  const tc = useTranslations("common");
+  const schema = useMemo(
+    () =>
+      makeNewSchema({
+        noKey: t("recover.keyRequired"),
+        shortSecret: tc("passwordTooShort"),
+        noConfirm: t("recover.confirmRequired"),
+        mismatch: tc("passwordsDiffer"),
+      }),
+    [t, tc]
+  );
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [done, setDone] = useState(false);
 
   const { register, handleSubmit, watch, formState: { errors } } = useForm<NewPasswordForm>({
-    resolver: zodResolver(newPasswordSchema),
+    resolver: zodResolver(schema),
   });
 
   const passwordValue = watch("password", "");
@@ -138,7 +154,7 @@ function SetNewPassword({ token }: { token: string }) {
     const mnemonic = data.mnemonic.trim().toLowerCase();
 
     if (!validateRecoveryMnemonic(mnemonic)) {
-      toast({ title: "Invalid recovery key. Please check your 24 words and try again.", variant: "destructive" });
+      toast({ title: t("recover.invalidKey"), variant: "destructive" });
       return;
     }
 
@@ -164,7 +180,7 @@ function SetNewPassword({ token }: { token: string }) {
         toast({ title: err.message, variant: "destructive" });
       } else {
         toast({
-          title: "Recovery failed. Check your recovery key and try again.",
+          title: t("recover.failed"),
           variant: "destructive",
         });
       }
@@ -180,13 +196,13 @@ function SetNewPassword({ token }: { token: string }) {
           <CheckCircle2 className="h-6 w-6 text-success-700" />
         </div>
         <div>
-          <h1 className="text-xl font-semibold text-text-primary">Account recovered</h1>
+          <h1 className="text-xl font-semibold text-text-primary">{t("recover.doneTitle")}</h1>
           <p className="text-sm text-text-secondary mt-2">
-            Your password has been updated. Sign in with your new password to access your vaults.
+            {t("recover.doneText")}
           </p>
         </div>
         <Button className="w-full" onClick={() => router.push("/login")}>
-          Sign in
+          {tc("signIn")}
         </Button>
       </div>
     );
@@ -196,22 +212,22 @@ function SetNewPassword({ token }: { token: string }) {
     <>
       <div className="flex items-center gap-2 mb-1">
         <KeyRound className="h-5 w-5 text-primary" />
-        <h1 className="text-xl font-semibold text-text-primary">Enter your recovery key</h1>
+        <h1 className="text-xl font-semibold text-text-primary">{t("recover.enterTitle")}</h1>
       </div>
       <p className="text-sm text-text-secondary mb-6">
-        Enter your 24-word recovery key and choose a new password. Your vault data will remain intact.
+        {t("recover.enterIntro")}
       </p>
 
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
         <div>
           <label className="block text-sm font-medium text-text-primary mb-1">
-            24-word recovery key
+            {t("recover.keyLabel")}
           </label>
           <textarea
             className="w-full rounded-md border border-input bg-white px-3 py-2 text-sm font-mono
                        focus:outline-none focus:ring-2 focus:ring-ring resize-none"
             rows={4}
-            placeholder="word1 word2 word3 ... word24"
+            placeholder={t("recover.keyPlaceholder")}
             spellCheck={false}
             autoComplete="off"
             {...register("mnemonic")}
@@ -223,9 +239,9 @@ function SetNewPassword({ token }: { token: string }) {
 
         <div>
           <PasswordInput
-            label="New password"
+            label={t("newPassword")}
             autoComplete="new-password"
-            hint="At least 12 characters"
+            hint={t("passwordHint")}
             error={errors.password?.message}
             {...register("password")}
           />
@@ -233,14 +249,14 @@ function SetNewPassword({ token }: { token: string }) {
         </div>
 
         <PasswordInput
-          label="Confirm new password"
+          label={t("confirmNewPassword")}
           autoComplete="new-password"
           error={errors.password_confirm?.message}
           {...register("password_confirm")}
         />
 
         <Button type="submit" loading={isLoading} className="w-full mt-2">
-          Recover account
+          {t("recover.submit")}
         </Button>
       </form>
     </>

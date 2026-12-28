@@ -48,7 +48,7 @@ func createTestUser(t *testing.T, repos *repository.Repos) string {
 	ctx := context.Background()
 	id := uuid.New().String()
 	user := &models.User{ID: id, Email: id + "@example.com", DisplayName: "Test", PasswordHash: "x",
-		Argon2Params: "{}", MEKSalt: "x", MEKEnvelope: "x", Role: "user", Timezone: "UTC"}
+		Argon2Params: "{}", MEKSalt: "x", MEKEnvelope: "x", Role: "user", Timezone: "UTC", Language: "en"}
 	if err := repos.Users.Create(ctx, user); err != nil {
 		t.Fatal(err)
 	}

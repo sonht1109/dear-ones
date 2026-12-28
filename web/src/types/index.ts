@@ -7,6 +7,8 @@ export interface Passkey {
   last_used_at: string | null;
 }
 
+import type { Language } from "@/i18n/config";
+
 export interface User {
   id: string;
   email: string;
@@ -16,6 +18,7 @@ export interface User {
   mfa_enabled: boolean;
   has_recovery_key: boolean;
   timezone: string;
+  language: Language;
   created_at: string;
 }
 
@@ -111,6 +114,7 @@ export interface Beneficiary {
   photo_data: string | null;
   email_confirmed: boolean;
   verification_method: "secret" | "otp" | "both";
+  language: Language;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -125,6 +129,7 @@ export interface TrustedContact {
   photo_data?: string | null;
   notify_on_final_warning: boolean;
   can_abort: boolean;
+  language: Language;
   created_at: string;
 }
 

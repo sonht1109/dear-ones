@@ -19,33 +19,39 @@ import { api, APIError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatRelativeDate as formatRelative, formatDate, getDaysUntil, getHoursUntil, formatDeadlineCountdown } from "@/lib/utils";
+import { useLocale, useTranslations } from "next-intl";
+import { useFormat } from "@/i18n/use-format";
+import { getDaysUntil, getHoursUntil } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth";
 import type { SwitchSettings, Vault } from "@/types";
 import { useState, useEffect } from "react";
 
-const GREETINGS = ["Welcome back", "Hey", "Hey there", "Hi", "Good to see you"];
+const GREETINGS = ["welcomeBack", "hey", "heyThere", "hi", "goodToSeeYou"] as const;
 
-function getDashboardSubtitle(sw: SwitchSettings | undefined, allDone: boolean): string {
+function getDashboardSubtitleKey(sw: SwitchSettings | undefined, allDone: boolean) {
   if (!sw || sw.status === "inactive") {
-    return "Let's get your vault set up.";
+    return "subtitle.setup" as const;
   }
-  if (sw.status === "delivered") return "Your vault has been delivered to your beneficiaries.";
+  if (sw.status === "delivered") return "subtitle.delivered" as const;
   if (sw.status === "triggered") {
     const abortOpen = sw.abort_deadline ? new Date(sw.abort_deadline) > new Date() : false;
     return abortOpen
-      ? "Your vault is pending delivery — act now to cancel."
-      : "Delivery is in progress.";
+      ? ("subtitle.pendingDelivery" as const)
+      : ("subtitle.deliveryInProgress" as const);
   }
-  if (sw.status === "paused") return "Your switch is currently paused.";
+  if (sw.status === "paused") return "subtitle.paused" as const;
   // active
   const hoursUntil = sw.next_checkin_deadline ? getHoursUntil(sw.next_checkin_deadline) : null;
-  if (hoursUntil !== null && hoursUntil < 0) return "Your check-in is overdue — check in now.";
-  if (hoursUntil !== null && hoursUntil < 24) return "Your check-in is coming up soon.";
-  return "Everything looks good. Your vault is ready.";
+  if (hoursUntil !== null && hoursUntil < 0) return "subtitle.overdue" as const;
+  if (hoursUntil !== null && hoursUntil < 24) return "subtitle.comingSoon" as const;
+  return "subtitle.ready" as const;
 }
 
 export default function DashboardPage() {
+  const t = useTranslations("dashboard");
+  const tc = useTranslations("common");
+  const language = useLocale();
+  const { formatRelativeDate } = useFormat();
   const { user } = useAuthStore();
   const [greeting] = useState(() => GREETINGS[Math.floor(Math.random() * GREETINGS.length)]);
 
@@ -84,31 +90,31 @@ export default function DashboardPage() {
   const setupSteps = [
     {
       id: "vault",
-      label: "Create your first vault",
+      label: t("steps.vault.label"),
       done: vaults.length > 0,
       href: "/vaults",
-      cta: "Create vault",
+      cta: t("steps.vault.cta"),
     },
     {
       id: "beneficiary",
-      label: "Add a beneficiary",
+      label: t("steps.beneficiary.label"),
       done: beneficiaries.length > 0,
       href: "/beneficiaries",
-      cta: "Add beneficiary",
+      cta: t("steps.beneficiary.cta"),
     },
     {
       id: "access",
-      label: "Grant vault access to a beneficiary",
+      label: t("steps.access.label"),
       done: vaultAccessData === true,
       href: "/vaults",
-      cta: "Grant access",
+      cta: t("steps.access.cta"),
     },
     {
       id: "switch",
-      label: "Activate your switch",
+      label: t("steps.switch.label"),
       done: !!sw && sw.status !== "inactive",
       href: "/settings",
-      cta: "Set up switch",
+      cta: t("steps.switch.cta"),
     },
   ];
 
@@ -119,10 +125,13 @@ export default function DashboardPage() {
       {/* Greeting */}
       <div>
         <h1 className="text-2xl font-semibold text-text-primary">
-          {greeting}{user?.display_name ? `, ${user.display_name.split(" ")[0]}` : ""}.
+          {user?.display_name
+            // A Vietnamese name starts with the family name, so use the full name.
+            ? t(`greeting.named.${greeting}`, { name: language === "vi" ? user.display_name : user.display_name.split(" ")[0] })
+            : t(`greeting.plain.${greeting}`)}
         </h1>
         <p className="text-sm text-text-secondary mt-1">
-          {getDashboardSubtitle(sw, allDone)}
+          {t(getDashboardSubtitleKey(sw, allDone))}
         </p>
       </div>
 
@@ -133,13 +142,13 @@ export default function DashboardPage() {
       {(!allDone || showChecklist) && (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-base">Getting started</CardTitle>
+            <CardTitle className="text-base">{t("checklist.title")}</CardTitle>
             {showChecklist && allDone && (
               <button
                 onClick={() => setShowChecklist(false)}
                 className="text-xs text-text-muted hover:text-text-secondary underline underline-offset-2"
               >
-                Dismiss
+                {t("dismiss")}
               </button>
             )}
           </CardHeader>
@@ -173,20 +182,20 @@ export default function DashboardPage() {
       {/* Stats row */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         <StatCard
-          label="Vaults"
+          label={t("stats.vaults")}
           value={vaults.length}
           icon={<VaultIcon className="h-4 w-4" />}
           href="/vaults"
         />
         <StatCard
-          label="Beneficiaries"
+          label={t("stats.beneficiaries")}
           value={beneficiaries.length}
           icon={<Users className="h-4 w-4" />}
           href="/beneficiaries"
         />
         <StatCard
-          label="Last check-in"
-          value={sw?.last_checkin_at ? formatRelative(sw.last_checkin_at) : "Never"}
+          label={t("stats.lastCheckin")}
+          value={sw?.last_checkin_at ? formatRelativeDate(sw.last_checkin_at) : tc("time.never")}
           icon={<Clock className="h-4 w-4" />}
           href="/settings"
           small
@@ -198,11 +207,11 @@ export default function DashboardPage() {
         <div>
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-medium text-text-secondary uppercase tracking-wide">
-              Your vaults
+              {t("recent.title")}
             </h2>
             <Button asChild variant="ghost" size="sm" className="gap-1">
               <Link href="/vaults">
-                View all <ChevronRight className="h-3.5 w-3.5" />
+                {t("recent.viewAll")} <ChevronRight className="h-3.5 w-3.5" />
               </Link>
             </Button>
           </div>
@@ -219,13 +228,13 @@ export default function DashboardPage() {
         <div className="flex items-center justify-between px-4 py-3 rounded-lg border border-border bg-surface">
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="h-4 w-4 text-success-600 flex-shrink-0" />
-            <span className="text-sm text-text-secondary">Setup complete</span>
+            <span className="text-sm text-text-secondary">{t("checklist.complete")}</span>
           </div>
           <button
             onClick={() => setShowChecklist(true)}
             className="text-xs text-text-muted hover:text-text-secondary underline underline-offset-2"
           >
-            Review setup
+            {t("checklist.review")}
           </button>
         </div>
       )}
@@ -235,12 +244,12 @@ export default function DashboardPage() {
           <CardContent className="flex flex-col items-center justify-center py-10 gap-3">
             <VaultIcon className="h-8 w-8 text-text-muted" />
             <p className="text-sm text-text-secondary text-center">
-              No vaults yet. Create your first vault to get started.
+              {t("empty.body")}
             </p>
             <Button asChild size="sm">
               <Link href="/vaults">
                 <Plus className="h-4 w-4 mr-1.5" />
-                Create vault
+                {t("empty.cta")}
               </Link>
             </Button>
           </CardContent>
@@ -251,6 +260,7 @@ export default function DashboardPage() {
 }
 
 function SecurityNudges() {
+  const t = useTranslations("dashboard");
   const { user } = useAuthStore();
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
 
@@ -275,17 +285,17 @@ function SecurityNudges() {
     !user.has_recovery_key && !dismissed.has("recovery_key") && {
       key: "recovery_key",
       icon: <KeyRound className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />,
-      title: "Set up your recovery key",
-      body: "Without a recovery key, a forgotten password means permanent loss of access to your vaults.",
-      cta: "Set up",
+      title: t("nudges.recoveryKey.title"),
+      body: t("nudges.recoveryKey.body"),
+      cta: t("nudges.recoveryKey.cta"),
       href: "/settings#security",
     },
     !user.mfa_enabled && !dismissed.has("mfa") && {
       key: "mfa",
       icon: <ShieldCheck className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />,
-      title: "Enable two-factor authentication",
-      body: "Add an extra layer of security to protect your account from unauthorized access.",
-      cta: "Enable",
+      title: t("nudges.mfa.title"),
+      body: t("nudges.mfa.body"),
+      cta: t("nudges.mfa.cta"),
       href: "/settings#security",
     },
   ].filter(Boolean) as { key: string; icon: React.ReactNode; title: string; body: string; cta: string; href: string }[];
@@ -308,7 +318,7 @@ function SecurityNudges() {
             <button
               onClick={() => dismiss(nudge.key)}
               className="text-amber-500 hover:text-amber-700"
-              aria-label="Dismiss"
+              aria-label={t("dismiss")}
             >
               <X className="h-4 w-4" />
             </button>
@@ -320,6 +330,8 @@ function SecurityNudges() {
 }
 
 function SwitchStatusCard({ sw }: { sw?: SwitchSettings }) {
+  const t = useTranslations("dashboard");
+  const { formatRelativeDate, formatDate, formatDeadlineCountdown } = useFormat();
   const queryClient = useQueryClient();
   const { data: branding } = useQuery({ queryKey: ["branding"], queryFn: () => api.getBranding(), staleTime: Infinity });
   const loginCountsAsCheckin = branding?.login_counts_as_checkin !== "false";
@@ -327,22 +339,22 @@ function SwitchStatusCard({ sw }: { sw?: SwitchSettings }) {
   const checkInMutation = useMutation({
     mutationFn: () => api.checkIn(),
     onSuccess: () => {
-      toast({ title: "Checked in — timer reset.", variant: "success" });
+      toast({ title: t("toast.checkedIn"), variant: "success" });
       queryClient.invalidateQueries({ queryKey: ["switch"] });
     },
     onError: (err) => {
-      toast({ title: err instanceof APIError ? err.message : "Check-in failed", variant: "destructive" });
+      toast({ title: err instanceof APIError ? err.message : t("toast.checkinFailed"), variant: "destructive" });
     },
   });
 
   const abortMutation = useMutation({
     mutationFn: () => api.abortTrigger(),
     onSuccess: () => {
-      toast({ title: "Delivery cancelled — switch reset.", variant: "success" });
+      toast({ title: t("toast.deliveryCancelled"), variant: "success" });
       queryClient.invalidateQueries({ queryKey: ["switch"] });
     },
     onError: (err) => {
-      toast({ title: err instanceof APIError ? err.message : "Failed to cancel delivery", variant: "destructive" });
+      toast({ title: err instanceof APIError ? err.message : t("toast.cancelFailed"), variant: "destructive" });
     },
   });
 
@@ -352,25 +364,25 @@ function SwitchStatusCard({ sw }: { sw?: SwitchSettings }) {
       const n = data.revoked;
       toast({
         title: n > 0
-          ? `Access revoked. ${n} delivery link${n === 1 ? "" : "s"} invalidated. Switch reset.`
-          : "Switch reset. No active delivery links to revoke.",
+          ? t("toast.revoked", { count: n })
+          : t("toast.revokedNone"),
         variant: "success",
       });
       queryClient.invalidateQueries({ queryKey: ["switch"] });
     },
     onError: (err) => {
-      toast({ title: err instanceof APIError ? err.message : "Failed to revoke access", variant: "destructive" });
+      toast({ title: err instanceof APIError ? err.message : t("toast.revokeFailed"), variant: "destructive" });
     },
   });
 
   const handleImHere = () => {
-    if (window.confirm("This will cancel the delivery and reset your check-in timer. Continue?")) {
+    if (window.confirm(t("confirm.abort"))) {
       abortMutation.mutate();
     }
   };
 
   const handleRevokeAndReset = () => {
-    if (window.confirm("This will invalidate all active delivery links and reset your switch. Beneficiaries will lose portal access and your check-in timer will restart. Continue?")) {
+    if (window.confirm(t("confirm.revoke"))) {
       revokeDeliveriesMutation.mutate();
     }
   };
@@ -381,13 +393,13 @@ function SwitchStatusCard({ sw }: { sw?: SwitchSettings }) {
         <CardContent className="flex items-start gap-3 py-4">
           <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-amber-800 dark:text-amber-300">Your switch is not active</p>
+            <p className="text-sm font-medium text-amber-800 dark:text-amber-300">{t("card.inactiveTitle")}</p>
             <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">
-              Add a vault and beneficiary to activate your Emergency Release Switch.
+              {t("card.inactiveBody")}
             </p>
           </div>
           <Button asChild size="sm" variant="outline" className="border-amber-300 text-amber-700 hover:bg-amber-100 dark:border-amber-700/50 dark:text-amber-400 dark:hover:bg-amber-950/50 flex-shrink-0">
-            <Link href="/settings">Set up</Link>
+            <Link href="/settings">{t("card.setUp")}</Link>
           </Button>
         </CardContent>
       </Card>
@@ -400,15 +412,15 @@ function SwitchStatusCard({ sw }: { sw?: SwitchSettings }) {
         <CardContent className="flex items-start gap-3 py-4">
           <PauseCircle className="h-5 w-5 text-text-muted flex-shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-text-primary">Switch is paused</p>
+            <p className="text-sm font-medium text-text-primary">{t("card.pausedTitle")}</p>
             <p className="text-xs text-text-secondary mt-0.5">
               {sw.paused_until
-                ? `Resumes ${formatDate(sw.paused_until)}`
-                : "Paused indefinitely"}
+                ? t("card.resumes", { date: formatDate(sw.paused_until) })
+                : t("card.pausedIndefinitely")}
             </p>
           </div>
           <Button asChild size="sm" variant="outline" className="flex-shrink-0">
-            <Link href="/settings">Manage</Link>
+            <Link href="/settings">{t("card.manage")}</Link>
           </Button>
         </CardContent>
       </Card>
@@ -424,11 +436,11 @@ function SwitchStatusCard({ sw }: { sw?: SwitchSettings }) {
         <CardContent className="flex items-start gap-3 py-4">
           <AlertTriangle className="h-5 w-5 text-destructive flex-shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-destructive dark:text-destructive">Your switch has triggered</p>
+            <p className="text-sm font-medium text-destructive dark:text-destructive">{t("card.triggeredTitle")}</p>
             <p className="text-xs text-destructive/85 dark:text-destructive/75 mt-0.5">
               {abortWindowOpen
-                ? `Abort window closes ${formatRelative(sw.abort_deadline!)}`
-                : "Delivery in progress — revoke to cut off access and reset your switch"}
+                ? t("card.abortCloses", { time: formatRelativeDate(sw.abort_deadline!) })
+                : t("card.inProgress")}
             </p>
           </div>
           <div className="flex gap-2 flex-shrink-0">
@@ -439,7 +451,7 @@ function SwitchStatusCard({ sw }: { sw?: SwitchSettings }) {
                 loading={abortMutation.isPending}
                 onClick={handleImHere}
               >
-                I&apos;m here
+                {t("card.imHere")}
               </Button>
             ) : (
               <Button
@@ -449,7 +461,7 @@ function SwitchStatusCard({ sw }: { sw?: SwitchSettings }) {
                 onClick={handleRevokeAndReset}
                 className="border-destructive/40 text-destructive hover:bg-destructive/10 dark:bg-transparent dark:hover:bg-destructive/20"
               >
-                Revoke &amp; reset
+                {t("card.revokeReset")}
               </Button>
             )}
           </div>
@@ -464,9 +476,9 @@ function SwitchStatusCard({ sw }: { sw?: SwitchSettings }) {
         <CardContent className="flex items-start gap-3 py-4">
           <CheckCircle2 className="h-5 w-5 text-destructive flex-shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-destructive">Vault delivered</p>
+            <p className="text-sm font-medium text-destructive">{t("card.deliveredTitle")}</p>
             <p className="text-xs text-destructive/85 dark:text-destructive/75 mt-0.5">
-              Your vault was delivered to your beneficiaries. Revoke access to reset the switch.
+              {t("card.deliveredBody")}
             </p>
           </div>
           <Button
@@ -476,7 +488,7 @@ function SwitchStatusCard({ sw }: { sw?: SwitchSettings }) {
             onClick={handleRevokeAndReset}
             className="border-destructive/40 text-destructive hover:bg-destructive/10 dark:bg-transparent dark:hover:bg-destructive/20 flex-shrink-0"
           >
-            Revoke &amp; reset
+            {t("card.revokeReset")}
           </Button>
         </CardContent>
       </Card>
@@ -495,9 +507,9 @@ function SwitchStatusCard({ sw }: { sw?: SwitchSettings }) {
         <CardContent className="flex items-start gap-3 py-4">
           <AlertTriangle className="h-5 w-5 text-destructive flex-shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-destructive">Check-in overdue</p>
+            <p className="text-sm font-medium text-destructive">{t("card.overdueTitle")}</p>
             <p className="text-xs text-destructive/85 dark:text-destructive/75 mt-0.5">
-              Your check-in window has passed. Check in now to prevent vault delivery.
+              {t("card.overdueBody")}
             </p>
           </div>
           <Button
@@ -507,7 +519,7 @@ function SwitchStatusCard({ sw }: { sw?: SwitchSettings }) {
             onClick={() => checkInMutation.mutate()}
             className="flex-shrink-0"
           >
-            Check in now
+            {t("card.checkInNow")}
           </Button>
         </CardContent>
       </Card>
@@ -520,14 +532,16 @@ function SwitchStatusCard({ sw }: { sw?: SwitchSettings }) {
         <CheckCircle2 className={`h-5 w-5 flex-shrink-0 mt-0.5 ${isUrgent ? "text-amber-600 dark:text-amber-400" : "text-success-600"}`} />
         <div className="flex-1 min-w-0">
           <p className={`text-sm font-medium ${isUrgent ? "text-amber-800 dark:text-amber-300" : "text-text-primary"}`}>
-            Switch is active
+            {t("card.activeTitle")}
           </p>
           <p className={`text-xs mt-0.5 ${isUrgent ? "text-amber-700 dark:text-amber-400" : "text-text-secondary"}`}>
             {sw.next_checkin_deadline
               ? isUrgent
-                ? `Check in soon — due in ${formatDeadlineCountdown(sw.next_checkin_deadline)}`
-                : `Next check-in due ${daysUntil !== null && daysUntil > 0 ? `in ${daysUntil} day${daysUntil === 1 ? "" : "s"}` : "today"}`
-              : "Waiting for first check-in"}
+                ? t("card.checkInSoon", { time: formatDeadlineCountdown(sw.next_checkin_deadline) })
+                : daysUntil !== null && daysUntil > 0
+                  ? t("card.nextDueDays", { count: daysUntil })
+                  : t("card.nextDueToday")
+              : t("card.waitingFirst")}
           </p>
         </div>
         <div className="flex-shrink-0 text-right space-y-1">
@@ -537,9 +551,9 @@ function SwitchStatusCard({ sw }: { sw?: SwitchSettings }) {
             loading={checkInMutation.isPending}
             onClick={() => checkInMutation.mutate()}
           >
-            Check in
+            {t("card.checkIn")}
           </Button>
-          {loginCountsAsCheckin && <p className="text-xs text-text-muted">Logging in also counts</p>}
+          {loginCountsAsCheckin && <p className="text-xs text-text-muted">{t("card.loginCounts")}</p>}
         </div>
       </CardContent>
     </Card>

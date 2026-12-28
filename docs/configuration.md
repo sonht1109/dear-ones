@@ -85,6 +85,15 @@ The `DO_SMTP_*` values set the mail server. The admin can also set a mail server
 
 The admin panel never shows a saved password. Leave the field blank to keep it.
 
+## Languages
+
+The app and the emails are in English and Vietnamese. There is nothing to set in `.env`.
+
+- The app uses the language of the browser at first. Each user can change it in **Settings**, and it is then the language of the account.
+- Emails to a user are in the language of the account.
+- For each recipient and trusted contact, you select the language of the emails. The first value is your own language.
+- The app does not translate what you write: names, hints and entries.
+
 ## Proxy
 
 The server counts requests for each client address, to stop people who try many passwords. A proxy must tell it this address with the header `X-Forwarded-For`. Caddy, nginx and Traefik can do this, see the examples in the `docker` folder.

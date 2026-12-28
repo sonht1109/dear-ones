@@ -1,3 +1,4 @@
+import { localizeError } from "../i18n/errors.ts";
 import { normalizeAccessKey } from "./crypto.ts";
 
 // The server owner or a thief can try keys for years, so ask for more than a normal login does.
@@ -28,7 +29,9 @@ export function checkHint(accessKey: string, hint: string): string | null {
   const shown =
     words(accessKey).some((w) => w.length >= 4 && hintWords.has(w)) ||
     (joinedKey !== "" && words(hint).join("").includes(joinedKey));
-  return shown ? "The hint contains a part of the access key. Write a different hint." : null;
+  return shown
+    ? localizeError("hint_shows_key", "The hint contains a part of the access key. Write a different hint.")
+    : null;
 }
 
 /**
@@ -42,10 +45,10 @@ export async function checkAccessKey(accessKey: string, about: string[]): Promis
     check = await estimator;
   } catch {
     estimator = undefined;
-    return "The app could not check this key. Try again, or use a suggested key.";
+    return localizeError("key_not_checked", "The app could not check this key. Try again, or use a suggested key.");
   }
   const { guessesLog10 } = check.check(normalizeAccessKey(accessKey), about.flatMap(words));
   return guessesLog10 < MIN_GUESSES_LOG10
-    ? "This key is too easy to guess. Add more words, or use a suggested key."
+    ? localizeError("weak_key", "This key is too easy to guess. Add more words, or use a suggested key.")
     : null;
 }

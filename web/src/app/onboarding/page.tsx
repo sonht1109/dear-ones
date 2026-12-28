@@ -9,14 +9,19 @@ import { ShieldEllipsis as Shield, CheckCircle2, ArrowRight, LockKeyhole as Vaul
 import { AccessKeyForm } from "@/components/access-key-form";
 import { Button } from "@/components/ui/button";
 import { Input, NumberInput } from "@/components/ui/input";
+import QRCode from "qrcode";
 import { api, APIError } from "@/lib/api";
 import { getMEK, generateCEK, wrapCEK, unwrapCEK, wrapCEKForBeneficiary, generateRecoveryMnemonic, validateRecoveryMnemonic, wrapMEKWithRecoveryKey } from "@/lib/crypto";
 import type { Beneficiary } from "@/types";
 import { toast } from "@/components/ui/toaster";
-import { cn, formatHour } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { useLocale, useTranslations } from "next-intl";
+import { LanguageSelect, LanguageSwitcher } from "@/components/language-switcher";
+import type { Language } from "@/i18n/config";
+import { useFormat } from "@/i18n/use-format";
 
 const STEPS = [
   { id: "welcome",     title: "Welcome",                 icon: Shield },
@@ -32,6 +37,7 @@ const STEPS = [
 const STEP_STORAGE_KEY = "dearones_onboarding_step";
 
 export default function OnboardingPage() {
+  const t = useTranslations("onboarding");
   const router = useRouter();
   const { refresh, logout } = useAuthStore();
   const [step, setStep] = useState(0);
@@ -141,9 +147,11 @@ export default function OnboardingPage() {
           className="mt-4 text-xs text-text-muted hover:text-text-secondary underline underline-offset-2"
           onClick={skip}
         >
-          Skip setup, go to dashboard
+          {t("skipSetup")}
         </button>
       )}
+
+      <LanguageSwitcher className="mt-6" />
     </div>
   );
 }
@@ -151,24 +159,25 @@ export default function OnboardingPage() {
 // ---- Step components ----
 
 function WelcomeStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void }) {
+  const t = useTranslations("onboarding");
   return (
     <div className="text-center space-y-5">
       <div className="h-14 w-14 rounded-full bg-primary-50 flex items-center justify-center mx-auto">
         <Shield className="h-7 w-7 text-primary" />
       </div>
       <div>
-        <h1 className="text-xl font-semibold text-text-primary">Your vault is ready.</h1>
+        <h1 className="text-xl font-semibold text-text-primary">{t("welcome.title")}</h1>
         <p className="text-sm text-text-secondary mt-2">
-          Let&apos;s take a few minutes to set up your Emergency Release Switch so your important information reaches the right people if something happens to you.
+          {t("welcome.body")}
         </p>
       </div>
 
       <div className="space-y-2 text-left bg-surface-muted rounded-lg p-4">
         {[
-          { icon: Vault, text: "Create vaults to organize your important info" },
-          { icon: Users, text: "Add beneficiaries who should receive access" },
-          { icon: Key,   text: "Grant each beneficiary vault access with a private access key" },
-          { icon: Bell,  text: "Set a check-in schedule — your switch monitors your activity" },
+          { icon: Vault, text: t("welcome.vaults") },
+          { icon: Users, text: t("welcome.beneficiaries") },
+          { icon: Key,   text: t("welcome.access") },
+          { icon: Bell,  text: t("welcome.schedule") },
         ].map(({ icon: Icon, text }) => (
           <div key={text} className="flex items-start gap-3">
             <Icon className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
@@ -178,14 +187,14 @@ function WelcomeStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => voi
       </div>
 
       <Button onClick={onNext} className="w-full gap-2">
-        Get started <ArrowRight className="h-4 w-4" />
+        {t("welcome.start")} <ArrowRight className="h-4 w-4" />
       </Button>
     </div>
   );
 }
 
-const vaultSchema = z.object({
-  name: z.string().min(1, "Name is required").max(100),
+const makeVaultSchema = (nameRequired: string) => z.object({
+  name: z.string().min(1, nameRequired).max(100),
   description: z.string().max(500).optional(),
 });
 
@@ -196,15 +205,17 @@ function CreateVaultStep({
   onNext: (vaultId: string) => void;
   onSkip: () => void;
 }) {
+  const t = useTranslations("onboarding");
+  const tc = useTranslations("common");
   const { register, handleSubmit, formState: { errors } } = useForm({
-    resolver: zodResolver(vaultSchema),
+    resolver: zodResolver(makeVaultSchema(tc("nameRequired"))),
     defaultValues: { name: "", description: "" },
   });
 
   const mutation = useMutation({
     mutationFn: async (data: { name: string; description?: string }) => {
       const mek = getMEK();
-      if (!mek) throw new Error("Session expired. Please sign in again.");
+      if (!mek) throw new Error(t("sessionExpired"));
       const cek = await generateCEK();
       const cekEnvelope = await wrapCEK(cek, mek);
       return api.createVault({ name: data.name, description: data.description, cek_envelope: cekEnvelope });
@@ -218,30 +229,30 @@ function CreateVaultStep({
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-semibold text-text-primary">Create your first vault</h2>
+        <h2 className="text-xl font-semibold text-text-primary">{t("vault.title")}</h2>
         <p className="text-sm text-text-secondary mt-1">
-          A vault holds related information — like financial accounts, digital logins, or important documents.
+          {t("vault.body")}
         </p>
       </div>
 
       <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-4">
         <Input
-          label="Vault name"
-          placeholder="e.g. Financial accounts, Digital life, Family notes..."
+          label={t("vault.nameLabel")}
+          placeholder={t("vault.namePlaceholder")}
           error={errors.name?.message}
           {...register("name")}
         />
         <Input
-          label="Description"
-          placeholder="Optional — what's inside this vault?"
+          label={t("vault.descriptionLabel")}
+          placeholder={t("vault.descriptionPlaceholder")}
           {...register("description")}
         />
         <div className="flex gap-2">
           <Button type="button" variant="ghost" className="flex-1" onClick={onSkip}>
-            Skip for now
+            {t("skipForNow")}
           </Button>
           <Button type="submit" className="flex-1 gap-1" loading={mutation.isPending}>
-            Create vault <ArrowRight className="h-4 w-4" />
+            {t("vault.create")} <ArrowRight className="h-4 w-4" />
           </Button>
         </div>
       </form>
@@ -249,65 +260,70 @@ function CreateVaultStep({
   );
 }
 
-const beneficiarySchema = z.object({
-  name: z.string().min(1, "Name is required").max(100),
-  email: z.string().email("Please enter a valid email address"),
+const makeBeneficiarySchema = (messages: { name: string; email: string }) => z.object({
+  name: z.string().min(1, messages.name).max(100),
+  email: z.string().email(messages.email),
   relationship: z.string().max(100).optional(),
 });
 
-type BeneficiaryForm = z.infer<typeof beneficiarySchema>;
+type BeneficiaryForm = z.infer<ReturnType<typeof makeBeneficiarySchema>>;
 
 function AddBeneficiaryStep({ onNext, onSkip }: { onNext: (id: string) => void; onSkip: () => void }) {
+  const t = useTranslations("onboarding");
+  const tc = useTranslations("common");
+  const locale = useLocale();
+  const [language, setLanguage] = useState<Language>(locale);
   const { register, handleSubmit, formState: { errors } } = useForm<BeneficiaryForm>({
-    resolver: zodResolver(beneficiarySchema),
+    resolver: zodResolver(makeBeneficiarySchema({ name: tc("nameRequired"), email: tc("invalidEmail") })),
   });
 
   const mutation = useMutation({
     mutationFn: (data: BeneficiaryForm) =>
-      api.createBeneficiary(data) as Promise<Beneficiary>,
+      api.createBeneficiary({ ...data, language }) as Promise<Beneficiary>,
     onSuccess: (b: Beneficiary) => {
-      toast({ title: "Invitation sent!", variant: "success" });
+      toast({ title: t("beneficiary.sent"), variant: "success" });
       onNext(b.id);
     },
     onError: (err) => {
-      toast({ title: err instanceof APIError ? err.message : "Failed to add", variant: "destructive" });
+      toast({ title: err instanceof APIError ? err.message : t("beneficiary.failed"), variant: "destructive" });
     },
   });
 
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-semibold text-text-primary">Add a beneficiary</h2>
+        <h2 className="text-xl font-semibold text-text-primary">{t("beneficiary.title")}</h2>
         <p className="text-sm text-text-secondary mt-1">
-          This is the person who will receive access to your vaults. They&apos;ll get an email to confirm.
+          {t("beneficiary.body")}
         </p>
       </div>
 
       <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-4">
         <Input
-          label="Their name"
-          placeholder="Jane Smith"
+          label={t("beneficiary.name")}
+          placeholder={t("beneficiary.namePlaceholder")}
           error={errors.name?.message}
           {...register("name")}
         />
         <Input
-          label="Their email"
+          label={t("beneficiary.email")}
           type="email"
-          placeholder="jane@example.com"
+          placeholder={t("beneficiary.emailPlaceholder")}
           error={errors.email?.message}
           {...register("email")}
         />
         <Input
-          label="Relationship"
-          placeholder="e.g. Spouse, Child, Trusted friend"
+          label={t("beneficiary.relationship")}
+          placeholder={t("beneficiary.relationshipPlaceholder")}
           {...register("relationship")}
         />
+        <LanguageSelect label={tc("emailLanguage")} hint={t("beneficiary.emailLanguageHint")} value={language} onChange={setLanguage} />
         <div className="flex gap-2">
           <Button type="button" variant="ghost" className="flex-1" onClick={onSkip}>
-            Skip for now
+            {t("skipForNow")}
           </Button>
           <Button type="submit" className="flex-1 gap-1" loading={mutation.isPending}>
-            Send invite <ArrowRight className="h-4 w-4" />
+            {t("beneficiary.send")} <ArrowRight className="h-4 w-4" />
           </Button>
         </div>
       </form>
@@ -326,6 +342,7 @@ function GrantAccessStep({
   onNext: () => void;
   onSkip: () => void;
 }) {
+  const t = useTranslations("onboarding");
   const { data: vault } = useQuery({
     queryKey: ["vault", vaultId],
     queryFn: () => api.getVault(vaultId!),
@@ -338,16 +355,16 @@ function GrantAccessStep({
   const beneficiary = beneficiaries?.find((b) => b.id === beneficiaryId);
 
   async function handleGrant(accessKey: string, hint: string) {
-    if (!vault || !beneficiaryId) throw new Error("Missing vault or beneficiary");
+    if (!vault || !beneficiaryId) throw new Error(t("access.missing"));
     const mek = getMEK();
-    if (!mek) throw new Error("Session expired. Please sign in again.");
+    if (!mek) throw new Error(t("sessionExpired"));
     const cek = await unwrapCEK(vault.cek_envelope, mek);
     await api.assignBeneficiaryToVault(vault.id, {
       beneficiary_id: beneficiaryId,
       beneficiary_cek_envelope: await wrapCEKForBeneficiary(cek, accessKey),
       hint,
     });
-    toast({ title: "Access granted!", variant: "success" });
+    toast({ title: t("access.granted"), variant: "success" });
     onNext();
   }
 
@@ -359,21 +376,21 @@ function GrantAccessStep({
           <Key className="h-7 w-7 text-primary" />
         </div>
         <div className="text-center">
-          <h2 className="text-xl font-semibold text-text-primary">Grant vault access</h2>
+          <h2 className="text-xl font-semibold text-text-primary">{t("access.title")}</h2>
           <p className="text-sm text-text-secondary mt-2">
-            Once you&apos;ve created a vault and added a beneficiary, you&apos;ll need to grant them access from the vault page. Open a vault, click <span className="font-medium text-text-primary">Grant access</span>, and create a unique access key to share with them privately.
+            {t.rich("access.skippedBody", { b: (c) => <span className="font-medium text-text-primary">{c}</span> })}
           </p>
         </div>
         <div className="bg-surface-muted rounded-lg p-4 text-xs text-text-secondary space-y-1.5">
-          <p className="font-medium text-text-primary">How it works:</p>
+          <p className="font-medium text-text-primary">{t("access.howTitle")}</p>
           <ol className="list-decimal list-inside space-y-1 pl-1">
-            <li>Open any vault → click <span className="font-medium">Grant access</span></li>
-            <li>Choose a beneficiary and create a unique access key</li>
-            <li>Share that key with your beneficiary privately (e.g. in a letter)</li>
+            <li>{t.rich("access.step1", { b: (c) => <span className="font-medium">{c}</span> })}</li>
+            <li>{t("access.step2")}</li>
+            <li>{t("access.step3")}</li>
           </ol>
         </div>
         <Button onClick={onSkip} className="w-full">
-          Got it
+          {t("access.gotIt")}
         </Button>
       </div>
     );
@@ -382,20 +399,20 @@ function GrantAccessStep({
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-semibold text-text-primary">Grant vault access</h2>
+        <h2 className="text-xl font-semibold text-text-primary">{t("access.title")}</h2>
         <p className="text-sm text-text-secondary mt-1">
-          Create a unique access key for your beneficiary. You&apos;ll share this key with them privately — it&apos;s what they&apos;ll use to unlock your vault.
+          {t("access.body")}
         </p>
       </div>
 
       <div className="bg-surface-muted rounded-lg p-3 text-xs text-text-secondary space-y-1">
-        <p className="font-medium text-text-primary">Keep this key safe</p>
-        <p>Write it down and store it somewhere secure, like a sealed letter or a password manager. Your beneficiary will need it to access the vault.</p>
+        <p className="font-medium text-text-primary">{t("access.keepTitle")}</p>
+        <p>{t("access.keepBody")}</p>
       </div>
 
       <AccessKeyForm
-        submitLabel="Grant access"
-        cancelLabel="Skip for now"
+        submitLabel={t("access.grant")}
+        cancelLabel={t("skipForNow")}
         about={[beneficiary?.name ?? "", beneficiary?.email ?? "", vault?.name ?? ""]}
         disabled={!vault}
         onSubmit={handleGrant}
@@ -410,6 +427,8 @@ const switchSchema = z.object({
 });
 
 function SwitchStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void }) {
+  const t = useTranslations("onboarding");
+  const { formatHour } = useFormat();
   const [preferredHour, setPreferredHour] = useState<string>("");
   const hourOptions = Array.from({ length: 24 }, (_, i) => ({ value: String(i), label: formatHour(i) }));
 
@@ -429,59 +448,59 @@ function SwitchStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void
     },
     onSuccess: () => onNext(),
     onError: (err) => {
-      toast({ title: err instanceof APIError ? err.message : "Failed to save", variant: "destructive" });
+      toast({ title: err instanceof APIError ? err.message : t("switch.failed"), variant: "destructive" });
     },
   });
 
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-semibold text-text-primary">Set up your switch</h2>
+        <h2 className="text-xl font-semibold text-text-primary">{t("switch.title")}</h2>
         <p className="text-sm text-text-secondary mt-1">
-          How often do you want to check in? If you miss a check-in, your beneficiaries will be notified after a reminder window.
+          {t("switch.body")}
         </p>
       </div>
 
       <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-4">
         <NumberInput
-          label="Check-in every (days)"
-          hint="Recommended: 7–30 days. You can always change this later."
+          label={t("switch.intervalLabel")}
+          hint={t("switch.intervalHint")}
           suggestions={[1, 2, 3, 5, 7, 10, 14, 21, 30, 60, 90, 180, 365]}
           error={errors.check_in_interval_days?.message}
           {...register("check_in_interval_days")}
         />
         <div className="space-y-1">
-          <label className="text-xs font-medium text-text-secondary">Preferred check-in time (optional)</label>
+          <label className="text-xs font-medium text-text-secondary">{t("switch.timeLabel")}</label>
           <select
             value={preferredHour}
             onChange={(e) => setPreferredHour(e.target.value)}
             className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
           >
-            <option value="">Any time — no preference</option>
+            <option value="">{t("switch.anyTime")}</option>
             {hourOptions.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </select>
-          <p className="text-xs text-text-muted">Deadlines will be set to this hour each day.</p>
+          <p className="text-xs text-text-muted">{t("switch.timeHelp")}</p>
         </div>
 
         <div className="bg-surface-muted rounded-lg p-3 text-xs text-text-secondary space-y-1">
-          <p>With the default settings, if you miss a check-in:</p>
+          <p>{t("switch.defaultsIntro")}</p>
           <ol className="list-decimal list-inside space-y-0.5 pl-1">
-            <li>You&apos;ll receive a first reminder 2 days before the deadline</li>
-            <li>A second reminder 12 hours before</li>
-            <li>A final warning 2 hours before</li>
-            <li>After triggering, you have 12 hours to abort delivery</li>
+            <li>{t("switch.reminder1")}</li>
+            <li>{t("switch.reminder2")}</li>
+            <li>{t("switch.finalWarning")}</li>
+            <li>{t("switch.abortWindow")}</li>
           </ol>
-          <p className="pt-1 text-text-muted">All timing can be customized in Settings.</p>
+          <p className="pt-1 text-text-muted">{t("switch.customize")}</p>
         </div>
 
         <div className="flex gap-2">
           <Button type="button" variant="ghost" className="flex-1" onClick={onSkip}>
-            Use defaults
+            {t("switch.useDefaults")}
           </Button>
           <Button type="submit" className="flex-1 gap-1" loading={mutation.isPending}>
-            Activate switch <ArrowRight className="h-4 w-4" />
+            {t("switch.activate")} <ArrowRight className="h-4 w-4" />
           </Button>
         </div>
       </form>
@@ -490,6 +509,7 @@ function SwitchStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void
 }
 
 function MFAStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void }) {
+  const t = useTranslations("onboarding");
   const { user, accessToken, setAuth } = useAuthStore();
   const [phase, setPhase] = useState<"intro" | "setup" | "backup-codes">("intro");
   const [setupData, setSetupData] = useState<{ secret: string; otp_url: string; backup_codes: string[] } | null>(null);
@@ -498,13 +518,14 @@ function MFAStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void })
 
   const setupMutation = useMutation({
     mutationFn: () => api.setupMFA(),
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       setSetupData(data);
-      setQrUrl(`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(data.otp_url)}`);
+      // The secret must not leave this browser, so do not use a QR code website.
+      setQrUrl(await QRCode.toDataURL(data.otp_url, { width: 200, margin: 2 }).catch(() => null));
       setPhase("setup");
     },
     onError: (err) => {
-      toast({ title: err instanceof APIError ? err.message : "Failed to start MFA setup", variant: "destructive" });
+      toast({ title: err instanceof APIError ? err.message : t("mfa.startFailed"), variant: "destructive" });
     },
   });
 
@@ -512,13 +533,13 @@ function MFAStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void })
     mutationFn: () => api.verifyMFA({ secret: setupData!.secret, code, backup_codes: setupData!.backup_codes }),
     onSuccess: () => setPhase("backup-codes"),
     onError: (err) => {
-      toast({ title: err instanceof APIError ? err.message : "Invalid code — try again", variant: "destructive" });
+      toast({ title: err instanceof APIError ? err.message : t("mfa.invalidCode"), variant: "destructive" });
     },
   });
 
   const handleDone = () => {
     if (user) setAuth({ ...user, mfa_enabled: true }, accessToken ?? "");
-    toast({ title: "Two-factor authentication enabled", variant: "success" });
+    toast({ title: t("mfa.enabled"), variant: "success" });
     onNext();
   };
 
@@ -526,15 +547,15 @@ function MFAStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void })
     return (
       <div className="space-y-5">
         <div>
-          <h2 className="text-xl font-semibold text-text-primary">Set up two-factor authentication</h2>
+          <h2 className="text-xl font-semibold text-text-primary">{t("mfa.setupTitle")}</h2>
           <p className="text-sm text-text-secondary mt-1">
-            Scan this QR code with your authenticator app (e.g. Authy, 1Password, Google Authenticator), then enter the 6-digit code to confirm.
+            {t("mfa.setupBody")}
           </p>
         </div>
         <div className="flex flex-col items-center gap-3">
-          {qrUrl && <img src={qrUrl} alt="MFA QR code" className="rounded-lg border border-border w-[180px] h-[180px]" />}
+          {qrUrl && <img src={qrUrl} alt={t("mfa.qrAlt")} className="rounded-lg border border-border w-[180px] h-[180px]" />}
           <div className="text-center">
-            <p className="text-xs text-text-muted mb-1">Or enter this code manually:</p>
+            <p className="text-xs text-text-muted mb-1">{t("mfa.manual")}</p>
             <code className="text-xs bg-surface-muted px-3 py-1.5 rounded font-mono tracking-widest">{setupData.secret}</code>
           </div>
         </div>
@@ -549,11 +570,11 @@ function MFAStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void })
             className="flex-1 px-3 py-2 text-sm rounded-md border border-border bg-surface focus:outline-none focus:ring-2 focus:ring-primary/50 font-mono tracking-widest text-center"
           />
           <Button onClick={() => verifyMutation.mutate()} loading={verifyMutation.isPending} disabled={code.length !== 6}>
-            Verify
+            {t("mfa.verify")}
           </Button>
         </div>
         <button onClick={onSkip} className="text-xs text-text-muted hover:text-text-secondary underline underline-offset-2 block w-full text-center">
-          Skip — I&apos;ll set this up later in Settings
+          {t("skipLater")}
         </button>
       </div>
     );
@@ -563,9 +584,9 @@ function MFAStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void })
     return (
       <div className="space-y-5">
         <div>
-          <h2 className="text-xl font-semibold text-text-primary">Save your backup codes</h2>
+          <h2 className="text-xl font-semibold text-text-primary">{t("mfa.backupTitle")}</h2>
           <p className="text-sm text-text-secondary mt-1">
-            Store these somewhere safe. Each code can be used once if you lose access to your authenticator app.
+            {t("mfa.backupBody")}
           </p>
         </div>
         <div className="grid grid-cols-2 gap-1.5 bg-surface-muted rounded-lg p-3">
@@ -574,7 +595,7 @@ function MFAStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void })
           ))}
         </div>
         <Button onClick={handleDone} className="w-full gap-1">
-          I&apos;ve saved these codes <ArrowRight className="h-4 w-4" />
+          {t("mfa.backupSaved")} <ArrowRight className="h-4 w-4" />
         </Button>
       </div>
     );
@@ -586,26 +607,28 @@ function MFAStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void })
         <ShieldCheck className="h-7 w-7 text-primary" />
       </div>
       <div className="text-center">
-        <h2 className="text-xl font-semibold text-text-primary">Secure your account</h2>
+        <h2 className="text-xl font-semibold text-text-primary">{t("mfa.title")}</h2>
         <p className="text-sm text-text-secondary mt-2">
-          Two-factor authentication adds a second layer of protection. Even if your password is compromised, your account stays safe.
+          {t("mfa.body")}
         </p>
       </div>
       <div className="bg-surface-muted rounded-lg p-3 text-xs text-text-secondary space-y-1">
-        <p className="font-medium text-text-primary">We strongly recommend this.</p>
-        <p>Your vault protects everything important — a strong password alone isn&apos;t always enough.</p>
+        <p className="font-medium text-text-primary">{t("mfa.recommend")}</p>
+        <p>{t("mfa.recommendBody")}</p>
       </div>
       <Button onClick={() => setupMutation.mutate()} loading={setupMutation.isPending} className="w-full gap-1">
-        Set up two-factor auth <ArrowRight className="h-4 w-4" />
+        {t("mfa.setUp")} <ArrowRight className="h-4 w-4" />
       </Button>
       <button onClick={onSkip} className="text-xs text-text-muted hover:text-text-secondary underline underline-offset-2 block w-full text-center">
-        Skip — I&apos;ll set this up later in Settings
+        {t("skipLater")}
       </button>
     </div>
   );
 }
 
 function RecoveryKeyStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void }) {
+  const t = useTranslations("onboarding");
+  const tc = useTranslations("common");
   const { data: branding } = useQuery({ queryKey: ["branding"], queryFn: () => api.getBranding(), staleTime: Infinity });
   const appName = branding?.app_name || DEFAULT_APP_NAME;
   const { user, accessToken, setAuth } = useAuthStore();
@@ -627,15 +650,15 @@ function RecoveryKeyStep({ onNext, onSkip }: { onNext: () => void; onSkip: () =>
 
   const mutation = useMutation({
     mutationFn: async () => {
-      if (!validateRecoveryMnemonic(mnemonic)) throw new Error("Invalid recovery key");
+      if (!validateRecoveryMnemonic(mnemonic)) throw new Error(t("recovery.invalid"));
       const mek = getMEK();
-      if (!mek) throw new Error("Session expired. Please sign in again.");
+      if (!mek) throw new Error(t("sessionExpired"));
       const envelope = await wrapMEKWithRecoveryKey(mek, mnemonic);
       await api.setRecoveryKey(envelope);
     },
     onSuccess: () => {
       if (user) setAuth({ ...user, has_recovery_key: true }, accessToken ?? "");
-      toast({ title: "Recovery key saved", variant: "success" });
+      toast({ title: t("recovery.saved"), variant: "success" });
       onNext();
     },
     onError: (err) => {
@@ -650,9 +673,9 @@ function RecoveryKeyStep({ onNext, onSkip }: { onNext: () => void; onSkip: () =>
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl font-semibold text-text-primary">Save your recovery key</h2>
+        <h2 className="text-xl font-semibold text-text-primary">{t("recovery.title")}</h2>
         <p className="text-sm text-text-secondary mt-1">
-          If you ever forget your password, this 24-word key is the only way to recover your account. Write it down and store it somewhere safe.
+          {t("recovery.body")}
         </p>
       </div>
 
@@ -662,16 +685,16 @@ function RecoveryKeyStep({ onNext, onSkip }: { onNext: () => void; onSkip: () =>
             <KeyRound className="h-6 w-6 text-primary" />
           </div>
           <p className="text-sm text-text-secondary">
-            Generate a unique 24-word recovery key. Write it down before continuing — you won&apos;t be able to copy it after leaving this screen.
+            {t("recovery.intro")}
           </p>
           <Button onClick={generate} className="w-full">
-            Generate recovery key
+            {t("recovery.generate")}
           </Button>
           <button
             className="text-xs text-text-muted hover:text-text-secondary underline underline-offset-2 block w-full"
             onClick={onSkip}
           >
-            Skip — I&apos;ll set this up later in Settings
+            {t("skipLater")}
           </button>
         </div>
       )}
@@ -694,7 +717,7 @@ function RecoveryKeyStep({ onNext, onSkip }: { onNext: () => void; onSkip: () =>
             {!revealed && (
               <div className="absolute inset-0 flex items-center justify-center">
                 <Button variant="outline" size="sm" onClick={() => setRevealed(true)} className="gap-2">
-                  <Eye className="h-4 w-4" /> Reveal key
+                  <Eye className="h-4 w-4" /> {t("recovery.reveal")}
                 </Button>
               </div>
             )}
@@ -709,24 +732,24 @@ function RecoveryKeyStep({ onNext, onSkip }: { onNext: () => void; onSkip: () =>
                 const formatted = words
                   .map((w, i) => `${String(i + 1).padStart(2, " ")}. ${w}`)
                   .join("\n");
-                navigator.clipboard.writeText(`${appName} Recovery Key\n\n${formatted}`);
-                toast({ title: "Copied to clipboard" });
+                navigator.clipboard.writeText(`${t("recovery.clipboardTitle", { appName })}\n\n${formatted}`);
+                toast({ title: t("recovery.copied") });
               }}
             >
-              <Copy className="h-3.5 w-3.5" /> Copy all words
+              <Copy className="h-3.5 w-3.5" /> {t("recovery.copyAll")}
             </Button>
           )}
 
           <div className="flex gap-2">
             <Button type="button" variant="ghost" className="flex-1" onClick={onSkip}>
-              Skip for now
+              {t("skipForNow")}
             </Button>
             <Button
               className="flex-1"
               disabled={!revealed}
               onClick={() => setPhase("confirm")}
             >
-              I&apos;ve saved these words
+              {t("recovery.savedWords")}
             </Button>
           </div>
         </div>
@@ -736,13 +759,13 @@ function RecoveryKeyStep({ onNext, onSkip }: { onNext: () => void; onSkip: () =>
         <div className="space-y-4">
           <div className="bg-surface-muted rounded-lg p-3 space-y-2">
             <p className="text-xs font-medium text-text-primary">
-              Confirm word #{confirmIndex + 1} to verify you&apos;ve written it down:
+              {t("recovery.confirmPrompt", { number: confirmIndex + 1 })}
             </p>
             <input
               type="text"
               value={confirmWord}
               onChange={(e) => setConfirmWord(e.target.value)}
-              placeholder={`Word #${confirmIndex + 1}`}
+              placeholder={t("recovery.wordPlaceholder", { number: confirmIndex + 1 })}
               spellCheck={false}
               autoComplete="off"
               autoFocus
@@ -752,7 +775,7 @@ function RecoveryKeyStep({ onNext, onSkip }: { onNext: () => void; onSkip: () =>
 
           <div className="flex gap-2">
             <Button type="button" variant="ghost" className="flex-1" onClick={() => setPhase("show")}>
-              Back
+              {tc("back")}
             </Button>
             <Button
               className="flex-1 gap-1"
@@ -760,7 +783,7 @@ function RecoveryKeyStep({ onNext, onSkip }: { onNext: () => void; onSkip: () =>
               loading={mutation.isPending}
               onClick={() => mutation.mutate()}
             >
-              Save &amp; continue <ArrowRight className="h-4 w-4" />
+              {t("recovery.saveContinue")} <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
         </div>
@@ -770,23 +793,24 @@ function RecoveryKeyStep({ onNext, onSkip }: { onNext: () => void; onSkip: () =>
 }
 
 function DoneStep({ onFinish }: { onFinish: () => void }) {
+  const t = useTranslations("onboarding");
   return (
     <div className="text-center space-y-5">
       <div className="h-14 w-14 rounded-full bg-success-50 flex items-center justify-center mx-auto">
         <CheckCircle2 className="h-7 w-7 text-success-600" />
       </div>
       <div>
-        <h2 className="text-xl font-semibold text-text-primary">You&apos;re all set.</h2>
+        <h2 className="text-xl font-semibold text-text-primary">{t("done.title")}</h2>
         <p className="text-sm text-text-secondary mt-2">
-          Your vault is configured. You can always add more vaults, update your beneficiaries, or adjust your switch timing in Settings.
+          {t("done.body")}
         </p>
       </div>
 
       <div className="space-y-2 text-left bg-surface-muted rounded-lg p-4">
         {[
-          { icon: Key,   text: "Share your vault access key with your beneficiary privately — without it, they can't unlock your vault." },
-          { icon: Bell,  text: "Check in regularly to keep your switch active." },
-          { icon: Lock,  text: "Your beneficiaries only receive access if the switch triggers." },
+          { icon: Key,   text: t("done.shareKey") },
+          { icon: Bell,  text: t("done.checkIn") },
+          { icon: Lock,  text: t("done.onlyOnTrigger") },
         ].map(({ icon: Icon, text }) => (
           <div key={text} className="flex items-start gap-3">
             <Icon className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
@@ -796,7 +820,7 @@ function DoneStep({ onFinish }: { onFinish: () => void }) {
       </div>
 
       <Button onClick={onFinish} className="w-full">
-        Go to dashboard
+        {t("goToDashboard")}
       </Button>
     </div>
   );

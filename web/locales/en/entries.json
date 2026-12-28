@@ -1,0 +1,194 @@
+{
+  "form": {
+    "name": "Name",
+    "needFile": "Add at least one file",
+    "updated": "Entry updated",
+    "added": "Entry added",
+    "failed": "Failed to save entry",
+    "fieldName": "Field name",
+    "fieldNamePlaceholder": "e.g. PIN, Account ID",
+    "value": "Value",
+    "removeField": "Remove field",
+    "addField": "Add Field",
+    "save": "Save entry"
+  },
+  "types": {
+    "login": "Logins",
+    "note": "Notes",
+    "file": "Documents",
+    "contact": "Contacts",
+    "financial": "Bank accounts",
+    "card": "Cards",
+    "identity": "Identity documents",
+    "crypto": "Crypto wallets",
+    "custom": "Custom"
+  },
+  "fields": {
+    "contact": {
+      "relationship": {
+        "label": "Relationship / Role",
+        "placeholder": "e.g. Family doctor, Attorney, Work manager"
+      },
+      "phone": {
+        "label": "Phone number",
+        "placeholder": "e.g. (555) 123-4567"
+      },
+      "email": {
+        "label": "Email",
+        "placeholder": "e.g. sarah@example.com"
+      },
+      "address": {
+        "label": "Address",
+        "placeholder": "e.g. 123 Main St, City, State"
+      },
+      "notes": {
+        "label": "Notes",
+        "placeholder": "Any additional context..."
+      }
+    },
+    "login": {
+      "username": {
+        "label": "Username / Email",
+        "placeholder": "user@example.com"
+      },
+      "password": {
+        "label": "Password",
+        "placeholder": "••••••••"
+      },
+      "url": {
+        "label": "Website URL",
+        "placeholder": "example.com or http://192.168.1.1"
+      },
+      "notes": {
+        "label": "Notes",
+        "placeholder": "Any additional info..."
+      }
+    },
+    "note": {
+      "content": {
+        "label": "Content",
+        "placeholder": "Write your note here..."
+      }
+    },
+    "file": {
+      "description": {
+        "label": "Description",
+        "placeholder": "What is this? Where can the original be found?"
+      }
+    },
+    "financial": {
+      "institution": {
+        "label": "Institution",
+        "placeholder": "e.g. Chase Bank"
+      },
+      "account_number": {
+        "label": "Account number",
+        "placeholder": "****1234"
+      },
+      "account_type": {
+        "label": "Account type",
+        "placeholder": "e.g. Checking, Savings, Brokerage"
+      },
+      "routing_number": {
+        "label": "Routing number",
+        "placeholder": "e.g. 021000021"
+      },
+      "online_username": {
+        "label": "Online username / email",
+        "placeholder": "user@example.com"
+      },
+      "online_password": {
+        "label": "Online password",
+        "placeholder": "••••••••"
+      },
+      "notes": {
+        "label": "Notes",
+        "placeholder": "Access instructions, contact info..."
+      }
+    },
+    "card": {
+      "cardholder_name": {
+        "label": "Cardholder name",
+        "placeholder": "Jane Smith"
+      },
+      "card_number": {
+        "label": "Card number",
+        "placeholder": "1234 5678 9012 3456"
+      },
+      "expiration": {
+        "label": "Expiration date",
+        "placeholder": "MM/YY"
+      },
+      "cvv": {
+        "label": "CVV",
+        "placeholder": "123"
+      },
+      "pin": {
+        "label": "PIN",
+        "placeholder": "••••"
+      },
+      "bank": {
+        "label": "Issuing bank",
+        "placeholder": "e.g. Chase, Amex, Capital One"
+      },
+      "card_type": {
+        "label": "Card type",
+        "placeholder": "e.g. Visa, Mastercard, Amex"
+      },
+      "notes": {
+        "label": "Notes",
+        "placeholder": "Any additional info..."
+      }
+    },
+    "identity": {
+      "doc_type": {
+        "label": "Document type",
+        "placeholder": "e.g. Passport, Driver's License, National ID"
+      },
+      "doc_number": {
+        "label": "Document number",
+        "placeholder": "e.g. A12345678"
+      },
+      "issuing_country": {
+        "label": "Issuing country / state",
+        "placeholder": "e.g. United States, California"
+      },
+      "issue_date": {
+        "label": "Issue date",
+        "placeholder": "e.g. 2020-03-15"
+      },
+      "expiry_date": {
+        "label": "Expiry date",
+        "placeholder": "e.g. 2030-03-14"
+      },
+      "notes": {
+        "label": "Notes",
+        "placeholder": "Storage location, renewal reminders, etc."
+      }
+    },
+    "crypto": {
+      "wallet_name": {
+        "label": "Wallet / Exchange",
+        "placeholder": "e.g. Coinbase, hardware wallet"
+      },
+      "seed_phrase": {
+        "label": "Seed phrase",
+        "placeholder": "12 or 24 word seed phrase..."
+      },
+      "notes": {
+        "label": "Notes",
+        "placeholder": "Access instructions..."
+      }
+    },
+    "custom": {
+      "category": {
+        "label": "Category",
+        "placeholder": "e.g. Insurance, Membership, Legal, Medical..."
+      },
+      "details": {
+        "label": "Details",
+        "placeholder": "Enter any information you want to pass on..."
+      }
+    }
+  }
+}

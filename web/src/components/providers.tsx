@@ -6,6 +6,9 @@ import { Toaster } from "@/components/ui/toaster";
 import { api } from "@/lib/api";
 import { applyAccentColor } from "@/lib/branding";
 import { ThemeProvider } from "@/components/theme-provider";
+import { isLanguage } from "@/i18n/config";
+import { useLanguage } from "@/i18n/use-language";
+import { useAuthStore } from "@/store/auth";
 
 function BrandingApplier() {
   const { data } = useQuery({
@@ -19,6 +22,18 @@ function BrandingApplier() {
       applyAccentColor(data.accent_color);
     }
   }, [data?.accent_color]);
+
+  return null;
+}
+
+/** Uses the language of the account after a login, also on a new device. */
+function LanguageApplier() {
+  const [language, setLanguage] = useLanguage();
+  const accountLanguage = useAuthStore((s) => s.user?.language);
+
+  useEffect(() => {
+    if (isLanguage(accountLanguage) && accountLanguage !== language) setLanguage(accountLanguage);
+  }, [accountLanguage, language, setLanguage]);
 
   return null;
 }
@@ -50,6 +65,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
         <BrandingApplier />
+        <LanguageApplier />
         {children}
         <Toaster />
       </QueryClientProvider>

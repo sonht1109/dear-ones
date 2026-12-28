@@ -11,6 +11,8 @@ import type {
   RecoverValidateResponse,
   KeyParams,
 } from "@/types";
+import type { Language } from "@/i18n/config";
+import { localizeError } from "@/i18n/errors";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
 
@@ -106,6 +108,7 @@ class APIClient {
     invite_code?: string;
     mek_salt: string;
     mek_envelope: string;
+    language: Language;
   }): Promise<AuthResponse> {
     return this.request("/auth/register", {
       method: "POST",
@@ -268,7 +271,7 @@ class APIClient {
     return this.request("/users/me");
   }
 
-  async updateMe(data: Partial<Pick<User, "display_name" | "timezone">>): Promise<User> {
+  async updateMe(data: Partial<Pick<User, "display_name" | "language">>): Promise<User> {
     return this.request("/users/me", {
       method: "PATCH",
       body: JSON.stringify(data),
@@ -521,6 +524,7 @@ class APIClient {
     relationship?: string;
     verification_method?: string;
     photo_data?: string;
+    language?: Language;
   }): Promise<Beneficiary> {
     return this.request("/beneficiaries", {
       method: "POST",
@@ -533,6 +537,7 @@ class APIClient {
     email?: string;
     relationship?: string;
     photo_data?: string;
+    language?: Language;
   }): Promise<Beneficiary> {
     return this.request(`/beneficiaries/${id}`, {
       method: "PATCH",
@@ -618,6 +623,7 @@ class APIClient {
     photo_data?: string;
     notify_on_final_warning?: boolean;
     can_abort?: boolean;
+    language?: Language;
   }): Promise<TrustedContact> {
     return this.request("/trusted-contacts", {
       method: "POST",
@@ -632,6 +638,7 @@ class APIClient {
     photo_data?: string;
     notify_on_final_warning: boolean;
     can_abort: boolean;
+    language?: Language;
   }): Promise<TrustedContact> {
     return this.request(`/trusted-contacts/${id}`, {
       method: "PATCH",
@@ -784,10 +791,10 @@ class APIClient {
     return this.request(`/admin/invites/${id}`, { method: "DELETE" });
   }
 
-  async sendInviteEmail(id: string, email: string) {
+  async sendInviteEmail(id: string, email: string, language: Language) {
     return this.request(`/admin/invites/${id}/send`, {
       method: "POST",
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({ email, language }),
     });
   }
 
@@ -807,10 +814,10 @@ class APIClient {
     return res.blob();
   }
 
-  async testSMTP(email: string) {
+  async testSMTP(email: string, language: Language) {
     return this.request("/admin/config/test-smtp", {
       method: "POST",
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({ email, language }),
     });
   }
 
@@ -899,7 +906,7 @@ export class APIError extends Error {
     message: string,
     public status: number
   ) {
-    super(message);
+    super(localizeError(code, message));
     this.name = "APIError";
   }
 }

@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"math"
 	"net/http"
 	"strconv"
 	"time"
@@ -38,30 +37,6 @@ type UpdateSwitchInput struct {
 	PreferredCheckinHour    *int // 0–23, nil = clear preference
 	ClearPreferredHour      bool
 	Timezone                *string // IANA timezone string, e.g. "America/New_York"
-}
-
-// formatTimeLeft returns a human-readable time-remaining string, mirroring the frontend
-// formatDeadlineCountdown: hours+minutes when < 24 h, days otherwise.
-func formatTimeLeft(d time.Duration) string {
-	if d <= 0 {
-		return "overdue"
-	}
-	if d < 24*time.Hour {
-		h := int(d.Hours())
-		m := int(d.Minutes()) % 60
-		if h == 0 {
-			return fmt.Sprintf("%dm", m)
-		}
-		if m == 0 {
-			return fmt.Sprintf("%dh", h)
-		}
-		return fmt.Sprintf("%dh %dm", h, m)
-	}
-	days := int(math.Round(d.Hours() / 24))
-	if days == 1 {
-		return "1 day"
-	}
-	return fmt.Sprintf("%d days", days)
 }
 
 // computeDeadline returns now + intervalDays, snapped to the preferred hour of day (in loc) if set.
@@ -301,7 +276,7 @@ func (s *SwitchService) Abort(ctx context.Context, userID string) (*models.Switc
 		return nil, err
 	}
 	if changed && user != nil {
-		s.email.SendAsync(ctx, user.Email, "trigger_aborted", map[string]string{
+		s.email.SendAsync(ctx, user.Email, user.Language, "trigger_aborted", map[string]string{
 			"display_name": user.DisplayName,
 			"app_name":     resolveAppName(ctx, s.repos, s.cfg),
 		})
@@ -384,8 +359,8 @@ func (s *SwitchService) RunTest(ctx context.Context, userID string) error {
 	checkinURL := fmt.Sprintf("%s/checkin?token=%s", s.cfg.BaseURL, token)
 
 	// Stage 1: Reminder 1 — fires when deadline is reminder1_days_before away.
-	timeLeft1 := formatTimeLeft(time.Duration(sw.Reminder1DaysBefore) * 24 * time.Hour)
-	s.email.SendAsync(ctx, user.Email, "test_checkin_reminder1", map[string]string{
+	timeLeft1 := formatTimeLeft(user.Language, time.Duration(sw.Reminder1DaysBefore)*24*time.Hour)
+	s.email.SendAsync(ctx, user.Email, user.Language, "test_checkin_reminder1", map[string]string{
 		"display_name": user.DisplayName,
 		"time_left":    timeLeft1,
 		"checkin_url":  checkinURL,
@@ -393,7 +368,7 @@ func (s *SwitchService) RunTest(ctx context.Context, userID string) error {
 	})
 
 	// Stage 2: Reminder 2 — fires when deadline is reminder2_hours_before away.
-	s.email.SendAsync(ctx, user.Email, "test_checkin_reminder2", map[string]string{
+	s.email.SendAsync(ctx, user.Email, user.Language, "test_checkin_reminder2", map[string]string{
 		"display_name": user.DisplayName,
 		"hours_left":   fmt.Sprintf("%d", sw.Reminder2HoursBefore),
 		"checkin_url":  checkinURL,
@@ -401,7 +376,7 @@ func (s *SwitchService) RunTest(ctx context.Context, userID string) error {
 	})
 
 	// Stage 3: Final warning — fires when deadline is final_warning_hours_before away.
-	s.email.SendAsync(ctx, user.Email, "test_checkin_final_warning", map[string]string{
+	s.email.SendAsync(ctx, user.Email, user.Language, "test_checkin_final_warning", map[string]string{
 		"display_name": user.DisplayName,
 		"checkin_url":  s.cfg.BaseURL + "/dashboard",
 		"app_name":     appName,
@@ -410,15 +385,15 @@ func (s *SwitchService) RunTest(ctx context.Context, userID string) error {
 	// Stage 4: Trigger — fires when the deadline passes with no check-in.
 	fakeAbortDeadline := now.Add(time.Duration(sw.AbortWindowHours) * time.Hour)
 	abortURL := s.cfg.BaseURL + "/dashboard?abort=true"
-	s.email.SendAsync(ctx, user.Email, "test_switch_triggered", map[string]string{
+	s.email.SendAsync(ctx, user.Email, user.Language, "test_switch_triggered", map[string]string{
 		"display_name":   user.DisplayName,
 		"abort_url":      abortURL,
-		"abort_deadline": fakeAbortDeadline.Format("Monday, January 2 at 3:04 PM MST"),
+		"abort_deadline": formatDeadline(user.Language, fakeAbortDeadline.In(locFromUser(user))),
 		"app_name":       appName,
 	})
 
 	// Stage 5: Abort — fires when the owner cancels delivery within the abort window.
-	s.email.SendAsync(ctx, user.Email, "test_trigger_aborted", map[string]string{
+	s.email.SendAsync(ctx, user.Email, user.Language, "test_trigger_aborted", map[string]string{
 		"display_name": user.DisplayName,
 		"app_name":     appName,
 	})
@@ -542,16 +517,11 @@ func (s *SwitchService) giveGrace(ctx context.Context, userID string, now time.T
 	if err != nil || !changed {
 		return err
 	}
-	plural := "s"
-	if sw.CheckInIntervalDays == 1 {
-		plural = ""
-	}
-	s.email.SendAsync(ctx, user.Email, "checkin_grace", map[string]string{
-		"app_name":        resolveAppName(ctx, s.repos, s.cfg),
-		"display_name":    user.DisplayName,
-		"interval_days":   fmt.Sprintf("%d", sw.CheckInIntervalDays),
-		"interval_plural": plural,
-		"dashboard_url":   s.cfg.BaseURL + "/dashboard",
+	s.email.SendAsync(ctx, user.Email, user.Language, "checkin_grace", map[string]string{
+		"app_name":      resolveAppName(ctx, s.repos, s.cfg),
+		"display_name":  user.DisplayName,
+		"interval":      formatDays(user.Language, sw.CheckInIntervalDays),
+		"dashboard_url": s.cfg.BaseURL + "/dashboard",
 	})
 	log.Printf("downtime grace: new deadline for user %s", userID)
 	return nil
@@ -594,10 +564,10 @@ func (s *SwitchService) sendReminders1(ctx context.Context) {
 		if err != nil || user == nil {
 			continue
 		}
-		timeLeft := formatTimeLeft(time.Until(sw.NextCheckinDeadline.Time))
+		timeLeft := formatTimeLeft(user.Language, time.Until(sw.NextCheckinDeadline.Time))
 		token := s.generateEmailCheckinToken(ctx, sw.UserID)
 		checkinURL := fmt.Sprintf("%s/checkin?token=%s", s.cfg.BaseURL, token)
-		err = s.email.Send(user.Email, "checkin_reminder1", map[string]string{
+		err = s.email.Send(user.Email, user.Language, "checkin_reminder1", map[string]string{
 			"display_name": user.DisplayName,
 			"time_left":    timeLeft,
 			"checkin_url":  checkinURL,
@@ -653,7 +623,7 @@ func (s *SwitchService) sendReminders2(ctx context.Context) {
 		hoursLeft := int(time.Until(sw.NextCheckinDeadline.Time).Hours())
 		token := s.generateEmailCheckinToken(ctx, sw.UserID)
 		checkinURL := fmt.Sprintf("%s/checkin?token=%s", s.cfg.BaseURL, token)
-		err = s.email.Send(user.Email, "checkin_reminder2", map[string]string{
+		err = s.email.Send(user.Email, user.Language, "checkin_reminder2", map[string]string{
 			"display_name": user.DisplayName,
 			"hours_left":   fmt.Sprintf("%d", hoursLeft),
 			"checkin_url":  checkinURL,
@@ -680,7 +650,7 @@ func (s *SwitchService) sendFinalWarnings(ctx context.Context) {
 		if err != nil || user == nil {
 			continue
 		}
-		err = s.email.Send(user.Email, "checkin_final_warning", map[string]string{
+		err = s.email.Send(user.Email, user.Language, "checkin_final_warning", map[string]string{
 			"display_name": user.DisplayName,
 			"checkin_url":  fmt.Sprintf("%s/dashboard", s.cfg.BaseURL),
 			"app_name":     resolveAppName(ctx, s.repos, s.cfg),
@@ -695,7 +665,7 @@ func (s *SwitchService) sendFinalWarnings(ctx context.Context) {
 		contacts, _ := s.repos.Beneficiaries.GetTrustedContacts(ctx, sw.UserID)
 		for _, tc := range contacts {
 			if tc.NotifyOnFinalWarning {
-				s.email.SendAsync(ctx, tc.Email, "trusted_contact_final_warning", map[string]string{
+				s.email.SendAsync(ctx, tc.Email, tc.Language, "trusted_contact_final_warning", map[string]string{
 					"contact_name": tc.Name,
 					"owner_name":   user.DisplayName,
 					"app_name":     resolveAppName(ctx, s.repos, s.cfg),
@@ -748,10 +718,10 @@ func (s *SwitchService) startAbortWindow(ctx context.Context, userID string, isD
 	abortDeadline := sw.AbortDeadline.Time
 	appName := resolveAppName(ctx, s.repos, s.cfg)
 
-	s.email.SendAsync(ctx, user.Email, "switch_triggered", map[string]string{
+	s.email.SendAsync(ctx, user.Email, user.Language, "switch_triggered", map[string]string{
 		"display_name":   user.DisplayName,
 		"abort_url":      s.cfg.BaseURL + "/dashboard?abort=true",
-		"abort_deadline": abortDeadline.In(locFromUser(user)).Format("Monday, January 2 at 3:04 PM MST"),
+		"abort_deadline": formatDeadline(user.Language, abortDeadline.In(locFromUser(user))),
 		"app_name":       appName,
 	})
 
@@ -775,7 +745,7 @@ func (s *SwitchService) startAbortWindow(ctx context.Context, userID string, isD
 				}
 			}
 		}
-		s.email.SendAsync(ctx, tc.Email, "trusted_contact_triggered", vars)
+		s.email.SendAsync(ctx, tc.Email, tc.Language, "trusted_contact_triggered", vars)
 	}
 	log.Printf("switch triggered for user %s, abort deadline: %s", userID, abortDeadline.Format(time.RFC3339))
 	return nil

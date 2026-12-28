@@ -31,6 +31,7 @@
 import sodium from "libsodium-wrappers-sumo";
 import { generateMnemonic, mnemonicToEntropy, validateMnemonic } from "@scure/bip39";
 import { wordlist } from "@scure/bip39/wordlists/english.js";
+import { localizeError } from "../i18n/errors.ts";
 
 let ready = false;
 
@@ -95,7 +96,7 @@ export async function derivePasswordKeys(
     params.memory < DEFAULT_ARGON2_PARAMS.memory ||
     params.iterations < DEFAULT_ARGON2_PARAMS.iterations
   ) {
-    throw new Error("The server sent unsafe key settings. Nothing was sent.");
+    throw new Error(localizeError("unsafe_key_settings", "The server sent unsafe key settings. Nothing was sent."));
   }
 
   const root = sodium.crypto_pwhash(
@@ -245,7 +246,7 @@ export async function wrapCEKForBeneficiary(cek: Uint8Array, accessKey: string):
 export async function unwrapCEKForBeneficiary(envelope: string, accessKey: string): Promise<Uint8Array> {
   await ensureReady();
   const parts = /^v1\.([0-9a-f]{32})\.([\w-]+)$/.exec(envelope);
-  if (!parts) throw new Error("Unknown access key format");
+  if (!parts) throw new Error(localizeError("unknown_key_format", "Unknown access key format"));
   return unwrapCEK(parts[2], deriveBeneficiaryKey(accessKey, hexToBytes(parts[1])));
 }
 
@@ -328,7 +329,7 @@ export async function startFileDecryption(key: Uint8Array, header: string) {
   const state = sodium.crypto_secretstream_xchacha20poly1305_init_pull(hexToBytes(header), key);
   return (part: Uint8Array, isLast: boolean): Uint8Array => {
     const result = sodium.crypto_secretstream_xchacha20poly1305_pull(state, part, null);
-    if (!result || result.tag !== streamTag(isLast)) throw new Error("The file is damaged or not complete");
+    if (!result || result.tag !== streamTag(isLast)) throw new Error(localizeError("damaged_file", "The file is damaged or not complete"));
     return result.message;
   };
 }
@@ -430,7 +431,7 @@ async function decryptRaw(payload: string, key: Uint8Array): Promise<Uint8Array>
     nonce,
     key
   );
-  if (!plaintext) throw new Error("Decryption failed — wrong key or corrupted data");
+  if (!plaintext) throw new Error(localizeError("decryption_failed", "Decryption failed — wrong key or corrupted data"));
   return plaintext;
 }
 
@@ -483,7 +484,7 @@ function base64urlToBytes(str: string): Uint8Array {
 /** Makes the proof of the password that the server asks for before a sensitive change. */
 export async function currentAuthKey(password: string): Promise<string> {
   const session = getCryptoSession();
-  if (!session) throw new Error("Session expired. Please sign in again.");
+  if (!session) throw new Error(localizeError("session_expired", "Session expired. Please sign in again."));
   const params: Argon2Params = JSON.parse(session.argon2Params);
   return (await derivePasswordKeys(password, session.mekSalt, params)).authKey;
 }

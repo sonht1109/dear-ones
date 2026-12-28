@@ -120,18 +120,19 @@ func (h *UsersHandler) Me(w http.ResponseWriter, r *http.Request) {
 func (h *UsersHandler) Update(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		DisplayName string `json:"display_name"`
+		Language    string `json:"language"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respond.Error(w, apierr.ErrInvalidInput)
 		return
 	}
-	if req.DisplayName == "" {
-		respond.Error(w, apierr.New(http.StatusBadRequest, "missing_fields", "display_name is required"))
+	if req.DisplayName == "" && req.Language == "" {
+		respond.Error(w, apierr.New(http.StatusBadRequest, "missing_fields", "display_name or language is required"))
 		return
 	}
 
 	userID := middleware.UserIDFromContext(r.Context())
-	user, err := h.svc.UpdateMe(r.Context(), userID, req.DisplayName)
+	user, err := h.svc.UpdateMe(r.Context(), userID, req.DisplayName, req.Language)
 	if err != nil {
 		respond.Error(w, err)
 		return
@@ -283,6 +284,7 @@ func (h *UsersHandler) Export(w http.ResponseWriter, r *http.Request) {
 		"email":          user.Email,
 		"display_name":   user.DisplayName,
 		"timezone":       user.Timezone,
+		"language":       user.Language,
 		"mfa_enabled":    user.MFAEnabled,
 		"email_verified": user.EmailVerified,
 		"created_at":     user.CreatedAt,

@@ -37,6 +37,9 @@ import { toast } from "@/components/ui/toaster";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { useLocale, useTranslations } from "next-intl";
+import { LanguageSelect } from "@/components/language-switcher";
+import type { Language } from "@/i18n/config";
 import { cn } from "@/lib/utils";
 import type { Beneficiary, BeneficiaryVaultItem, Vault, TrustedContact } from "@/types";
 
@@ -45,12 +48,13 @@ import type { Beneficiary, BeneficiaryVaultItem, Vault, TrustedContact } from "@
 type Tab = "beneficiaries" | "trusted-contacts";
 
 function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => void }) {
+  const t = useTranslations("contacts");
   return (
     <div className="flex gap-1 rounded-lg border border-border bg-surface-muted p-1 w-fit">
       {(
         [
-          { id: "beneficiaries", label: "Beneficiaries", icon: Users },
-          { id: "trusted-contacts", label: "Trusted Contacts", icon: ShieldCheck },
+          { id: "beneficiaries", label: t("tabs.beneficiaries"), icon: Users },
+          { id: "trusted-contacts", label: t("tabs.trusted"), icon: ShieldCheck },
         ] as { id: Tab; label: string; icon: React.ElementType }[]
       ).map(({ id, label, icon: Icon }) => (
         <button
@@ -94,6 +98,8 @@ function PhotoCropDialog({ imageSrc, onCancel, onCrop }: {
   onCancel: () => void;
   onCrop: (dataUrl: string) => void;
 }) {
+  const t = useTranslations("contacts");
+  const tc = useTranslations("common");
   const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null);
@@ -112,18 +118,18 @@ function PhotoCropDialog({ imageSrc, onCancel, onCrop }: {
       </div>
       <div className="flex flex-col gap-3 px-6 py-5 bg-black/80 backdrop-blur-sm">
         <div className="flex items-center gap-3">
-          <span className="text-white/60 text-xs w-10">Zoom</span>
+          <span className="text-white/60 text-xs w-10">{t("photo.zoom")}</span>
           <input type="range" min={1} max={3} step={0.01} value={zoom}
             onChange={(e) => setZoom(Number(e.target.value))} className="flex-1 accent-white" />
         </div>
         <div className="flex gap-3">
           <button onClick={onCancel}
             className="flex-1 rounded-lg border border-white/20 py-2.5 text-sm text-white/80 hover:bg-white/10 transition-colors">
-            Cancel
+            {tc("cancel")}
           </button>
           <button onClick={handleConfirm}
             className="flex-1 rounded-lg bg-white py-2.5 text-sm font-semibold text-black hover:bg-white/90 transition-colors">
-            Use Photo
+            {t("photo.use")}
           </button>
         </div>
       </div>
@@ -133,14 +139,15 @@ function PhotoCropDialog({ imageSrc, onCancel, onCrop }: {
 
 // ─── Beneficiaries tab ─────────────────────────────────────────────────────
 
-const addBeneficiarySchema = z.object({
-  name: z.string().min(1, "Name is required").max(100),
-  email: z.string().email("Please enter a valid email address"),
+const makeAddBeneficiarySchema = (messages: { name: string; email: string }) => z.object({
+  name: z.string().min(1, messages.name).max(100),
+  email: z.string().email(messages.email),
   relationship: z.string().max(100).optional(),
 });
-type AddBeneficiaryForm = z.infer<typeof addBeneficiarySchema>;
+type AddBeneficiaryForm = z.infer<ReturnType<typeof makeAddBeneficiarySchema>>;
 
 function BeneficiariesTab() {
+  const t = useTranslations("contacts");
   const [showAdd, setShowAdd] = useState(false);
   const queryClient = useQueryClient();
 
@@ -154,20 +161,18 @@ function BeneficiariesTab() {
     <div className="space-y-4">
       {/* Persistent explainer */}
       <div className="rounded-lg border border-border bg-surface-muted/60 px-4 py-3.5 space-y-2.5">
-        <p className="text-xs font-semibold text-text-primary uppercase tracking-wide">What is a beneficiary?</p>
+        <p className="text-xs font-semibold text-text-primary uppercase tracking-wide">{t("beneficiaries.whatIs")}</p>
         <p className="text-xs text-text-secondary leading-relaxed">
-          Beneficiaries are people who <span className="font-medium text-text-primary">receive access to your vaults</span> after
-          your Emergency Switch triggers. Each beneficiary gets their own encrypted access key — you share it with them privately
-          and it&apos;s never stored on our servers. You control exactly which vaults each person can access.
+          {t.rich("beneficiaries.explainer", { b: (c) => <span className="font-medium text-text-primary">{c}</span> })}
         </p>
         <p className="text-xs text-text-muted">
-          If you also want someone to be notified or intervene before delivery happens, add them as a trusted contact too.
+          {t("beneficiaries.alsoTrusted")}
         </p>
       </div>
 
       <div className="flex items-center justify-end">
         <Button onClick={() => setShowAdd(true)} className="gap-2" size="sm">
-          <Plus className="h-4 w-4" /> Add beneficiary
+          <Plus className="h-4 w-4" /> {t("beneficiaries.add")}
         </Button>
       </div>
 
@@ -195,9 +200,7 @@ function BeneficiariesTab() {
         <div className="flex items-start gap-3 rounded-lg border border-border bg-surface-muted px-4 py-3">
           <Info className="h-4 w-4 text-text-muted flex-shrink-0 mt-0.5" />
           <p className="text-xs text-text-secondary leading-relaxed">
-            <span className="font-semibold">Next step:</span> Open each vault and click{" "}
-            <span className="font-semibold">Grant access</span> to assign a beneficiary and set their access key.
-            Share the key with them privately — in person, a letter, or a secure message.
+            {t.rich("beneficiaries.nextStep", { b: (c) => <span className="font-semibold">{c}</span> })}
           </p>
         </div>
       )}
@@ -206,20 +209,24 @@ function BeneficiariesTab() {
 }
 
 function AddBeneficiaryForm({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
+  const t = useTranslations("contacts");
+  const tc = useTranslations("common");
+  const locale = useLocale();
   const queryClient = useQueryClient();
+  const [language, setLanguage] = useState<Language>(locale);
   const [photoData, setPhotoData] = useState<string | null>(null);
   const [cropSrc, setCropSrc] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
 
   const { register, handleSubmit, formState: { errors }, watch } = useForm<AddBeneficiaryForm>({
-    resolver: zodResolver(addBeneficiarySchema),
+    resolver: zodResolver(makeAddBeneficiarySchema({ name: tc("nameRequired"), email: tc("invalidEmail") })),
   });
   const nameValue = watch("name") ?? "";
   const emailValue = (watch("email") ?? "").trim().toLowerCase();
 
   const trustedContacts = (queryClient.getQueryData<TrustedContact[]>(["trusted-contacts"]) ?? []);
   const alreadyTrustedContact = emailValue.length > 4 && trustedContacts.some(
-    (tc) => tc.email.toLowerCase() === emailValue
+    (contact) => contact.email.toLowerCase() === emailValue
   );
 
   const mutation = useMutation({
@@ -227,10 +234,11 @@ function AddBeneficiaryForm({ onClose, onAdded }: { onClose: () => void; onAdded
       name: data.name, email: data.email,
       relationship: data.relationship,
       photo_data: photoData ?? undefined,
+      language,
     }),
-    onSuccess: () => { toast({ title: "Beneficiary added.", variant: "success" }); onAdded(); },
+    onSuccess: () => { toast({ title: t("beneficiaries.added"), variant: "success" }); onAdded(); },
     onError: (err) => {
-      toast({ title: err instanceof APIError ? err.message : "Failed to add", variant: "destructive" });
+      toast({ title: err instanceof APIError ? err.message : t("errors.add"), variant: "destructive" });
     },
   });
 
@@ -250,37 +258,38 @@ function AddBeneficiaryForm({ onClose, onAdded }: { onClose: () => void; onAdded
       )}
       <Card>
         <CardContent className="pt-5">
-          <h2 className="text-base font-medium text-text-primary mb-1">Add a beneficiary</h2>
-          <p className="text-xs text-text-muted mb-4">You can assign vaults to them after adding.</p>
+          <h2 className="text-base font-medium text-text-primary mb-1">{t("beneficiaries.addTitle")}</h2>
+          <p className="text-xs text-text-muted mb-4">{t("beneficiaries.addSubtitle")}</p>
           <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-4">
             <div className="flex items-center gap-4">
               <button type="button" onClick={() => photoInputRef.current?.click()}
                 className="relative h-14 w-14 rounded-full bg-primary-50 flex items-center justify-center flex-shrink-0 group overflow-hidden">
                 {photoData
-                  ? <img src={photoData} alt="Contact" className="h-full w-full object-cover" /> // eslint-disable-line @next/next/no-img-element
+                  ? <img src={photoData} alt={t("photo.alt")} className="h-full w-full object-cover" /> // eslint-disable-line @next/next/no-img-element
                   : <span className="text-lg font-semibold text-primary">{nameValue.charAt(0).toUpperCase() || "?"}</span>}
                 <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                   <Camera className="h-5 w-5 text-white" />
                 </div>
               </button>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
-                <Input label="Full name" placeholder="Jane Smith" error={errors.name?.message} {...register("name")} />
-                <Input label="Email address" type="email" placeholder="jane@example.com" error={errors.email?.message} {...register("email")} />
+                <Input label={t("form.fullName")} placeholder={t("form.fullNamePlaceholder")} error={errors.name?.message} {...register("name")} />
+                <Input label={tc("emailAddress")} type="email" placeholder={t("form.emailPlaceholder")} error={errors.email?.message} {...register("email")} />
               </div>
             </div>
             <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoFile} />
-            <Input label="Relationship" placeholder="e.g. Spouse, Child, Trusted friend" error={errors.relationship?.message} {...register("relationship")} />
+            <Input label={t("form.relationship")} placeholder={t("form.relationshipPlaceholder")} error={errors.relationship?.message} {...register("relationship")} />
+            <LanguageSelect label={tc("emailLanguage")} hint={t("form.emailLanguageHint")} value={language} onChange={setLanguage} />
             {alreadyTrustedContact && (
               <div className="flex items-start gap-2.5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5">
                 <Info className="h-3.5 w-3.5 text-amber-600 flex-shrink-0 mt-0.5" />
                 <p className="text-xs text-amber-800 leading-relaxed">
-                  This person is already a trusted contact. You can add them as a beneficiary too — they&apos;re separate roles.
+                  {t("beneficiaries.alreadyTrusted")}
                 </p>
               </div>
             )}
             <div className="flex gap-2 justify-end">
-              <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-              <Button type="submit" loading={mutation.isPending}>Add beneficiary</Button>
+              <Button type="button" variant="ghost" onClick={onClose}>{tc("cancel")}</Button>
+              <Button type="submit" loading={mutation.isPending}>{t("beneficiaries.add")}</Button>
             </div>
           </form>
         </CardContent>
@@ -290,11 +299,14 @@ function AddBeneficiaryForm({ onClose, onAdded }: { onClose: () => void; onAdded
 }
 
 function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
+  const t = useTranslations("contacts");
+  const tc = useTranslations("common");
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(b.name);
   const [email, setEmail] = useState(b.email);
   const [relationship, setRelationship] = useState(b.relationship ?? "");
+  const [language, setLanguage] = useState<Language>(b.language);
   const [photoData, setPhotoData] = useState<string | null>(b.photo_data ?? null);
   const [cropSrc, setCropSrc] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -322,15 +334,15 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
 
   const removeAccessMutation = useMutation({
     mutationFn: (vaultId: string) => api.removeVaultBeneficiary(vaultId, b.id),
-    onSuccess: () => { toast({ title: "Vault access removed" }); void refetchVaults(); },
-    onError: (err) => toast({ title: err instanceof APIError ? err.message : "Failed to remove", variant: "destructive" }),
+    onSuccess: () => { toast({ title: t("access.removed") }); void refetchVaults(); },
+    onError: (err) => toast({ title: err instanceof APIError ? err.message : t("errors.remove"), variant: "destructive" }),
   });
 
   async function saveAccessKey(vaultId: string, accessKey: string, hint: string) {
     const vault = allVaults.find((v) => v.id === vaultId);
-    if (!vault) throw new Error("Vault not found. Reload the page.");
+    if (!vault) throw new Error(t("errors.vaultNotFound"));
     const mek = getMEK();
-    if (!mek) throw new Error("Session expired. Please log in again.");
+    if (!mek) throw new Error(t("errors.sessionExpired"));
     const cek = await unwrapCEK(vault.cek_envelope, mek);
     const envelope = await wrapCEKForBeneficiary(cek, accessKey);
     await api.assignBeneficiaryToVault(vaultId, { beneficiary_id: b.id, beneficiary_cek_envelope: envelope, hint });
@@ -339,14 +351,14 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
 
   const deleteMutation = useMutation({
     mutationFn: () => api.deleteBeneficiary(b.id),
-    onSuccess: () => { toast({ title: "Beneficiary removed" }); queryClient.invalidateQueries({ queryKey: ["beneficiaries"] }); },
-    onError: (err) => toast({ title: err instanceof APIError ? err.message : "Failed to remove", variant: "destructive" }),
+    onSuccess: () => { toast({ title: t("beneficiaries.removed") }); queryClient.invalidateQueries({ queryKey: ["beneficiaries"] }); },
+    onError: (err) => toast({ title: err instanceof APIError ? err.message : t("errors.remove"), variant: "destructive" }),
   });
 
   const resendMutation = useMutation({
     mutationFn: () => api.resendBeneficiaryConfirmation(b.id),
-    onSuccess: () => toast({ title: "Invitation resent", variant: "success" }),
-    onError: (err) => toast({ title: err instanceof APIError ? err.message : "Failed to resend", variant: "destructive" }),
+    onSuccess: () => toast({ title: t("beneficiaries.invitationResent"), variant: "success" }),
+    onError: (err) => toast({ title: err instanceof APIError ? err.message : t("errors.resend"), variant: "destructive" }),
   });
 
   const updateMutation = useMutation({
@@ -354,13 +366,14 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
       name: name.trim(), email: email.trim(),
       relationship: relationship.trim() || undefined,
       photo_data: photoData ?? undefined,
+      language,
     }),
     onSuccess: () => {
-      toast({ title: "Beneficiary updated", variant: "success" });
+      toast({ title: t("beneficiaries.updated"), variant: "success" });
       setEditing(false);
       queryClient.invalidateQueries({ queryKey: ["beneficiaries"] });
     },
-    onError: (err) => toast({ title: err instanceof APIError ? err.message : "Failed to update", variant: "destructive" }),
+    onError: (err) => toast({ title: err instanceof APIError ? err.message : t("errors.update"), variant: "destructive" }),
   });
 
   function handlePhotoFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -383,22 +396,23 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
             <button type="button" onClick={() => photoInputRef.current?.click()}
               className="relative h-14 w-14 rounded-full bg-primary-50 flex items-center justify-center flex-shrink-0 group overflow-hidden">
               {photoData
-                ? <img src={photoData} alt="Contact" className="h-full w-full object-cover" /> // eslint-disable-line @next/next/no-img-element
+                ? <img src={photoData} alt={t("photo.alt")} className="h-full w-full object-cover" /> // eslint-disable-line @next/next/no-img-element
                 : <span className="text-lg font-semibold text-primary">{name.charAt(0).toUpperCase()}</span>}
               <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
                 <Camera className="h-5 w-5 text-white" />
               </div>
             </button>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
-              <Input label="Full name" value={name} onChange={(e) => setName(e.target.value)} />
-              <Input label="Email address" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Input label={t("form.fullName")} value={name} onChange={(e) => setName(e.target.value)} />
+              <Input label={tc("emailAddress")} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
           </div>
           <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoFile} />
-          <Input label="Relationship" value={relationship} onChange={(e) => setRelationship(e.target.value)} placeholder="e.g. Spouse, Child" />
+          <Input label={t("form.relationship")} value={relationship} onChange={(e) => setRelationship(e.target.value)} placeholder={t("form.relationshipPlaceholderShort")} />
+          <LanguageSelect label={tc("emailLanguage")} hint={t("form.emailLanguageHint")} value={language} onChange={setLanguage} />
           <div className="flex gap-2 justify-end">
-            <Button variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
-            <Button loading={updateMutation.isPending} onClick={() => updateMutation.mutate()}>Save changes</Button>
+            <Button variant="ghost" onClick={() => setEditing(false)}>{tc("cancel")}</Button>
+            <Button loading={updateMutation.isPending} onClick={() => updateMutation.mutate()}>{tc("saveChanges")}</Button>
           </div>
         </div>
       </>
@@ -426,7 +440,7 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
               onClick={() => { setShowVaultAccess((v) => !v); if (showVaultAccess) setShowGrantForm(false); }}
             >
               <Lock className="h-3 w-3 flex-shrink-0" />
-              <span>Vault access</span>
+              <span>{t("access.title")}</span>
               <ChevronDown className={`h-3 w-3 transition-transform ${showVaultAccess ? "rotate-180" : ""}`} />
             </button>
           </div>
@@ -434,20 +448,20 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
         <div className="flex items-center gap-2 flex-shrink-0 ml-3">
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-surface-muted text-text-muted">
             {b.email_confirmed
-              ? <><CheckCircle2 className="h-3 w-3 text-success-600" /> Confirmed</>
-              : <><MailCheck className="h-3 w-3" /> Invited</>}
+              ? <><CheckCircle2 className="h-3 w-3 text-success-600" /> {t("beneficiaries.confirmed")}</>
+              : <><MailCheck className="h-3 w-3" /> {t("beneficiaries.invited")}</>}
           </span>
-          <Button size="icon" variant="ghost" className="h-8 w-8" title="Edit" onClick={() => setEditing(true)}>
+          <Button size="icon" variant="ghost" className="h-8 w-8" title={tc("edit")} onClick={() => setEditing(true)}>
             <Pencil className="h-3.5 w-3.5" />
           </Button>
-          <Button size="icon" variant="ghost" className="h-8 w-8" title="Resend invitation"
+          <Button size="icon" variant="ghost" className="h-8 w-8" title={t("beneficiaries.resend")}
             loading={resendMutation.isPending} onClick={() => resendMutation.mutate()}>
             <RefreshCw className="h-3.5 w-3.5" />
           </Button>
           <Button size="icon" variant="ghost"
             className="h-8 w-8 text-text-muted hover:text-destructive hover:bg-destructive-50"
-            title="Remove beneficiary" loading={deleteMutation.isPending}
-            onClick={() => { if (confirm(`Remove ${b.name} as a beneficiary?`)) deleteMutation.mutate(); }}>
+            title={t("beneficiaries.remove")} loading={deleteMutation.isPending}
+            onClick={() => { if (confirm(t("beneficiaries.removeConfirm", { name: b.name }))) deleteMutation.mutate(); }}>
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
         </div>
@@ -455,9 +469,9 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
 
       {showVaultAccess && (
         <div className="border-t border-border px-4 py-3 space-y-2">
-          <p className="text-xs font-medium text-text-muted uppercase tracking-wide">Vault access</p>
+          <p className="text-xs font-medium text-text-muted uppercase tracking-wide">{t("access.title")}</p>
           {assignedVaults.length === 0
-            ? <p className="text-xs text-text-muted">No vault access granted yet.</p>
+            ? <p className="text-xs text-text-muted">{t("access.none")}</p>
             : (
               <div className="space-y-2">
                 {assignedVaults.map((vault) => (
@@ -472,20 +486,20 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
                             vault.tier === "secondary" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" :
                                                          "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400"
                           }`}>
-                            {vault.tier.charAt(0).toUpperCase() + vault.tier.slice(1)}
+                            {vault.tier === "primary" ? t("tier.primary") : vault.tier === "secondary" ? t("tier.secondary") : t("tier.tertiary")}
                           </span>
                         )}
                       </div>
                       <div className="flex items-center gap-1 flex-shrink-0">
                         <Button size="icon" variant="ghost" className="h-7 w-7 text-text-muted hover:text-text-primary"
-                          title={`Change access key for "${vault.name}"`}
+                          title={t("access.changeKey", { vault: vault.name })}
                           onClick={() => setChangeKeyVaultId(changeKeyVaultId === vault.id ? null : vault.id)}>
                           <Key className="h-3.5 w-3.5" />
                         </Button>
                         <Button size="icon" variant="ghost" className="h-7 w-7 text-text-muted hover:text-destructive"
-                          title={`Remove ${b.name}'s access to "${vault.name}"`}
+                          title={t("access.removeTitle", { name: b.name, vault: vault.name })}
                           loading={removeAccessMutation.isPending}
-                          onClick={() => { if (confirm(`Remove ${b.name}'s access to "${vault.name}"?`)) removeAccessMutation.mutate(vault.id); }}>
+                          onClick={() => { if (confirm(t("access.removeConfirm", { name: b.name, vault: vault.name }))) removeAccessMutation.mutate(vault.id); }}>
                           <X className="h-3.5 w-3.5" />
                         </Button>
                       </div>
@@ -493,13 +507,13 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
                     {changeKeyVaultId === vault.id && (
                       <div className="mt-2 pl-6">
                         <AccessKeyForm
-                          submitLabel="Update key"
+                          submitLabel={t("access.updateKey")}
                           initialHint={vault.hint}
                           about={[b.name, b.email, vault.name]}
                           onCancel={() => setChangeKeyVaultId(null)}
                           onSubmit={async (accessKey, hint) => {
                             await saveAccessKey(vault.id, accessKey, hint);
-                            toast({ title: "Access key updated", variant: "success" });
+                            toast({ title: t("access.keyUpdated"), variant: "success" });
                             setChangeKeyVaultId(null);
                           }}
                         />
@@ -512,30 +526,30 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
 
           {!showGrantForm && (
             <Button variant="ghost" className="h-8 text-xs gap-1.5 px-2 -ml-2 mt-1" onClick={() => setShowGrantForm(true)}>
-              <Plus className="h-3.5 w-3.5" /> Grant vault access
+              <Plus className="h-3.5 w-3.5" /> {t("access.grantVault")}
             </Button>
           )}
 
           {showGrantForm && (
             <div className="border border-border rounded-lg px-3 py-3 space-y-3 mt-2">
               <div className="space-y-1">
-                <label className="text-xs font-medium text-text-secondary">Vault</label>
+                <label className="text-xs font-medium text-text-secondary">{t("access.vault")}</label>
                 <select className="w-full text-sm rounded-md border border-border bg-surface px-3 py-1.5 text-text-primary"
                   value={grantVaultId} onChange={(e) => setGrantVaultId(e.target.value)}>
-                  <option value="">Select a vault...</option>
+                  <option value="">{t("access.selectVault")}</option>
                   {availableVaults.map((vault) => (
                     <option key={vault.id} value={vault.id}>{vault.name}</option>
                   ))}
                 </select>
               </div>
               <AccessKeyForm
-                submitLabel="Grant access"
+                submitLabel={t("access.grant")}
                 about={[b.name, b.email, availableVaults.find((v) => v.id === grantVaultId)?.name ?? ""]}
                 disabled={!grantVaultId}
                 onCancel={() => { setShowGrantForm(false); setGrantVaultId(""); }}
                 onSubmit={async (accessKey, hint) => {
                   await saveAccessKey(grantVaultId, accessKey, hint);
-                  toast({ title: "Vault access granted", variant: "success" });
+                  toast({ title: t("access.granted"), variant: "success" });
                   setShowGrantForm(false);
                   setGrantVaultId("");
                 }}
@@ -549,6 +563,7 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
 }
 
 function EmptyBeneficiaries({ onAddClick }: { onAddClick: () => void }) {
+  const t = useTranslations("contacts");
   return (
     <Card className="border-dashed">
       <CardContent className="flex flex-col items-center justify-center py-14 gap-4">
@@ -556,13 +571,13 @@ function EmptyBeneficiaries({ onAddClick }: { onAddClick: () => void }) {
           <Users className="h-6 w-6 text-primary" />
         </div>
         <div className="text-center">
-          <p className="text-sm font-medium text-text-primary">No beneficiaries yet</p>
+          <p className="text-sm font-medium text-text-primary">{t("beneficiaries.emptyTitle")}</p>
           <p className="text-xs text-text-muted mt-1 max-w-xs">
-            Add one or more trusted people. You control which vaults each person can access.
+            {t("beneficiaries.emptyBody")}
           </p>
         </div>
         <Button onClick={onAddClick} className="gap-2">
-          <Plus className="h-4 w-4" /> Add your first beneficiary
+          <Plus className="h-4 w-4" /> {t("beneficiaries.addFirst")}
         </Button>
       </CardContent>
     </Card>
@@ -600,13 +615,15 @@ function PermissionToggle({ checked, onChange, icon: Icon, label, description }:
 interface TCFormValues {
   name: string; email: string; phone: string;
   notify_on_final_warning: boolean; can_abort: boolean;
+  language: Language;
 }
 
-function defaultTCValues(tc?: TrustedContact): TCFormValues {
+function defaultTCValues(locale: Language, tc?: TrustedContact): TCFormValues {
   return {
     name: tc?.name ?? "", email: tc?.email ?? "", phone: tc?.phone ?? "",
     notify_on_final_warning: tc?.notify_on_final_warning ?? false,
     can_abort: tc?.can_abort ?? false,
+    language: tc?.language ?? locale,
   };
 }
 
@@ -619,7 +636,10 @@ function TCForm({ initial, submitLabel, onSubmit, onCancel, loading, onEmailChan
   onEmailChange?: (email: string) => void;
   crossLinkNotice?: React.ReactNode;
 }) {
-  const [values, setValues] = useState<TCFormValues>(defaultTCValues(initial));
+  const t = useTranslations("contacts");
+  const tc = useTranslations("common");
+  const locale = useLocale();
+  const [values, setValues] = useState<TCFormValues>(defaultTCValues(locale, initial));
   const [errors, setErrors] = useState<Partial<Record<keyof TCFormValues, string>>>({});
   const [photoData, setPhotoData] = useState<string | null>(initial?.photo_data ?? null);
   const [cropSrc, setCropSrc] = useState<string | null>(null);
@@ -633,9 +653,9 @@ function TCForm({ initial, submitLabel, onSubmit, onCancel, loading, onEmailChan
 
   function validate(): boolean {
     const errs: typeof errors = {};
-    if (!values.name.trim()) errs.name = "Name is required";
-    if (!values.email.trim()) errs.email = "Email is required";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errs.email = "Invalid email address";
+    if (!values.name.trim()) errs.name = tc("nameRequired");
+    if (!values.email.trim()) errs.email = t("form.emailRequired");
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errs.email = t("form.emailInvalid");
     setErrors(errs);
     return Object.keys(errs).length === 0;
   }
@@ -659,36 +679,38 @@ function TCForm({ initial, submitLabel, onSubmit, onCancel, loading, onEmailChan
           <button type="button" onClick={() => photoInputRef.current?.click()}
             className="relative h-14 w-14 rounded-full bg-primary-50 flex items-center justify-center flex-shrink-0 group overflow-hidden">
             {photoData
-              ? <img src={photoData} alt="Contact" className="h-full w-full object-cover" /> // eslint-disable-line @next/next/no-img-element
+              ? <img src={photoData} alt={t("photo.alt")} className="h-full w-full object-cover" /> // eslint-disable-line @next/next/no-img-element
               : <span className="text-lg font-semibold text-primary">{values.name.charAt(0).toUpperCase() || "?"}</span>}
             <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
               <Camera className="h-5 w-5 text-white" />
             </div>
           </button>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
-            <Input label="Full name" placeholder="Jane Smith" value={values.name}
+            <Input label={t("form.fullName")} placeholder={t("form.fullNamePlaceholder")} value={values.name}
               onChange={(e) => set("name", e.target.value)} error={errors.name} />
-            <Input label="Email address" type="email" placeholder="jane@example.com" value={values.email}
+            <Input label={tc("emailAddress")} type="email" placeholder={t("form.emailPlaceholder")} value={values.email}
               onChange={(e) => set("email", e.target.value)} error={errors.email} />
           </div>
         </div>
         <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoFile} />
-        <Input label="Phone number (optional)" type="tel" placeholder="+1 555 000 0000"
+        <Input label={t("form.phone")} type="tel" placeholder={t("form.phonePlaceholder")}
           value={values.phone} onChange={(e) => set("phone", e.target.value)} />
+        <LanguageSelect label={tc("emailLanguage")} hint={t("trusted.emailLanguageHint")} value={values.language}
+          onChange={(v) => set("language", v)} />
         <div>
-          <p className="text-xs font-medium text-text-secondary mb-2">Permissions</p>
+          <p className="text-xs font-medium text-text-secondary mb-2">{t("trusted.permissions")}</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <PermissionToggle checked={values.notify_on_final_warning} onChange={(v) => set("notify_on_final_warning", v)}
-              icon={Bell} label="Notify before trigger"
-              description="Receives an email when the final warning fires, before the Emergency Switch triggers." />
+              icon={Bell} label={t("trusted.notifyLabel")}
+              description={t("trusted.notifyDescription")} />
             <PermissionToggle checked={values.can_abort} onChange={(v) => set("can_abort", v)}
-              icon={Ban} label="Can abort the switch"
-              description="Can stop the switch from triggering via a one-time abort link sent to them." />
+              icon={Ban} label={t("trusted.abortLabel")}
+              description={t("trusted.abortDescription")} />
           </div>
         </div>
         {crossLinkNotice}
         <div className="flex gap-2 justify-end pt-1">
-          <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
+          <Button type="button" variant="ghost" onClick={onCancel}>{tc("cancel")}</Button>
           <Button type="submit" loading={loading}>{submitLabel}</Button>
         </div>
       </form>
@@ -696,43 +718,46 @@ function TCForm({ initial, submitLabel, onSubmit, onCancel, loading, onEmailChan
   );
 }
 
-function TrustedContactCard({ contact: tc }: { contact: TrustedContact }) {
+function TrustedContactCard({ contact }: { contact: TrustedContact }) {
+  const t = useTranslations("contacts");
+  const tc = useTranslations("common");
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
 
   const updateMutation = useMutation({
     mutationFn: ({ values, photoData }: { values: TCFormValues; photoData: string | null }) =>
-      api.updateTrustedContact(tc.id, {
+      api.updateTrustedContact(contact.id, {
         name: values.name.trim(), email: values.email.trim(),
         phone: values.phone.trim() || undefined,
         notify_on_final_warning: values.notify_on_final_warning,
         can_abort: values.can_abort,
         photo_data: photoData ?? undefined,
+        language: values.language,
       }),
     onSuccess: () => {
-      toast({ title: "Contact updated", variant: "success" });
+      toast({ title: t("trusted.updated"), variant: "success" });
       setEditing(false);
       queryClient.invalidateQueries({ queryKey: ["trusted-contacts"] });
     },
-    onError: (err) => toast({ title: err instanceof APIError ? err.message : "Failed to update", variant: "destructive" }),
+    onError: (err) => toast({ title: err instanceof APIError ? err.message : t("errors.update"), variant: "destructive" }),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: () => api.deleteTrustedContact(tc.id),
-    onSuccess: () => { toast({ title: "Contact removed" }); queryClient.invalidateQueries({ queryKey: ["trusted-contacts"] }); },
-    onError: (err) => toast({ title: err instanceof APIError ? err.message : "Failed to remove", variant: "destructive" }),
+    mutationFn: () => api.deleteTrustedContact(contact.id),
+    onSuccess: () => { toast({ title: t("trusted.removed") }); queryClient.invalidateQueries({ queryKey: ["trusted-contacts"] }); },
+    onError: (err) => toast({ title: err instanceof APIError ? err.message : t("errors.remove"), variant: "destructive" }),
   });
 
   const activePerms = [
-    tc.notify_on_final_warning && { icon: Bell, label: "Notified before trigger" },
-    tc.can_abort && { icon: Ban, label: "Can abort" },
+    contact.notify_on_final_warning && { icon: Bell, label: t("trusted.notified") },
+    contact.can_abort && { icon: Ban, label: t("trusted.canAbort") },
   ].filter(Boolean) as { icon: React.ElementType; label: string }[];
 
   if (editing) {
     return (
       <div className="rounded-lg border border-border bg-surface px-4 py-4">
-        <h3 className="text-sm font-medium text-text-primary mb-4">Edit trusted contact</h3>
-        <TCForm initial={tc} submitLabel="Save changes"
+        <h3 className="text-sm font-medium text-text-primary mb-4">{t("trusted.editTitle")}</h3>
+        <TCForm initial={contact} submitLabel={tc("saveChanges")}
           onSubmit={(values, photoData) => updateMutation.mutate({ values, photoData })}
           onCancel={() => setEditing(false)} loading={updateMutation.isPending} />
       </div>
@@ -744,20 +769,20 @@ function TrustedContactCard({ contact: tc }: { contact: TrustedContact }) {
       <div className="flex items-start justify-between px-4 py-3.5 gap-3">
         <div className="flex items-start gap-3 min-w-0">
           <div className="h-9 w-9 rounded-full bg-primary-50 flex items-center justify-center flex-shrink-0 overflow-hidden">
-            {tc.photo_data
-              ? <img src={tc.photo_data} alt={tc.name} className="h-full w-full object-cover" /> // eslint-disable-line @next/next/no-img-element
-              : <span className="text-sm font-semibold text-primary">{tc.name.charAt(0).toUpperCase()}</span>}
+            {contact.photo_data
+              ? <img src={contact.photo_data} alt={contact.name} className="h-full w-full object-cover" /> // eslint-disable-line @next/next/no-img-element
+              : <span className="text-sm font-semibold text-primary">{contact.name.charAt(0).toUpperCase()}</span>}
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-medium text-text-primary">{tc.name}</p>
+            <p className="text-sm font-medium text-text-primary">{contact.name}</p>
             <div className="flex items-center gap-1.5 mt-0.5">
               <Mail className="h-3 w-3 text-text-muted flex-shrink-0" />
-              <span className="text-xs text-text-muted truncate">{tc.email}</span>
+              <span className="text-xs text-text-muted truncate">{contact.email}</span>
             </div>
-            {tc.phone && (
+            {contact.phone && (
               <div className="flex items-center gap-1.5 mt-0.5">
                 <Phone className="h-3 w-3 text-text-muted flex-shrink-0" />
-                <span className="text-xs text-text-muted">{tc.phone}</span>
+                <span className="text-xs text-text-muted">{contact.phone}</span>
               </div>
             )}
             {activePerms.length > 0 ? (
@@ -769,18 +794,18 @@ function TrustedContactCard({ contact: tc }: { contact: TrustedContact }) {
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-text-muted mt-1">No permissions granted</p>
+              <p className="text-xs text-text-muted mt-1">{t("trusted.noPermissions")}</p>
             )}
           </div>
         </div>
         <div className="flex items-center gap-1 flex-shrink-0">
-          <Button size="icon" variant="ghost" className="h-8 w-8" title="Edit" onClick={() => setEditing(true)}>
+          <Button size="icon" variant="ghost" className="h-8 w-8" title={tc("edit")} onClick={() => setEditing(true)}>
             <Pencil className="h-3.5 w-3.5" />
           </Button>
           <Button size="icon" variant="ghost"
             className="h-8 w-8 text-text-muted hover:text-destructive hover:bg-destructive-50"
-            title="Remove contact" loading={deleteMutation.isPending}
-            onClick={() => { if (confirm(`Remove ${tc.name} as a trusted contact?`)) deleteMutation.mutate(); }}>
+            title={t("trusted.remove")} loading={deleteMutation.isPending}
+            onClick={() => { if (confirm(t("trusted.removeConfirm", { name: contact.name }))) deleteMutation.mutate(); }}>
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
         </div>
@@ -790,6 +815,7 @@ function TrustedContactCard({ contact: tc }: { contact: TrustedContact }) {
 }
 
 function TrustedContactsTab() {
+  const t = useTranslations("contacts");
   const [showAdd, setShowAdd] = useState(false);
   const [pendingEmail, setPendingEmail] = useState("");
   const queryClient = useQueryClient();
@@ -814,35 +840,34 @@ function TrustedContactsTab() {
         notify_on_final_warning: values.notify_on_final_warning,
         can_abort: values.can_abort,
         photo_data: photoData ?? undefined,
+        language: values.language,
       }),
     onSuccess: () => {
-      toast({ title: "Contact added", variant: "success" });
+      toast({ title: t("trusted.added"), variant: "success" });
       setShowAdd(false);
       setPendingEmail("");
       queryClient.invalidateQueries({ queryKey: ["trusted-contacts"] });
     },
-    onError: (err) => toast({ title: err instanceof APIError ? err.message : "Failed to add", variant: "destructive" }),
+    onError: (err) => toast({ title: err instanceof APIError ? err.message : t("errors.add"), variant: "destructive" }),
   });
 
   return (
     <div className="space-y-4">
       {/* Persistent explainer */}
       <div className="rounded-lg border border-border bg-surface-muted/60 px-4 py-3.5 space-y-2.5">
-        <p className="text-xs font-semibold text-text-primary uppercase tracking-wide">What is a trusted contact?</p>
+        <p className="text-xs font-semibold text-text-primary uppercase tracking-wide">{t("trusted.whatIs")}</p>
         <p className="text-xs text-text-secondary leading-relaxed">
-          Trusted contacts are people who are <span className="font-medium text-text-primary">notified or can intervene</span> when
-          your Emergency Switch fires — but they <span className="font-medium text-text-primary">don&apos;t receive vault access</span>.
-          Think of them as people who can check on you and stop a false alarm.
+          {t.rich("trusted.explainer", { b: (c) => <span className="font-medium text-text-primary">{c}</span> })}
         </p>
         <p className="text-xs text-text-muted">
-          The same person can be both a trusted contact and a beneficiary — add them in both tabs if needed.
+          {t("trusted.both")}
         </p>
       </div>
 
       <div className="flex items-center justify-end">
         {!showAdd && (
           <Button onClick={() => setShowAdd(true)} className="gap-2" size="sm">
-            <Plus className="h-4 w-4" /> Add contact
+            <Plus className="h-4 w-4" /> {t("trusted.add")}
           </Button>
         )}
       </div>
@@ -850,11 +875,11 @@ function TrustedContactsTab() {
       {showAdd && (
         <Card>
           <CardContent className="pt-5">
-            <h2 className="text-base font-medium text-text-primary mb-1">Add a trusted contact</h2>
+            <h2 className="text-base font-medium text-text-primary mb-1">{t("trusted.addTitle")}</h2>
             <p className="text-xs text-text-muted mb-4">
-              Choose which actions this person can take. They won&apos;t receive vault contents — use the Beneficiaries tab for that.
+              {t("trusted.addSubtitle")}
             </p>
-            <TCForm submitLabel="Add contact"
+            <TCForm submitLabel={t("trusted.add")}
               onSubmit={(values, photoData) => createMutation.mutate({ values, photoData })}
               onCancel={() => { setShowAdd(false); setPendingEmail(""); }}
               loading={createMutation.isPending}
@@ -863,7 +888,7 @@ function TrustedContactsTab() {
                 <div className="flex items-start gap-2.5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5">
                   <Info className="h-3.5 w-3.5 text-amber-600 flex-shrink-0 mt-0.5" />
                   <p className="text-xs text-amber-800 leading-relaxed">
-                    This person is already a beneficiary. You can add them as a trusted contact too — they&apos;re separate roles.
+                    {t("trusted.alreadyBeneficiary")}
                   </p>
                 </div>
               )} />
@@ -877,7 +902,7 @@ function TrustedContactsTab() {
         <EmptyTrustedContacts onAddClick={() => setShowAdd(true)} />
       ) : (
         <div className="space-y-3">
-          {contacts.map((tc) => <TrustedContactCard key={tc.id} contact={tc} />)}
+          {contacts.map((contact) => <TrustedContactCard key={contact.id} contact={contact} />)}
         </div>
       )}
     </div>
@@ -885,6 +910,7 @@ function TrustedContactsTab() {
 }
 
 function EmptyTrustedContacts({ onAddClick }: { onAddClick: () => void }) {
+  const t = useTranslations("contacts");
   return (
     <Card className="border-dashed">
       <CardContent className="flex flex-col items-center justify-center py-12 gap-4">
@@ -892,14 +918,13 @@ function EmptyTrustedContacts({ onAddClick }: { onAddClick: () => void }) {
           <ShieldCheck className="h-6 w-6 text-primary" />
         </div>
         <div className="text-center">
-          <p className="text-sm font-medium text-text-primary">No trusted contacts yet</p>
+          <p className="text-sm font-medium text-text-primary">{t("trusted.emptyTitle")}</p>
           <p className="text-xs text-text-muted mt-1 max-w-sm">
-            Optional but recommended — a trusted contact can check on you and
-            stop a false alarm.
+            {t("trusted.emptyBody")}
           </p>
         </div>
         <Button onClick={onAddClick} className="gap-2">
-          <Plus className="h-4 w-4" /> Add a trusted contact
+          <Plus className="h-4 w-4" /> {t("trusted.addTitle")}
         </Button>
       </CardContent>
     </Card>
@@ -919,6 +944,7 @@ function ListSkeleton() {
 // ─── Page ──────────────────────────────────────────────────────────────────
 
 export default function ContactsPage() {
+  const t = useTranslations("contacts");
   const searchParams = useSearchParams();
   const router = useRouter();
   const rawTab = searchParams.get("tab");
@@ -934,9 +960,9 @@ export default function ContactsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-text-primary">Contacts</h1>
+        <h1 className="text-2xl font-semibold text-text-primary">{t("title")}</h1>
         <p className="text-sm text-text-secondary mt-1">
-          Manage the people connected to your vaults and Emergency Switch.
+          {t("subtitle")}
         </p>
       </div>
 
