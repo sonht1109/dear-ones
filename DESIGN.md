@@ -137,7 +137,7 @@ One bordered surface with dividers (`listClass` in `web/src/components/ui/page.t
 `web/src/components/ui/page.tsx` has the page title, the section heading, the label and value list, and the empty state. Section headings have no icons.
 
 ### Fields
-`web/src/components/ui/input.tsx`. Use `Input`, `PasswordInput`, `NumberInput`, `Select` and `Textarea`. They show the label, the help text and the error, and connect them to the field for screen readers.
+`web/src/components/ui/input.tsx`. Use `Input`, `PasswordInput`, `NumberInput`, `Select` and `Textarea`. They show the label, the help text and the error, and connect them to the field for screen readers. Use `info` for a longer explanation. It shows in a tooltip next to the label.
 
 ### Notices, badges and avatars
 `web/src/components/ui/notice.tsx` is for a message that the reader must see before the next step. `web/src/components/ui/badge.tsx` is for a short state. `web/src/components/ui/avatar.tsx` shows a photo or the first letter of the name.

@@ -64,10 +64,10 @@ function SettingsGroup({ title, children }: { title: string; children: ReactNode
   );
 }
 
-function SettingRow({ title, help, longHelp, children }: { title: ReactNode; help?: ReactNode; longHelp?: boolean; children?: ReactNode }) {
+function SettingRow({ title, help, children }: { title: ReactNode; help?: ReactNode; children?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-      <div className={cn("min-w-0 flex-1", longHelp ? "basis-64" : "basis-40")}>
+      <div className="min-w-0 flex-1 basis-40">
         <h3 className="text-base font-semibold text-text-primary">{title}</h3>
         {help && <div className="mt-0.5 max-w-prose text-sm text-text-secondary [overflow-wrap:anywhere]">{help}</div>}
       </div>
@@ -275,19 +275,46 @@ function SwitchSection() {
       </div>
 
       {(sw.status === "active" || sw.status === "paused" || sw.status === "inactive") && (
-        <SettingRow longHelp title={t("switch.testTitle")} help={<>{t("switch.testHelp")} {t("switch.testScope")}</>}>
-          <Button
-            variant="outline"
-            loading={testMutation.isPending}
-            onClick={() => {
-              if (window.confirm(t("switch.testConfirm"))) testMutation.mutate();
-            }}
-          >
-            {t("switch.runTest")}
-          </Button>
-        </SettingRow>
+        <div className="space-y-4">
+          <SettingRow title={t("switch.testTitle")} help={t("switch.testHelp")}>
+            <Button
+              variant="outline"
+              loading={testMutation.isPending}
+              onClick={() => {
+                if (window.confirm(t("switch.testConfirm"))) testMutation.mutate();
+              }}
+            >
+              {t("switch.runTest")}
+            </Button>
+          </SettingRow>
+          <TestEmailList sw={sw} />
+          <p className="max-w-prose text-sm text-text-muted">{t("switch.testNote")}</p>
+        </div>
       )}
     </SettingsGroup>
+  );
+}
+
+function TestEmailList({ sw }: { sw: SwitchSettings }) {
+  const t = useTranslations("settings");
+  const emails = [
+    { name: t("timing.firstReminder"), when: t("timing.daysBefore", { count: sw.reminder1_days_before }) },
+    { name: t("timing.secondReminder"), when: t("timing.hoursBefore", { count: sw.reminder2_hours_before }) },
+    { name: t("timing.finalWarning"), when: t("timing.hoursBefore", { count: sw.final_warning_hours_before }) },
+    { name: t("switch.testMissed"), when: t("switch.testMissedWhen") },
+    { name: t("switch.testStopped"), when: t("switch.testStoppedWhen", { count: sw.abort_window_hours }) },
+  ];
+
+  return (
+    <ol className="space-y-3 text-sm sm:space-y-2.5">
+      {emails.map((email, i) => (
+        <li key={email.name} className="grid grid-cols-[1.5rem_1fr] sm:grid-cols-[1.5rem_13.5rem_1fr] sm:gap-x-0">
+          <span className="tabular-nums text-text-muted" aria-hidden>{i + 1}.</span>
+          <span className="font-medium text-text-primary">{email.name}</span>
+          <span className="col-start-2 text-text-secondary sm:col-start-3 sm:pl-6">{email.when}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -297,17 +324,17 @@ function SwitchTimingDisplay({ sw }: { sw: SwitchSettings }) {
   const { user } = useAuthStore();
   const tzLabel = user?.timezone ? ` (${user.timezone})` : "";
   const rows = [
-    { label: t("timing.interval"), value: t("timing.every", { count: sw.check_in_interval_days }) },
-    { label: t("timing.preferredTime"), value: sw.preferred_checkin_hour !== null && sw.preferred_checkin_hour !== undefined ? `${formatHour(sw.preferred_checkin_hour)}${tzLabel}` : t("timing.notSet") },
-    { label: t("timing.firstReminder"), value: t("timing.daysBefore", { count: sw.reminder1_days_before }) },
-    { label: t("timing.secondReminder"), value: t("timing.hoursBefore", { count: sw.reminder2_hours_before }) },
-    { label: t("timing.finalWarning"), value: t("timing.hoursBefore", { count: sw.final_warning_hours_before }) },
-    { label: t("timing.abortWindow"), value: t("timing.hoursAfter", { count: sw.abort_window_hours }) },
+    { label: t("timing.interval"), info: t("timing.help.interval"), value: t("timing.every", { count: sw.check_in_interval_days }) },
+    { label: t("timing.preferredTime"), info: t("timing.help.preferredTime"), value: sw.preferred_checkin_hour !== null && sw.preferred_checkin_hour !== undefined ? `${formatHour(sw.preferred_checkin_hour)}${tzLabel}` : t("timing.notSet") },
+    { label: t("timing.firstReminder"), info: t("timing.help.firstReminder"), value: t("timing.daysBefore", { count: sw.reminder1_days_before }) },
+    { label: t("timing.secondReminder"), info: t("timing.help.secondReminder"), value: t("timing.hoursBefore", { count: sw.reminder2_hours_before }) },
+    { label: t("timing.finalWarning"), info: t("timing.help.finalWarning"), value: t("timing.hoursBefore", { count: sw.final_warning_hours_before }) },
+    { label: t("timing.abortWindow"), info: t("timing.help.abortWindow"), value: t("timing.hoursAfter", { count: sw.abort_window_hours }) },
   ];
 
   return (
     <DetailList>
-      {rows.map((r) => <Detail key={r.label} label={r.label}>{r.value}</Detail>)}
+      {rows.map((r) => <Detail key={r.label} label={r.label} info={r.info}>{r.value}</Detail>)}
     </DetailList>
   );
 }
@@ -378,6 +405,7 @@ function SwitchUpdateForm({ sw, onDone }: { sw: SwitchSettings; onDone: () => vo
       <div className="grid gap-5 sm:grid-cols-2">
         <NumberInput
           label={t("form.interval")}
+          info={t("timing.help.interval")}
           hint="1–365"
           suggestions={[1, 2, 3, 5, 7, 10, 14, 21, 30, 60, 90, 180, 365]}
           error={errors.check_in_interval_days?.message}
@@ -385,6 +413,7 @@ function SwitchUpdateForm({ sw, onDone }: { sw: SwitchSettings; onDone: () => vo
         />
         <Select
           label={t("timing.preferredTime")}
+          info={t("timing.help.preferredTime")}
           hint={t("form.hourHelp")}
           value={preferredHour}
           onChange={(e) => setPreferredHour(e.target.value)}
@@ -396,6 +425,7 @@ function SwitchUpdateForm({ sw, onDone }: { sw: SwitchSettings; onDone: () => vo
         </Select>
         <NumberInput
           label={t("form.firstReminder")}
+          info={t("timing.help.firstReminder")}
           hint="1–30"
           suggestions={[1, 2, 3, 5, 7, 10, 14, 21, 30]}
           error={errors.reminder1_days_before?.message}
@@ -403,6 +433,7 @@ function SwitchUpdateForm({ sw, onDone }: { sw: SwitchSettings; onDone: () => vo
         />
         <NumberInput
           label={t("form.secondReminder")}
+          info={t("timing.help.secondReminder")}
           hint="1–72"
           suggestions={[1, 2, 4, 6, 12, 24, 48, 72]}
           error={errors.reminder2_hours_before?.message}
@@ -410,6 +441,7 @@ function SwitchUpdateForm({ sw, onDone }: { sw: SwitchSettings; onDone: () => vo
         />
         <NumberInput
           label={t("form.finalWarning")}
+          info={t("timing.help.finalWarning")}
           hint="1–24"
           suggestions={[1, 2, 4, 6, 12, 24]}
           error={errors.final_warning_hours_before?.message}
@@ -417,8 +449,9 @@ function SwitchUpdateForm({ sw, onDone }: { sw: SwitchSettings; onDone: () => vo
         />
         <NumberInput
           label={t("form.abortWindow")}
-          hint="0–72"
-          suggestions={[0, 1, 2, 4, 6, 12, 24, 48, 72]}
+          info={t("timing.help.abortWindow")}
+          hint="1–72"
+          suggestions={[1, 2, 4, 6, 12, 24, 48, 72]}
           error={errors.abort_window_hours?.message}
           {...register("abort_window_hours")}
         />

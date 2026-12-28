@@ -1,6 +1,7 @@
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { InfoTip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 const fieldClass = cn(
@@ -13,15 +14,22 @@ const fieldClass = cn(
 interface FieldProps {
   id: string;
   label?: string;
+  /** The text of the info button next to the label. */
+  info?: string;
   hint?: React.ReactNode;
   error?: string;
   children: React.ReactNode;
 }
 
-function Field({ id, label, hint, error, children }: FieldProps) {
+function Field({ id, label, info, hint, error, children }: FieldProps) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      {label && <label htmlFor={id} className="text-sm font-medium text-text-primary">{label}</label>}
+      {label && (
+        <div className="flex items-center gap-0.5">
+          <label htmlFor={id} className="text-sm font-medium text-text-primary">{label}</label>
+          {info && <InfoTip label={label} content={info} />}
+        </div>
+      )}
       {children}
       {hint && !error && <p id={`${id}-note`} className="text-xs text-text-muted">{hint}</p>}
       {error && <p id={`${id}-note`} className="text-xs text-destructive-700" role="alert">{error}</p>}
@@ -29,22 +37,25 @@ function Field({ id, label, hint, error, children }: FieldProps) {
   );
 }
 
-type Extra = Pick<FieldProps, "label" | "hint" | "error">;
+type Extra = Pick<FieldProps, "label" | "info" | "hint" | "error">;
 
 const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement> & Extra>(
-  ({ label, hint, error, id, className, ...props }, ref) => {
+  ({ label, info, hint, error, id, className, ...props }, ref) => {
     const ownId = React.useId();
     const fieldId = id ?? ownId;
     return (
-      <Field id={fieldId} label={label} hint={hint} error={error}>
-        <select
-          ref={ref}
-          id={fieldId}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={hint || error ? `${fieldId}-note` : undefined}
-          className={cn(fieldClass, "h-11", error && "border-destructive focus:ring-destructive", className)}
-          {...props}
-        />
+      <Field id={fieldId} label={label} info={info} hint={hint} error={error}>
+        <div className="relative">
+          <select
+            ref={ref}
+            id={fieldId}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={hint || error ? `${fieldId}-note` : undefined}
+            className={cn(fieldClass, "h-11 appearance-none truncate pr-11", error && "border-destructive focus:ring-destructive", className)}
+            {...props}
+          />
+          <ChevronDown className="pointer-events-none absolute right-3.5 top-3.5 h-4 w-4 text-text-muted" aria-hidden />
+        </div>
       </Field>
     );
   }
@@ -52,11 +63,11 @@ const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HT
 Select.displayName = "Select";
 
 const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement> & Extra>(
-  ({ label, hint, error, id, className, ...props }, ref) => {
+  ({ label, info, hint, error, id, className, ...props }, ref) => {
     const ownId = React.useId();
     const fieldId = id ?? ownId;
     return (
-      <Field id={fieldId} label={label} hint={hint} error={error}>
+      <Field id={fieldId} label={label} info={info} hint={hint} error={error}>
         <textarea
           ref={ref}
           id={fieldId}
@@ -73,16 +84,17 @@ Textarea.displayName = "Textarea";
 
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
+  info?: string;
   hint?: string;
   error?: string;
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, type, label, hint, error, id, ...props }, ref) => {
+  ({ className, type, label, info, hint, error, id, ...props }, ref) => {
     const ownId = React.useId();
     const inputId = id ?? label?.toLowerCase().replace(/\s+/g, "-") ?? ownId;
     return (
-      <Field id={inputId} label={label} hint={hint} error={error}>
+      <Field id={inputId} label={label} info={info} hint={hint} error={error}>
         <input
           type={type}
           id={inputId}
@@ -175,7 +187,7 @@ interface NumberInputProps extends Omit<InputProps, "type"> {
 }
 
 const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
-  ({ suggestions = [], label, hint, error, id, className, ...props }, ref) => {
+  ({ suggestions = [], label, info, hint, error, id, className, ...props }, ref) => {
     const [open, setOpen] = React.useState(false);
     const wrapperRef = React.useRef<HTMLDivElement>(null);
     const inputRef = React.useRef<HTMLInputElement>(null);
@@ -206,7 +218,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
     };
 
     return (
-      <Field id={inputId} label={label} hint={hint} error={error}>
+      <Field id={inputId} label={label} info={info} hint={hint} error={error}>
         <div ref={wrapperRef} className="relative">
           <input
             {...props}

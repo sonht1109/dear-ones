@@ -44,9 +44,13 @@
     "resumes": "Resumes",
     "timingTitle": "Timing configuration",
     "testTitle": "Test your switch",
-    "testHelp": "Dry-runs all 5 stages using your current settings — reminder 1, reminder 2, final warning, trigger, and abort. Emails go to you only. Your timer and status are not affected.",
-    "testScope": "Tests: email delivery, template rendering, and one-click check-in links. Does not test timing queries or beneficiary delivery.",
-    "testConfirm": "Run a full switch test? You'll receive 5 [TEST] emails — one for each stage. Your switch state and timer will not change.",
+    "testHelp": "Get the 5 emails of a missed check-in now, all at once. Only you get them.",
+    "testMissed": "Deadline missed",
+    "testMissedWhen": "When you miss the deadline. It has a button to stop the delivery.",
+    "testStopped": "Delivery stopped",
+    "testStoppedWhen": "If you stop the delivery within {count, plural, one {# hour} other {# hours}}",
+    "testNote": "The test alone does not change your timer. But the check-in link in the two reminders is real: if you use it, your timer starts again. The test does not check the emails to your beneficiaries.",
+    "testConfirm": "Send the 5 test emails to your address now? Their subjects start with [TEST].",
     "runTest": "Run test"
   },
   "timing": {
@@ -60,7 +64,15 @@
     "abortWindow": "Abort window",
     "daysBefore": "{count, plural, one {# day} other {# days}} before deadline",
     "hoursBefore": "{count, plural, one {# hour} other {# hours}} before deadline",
-    "hoursAfter": "{count, plural, one {# hour} other {# hours}} after trigger"
+    "hoursAfter": "{count, plural, one {# hour} other {# hours}} after trigger",
+    "help": {
+      "interval": "How often you must check in. Each check-in starts the timer again. If you miss the deadline, the switch triggers.",
+      "preferredTime": "The hour of the day when your check-in is due. If you do not set it, the deadline is at the same time of day as your last check-in.",
+      "firstReminder": "The first email that asks you to check in, with a one-click link. Keep it shorter than your check-in interval, or the email comes right after each check-in.",
+      "secondReminder": "A second email with a one-click check-in link, closer to the deadline. You get it only if you still have not checked in.",
+      "finalWarning": "The last email before the switch triggers. Trusted contacts also get an email if you turned that on for them.",
+      "abortWindow": "The time you have to stop a false alarm after you miss the deadline. Your vaults are not sent until this time ends. Trusted contacts can also stop it if you allow them."
+    }
   },
   "form": {
     "saved": "Switch settings saved",

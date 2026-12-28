@@ -20,6 +20,7 @@
   "copy": "Sao chép",
   "copied": "Đã sao chép",
   "loading": "Đang tải…",
+  "about": "Giải thích: {label}",
   "optional": "Không bắt buộc",
   "retry": "Thử lại",
   "name": "Tên",

@@ -44,9 +44,13 @@
     "resumes": "Tiếp tục vào",
     "timingTitle": "Cấu hình thời gian",
     "testTitle": "Chạy thử",
-    "testHelp": "Chạy thử cả 5 bước với cài đặt hiện tại: nhắc nhở lần 1, nhắc nhở lần 2, cảnh báo cuối, kích hoạt và hủy. Email chỉ gửi cho bạn. Thời hạn điểm danh và trạng thái không thay đổi.",
-    "testScope": "Kiểm tra: việc gửi email, nội dung email và liên kết điểm danh một chạm. Không kiểm tra việc tính thời gian hay chuyển giao cho người nhận.",
-    "testConfirm": "Chạy thử toàn bộ? Bạn sẽ nhận 5 email [THỬ], mỗi bước một email. Trạng thái và thời hạn điểm danh không thay đổi.",
+    "testHelp": "Nhận ngay một lúc 5 email mà hệ thống gửi khi bạn không điểm danh. Chỉ bạn nhận được các email này.",
+    "testMissed": "Đã quá hạn",
+    "testMissedWhen": "Khi bạn để quá hạn điểm danh. Email có nút để dừng chuyển giao.",
+    "testStopped": "Đã dừng chuyển giao",
+    "testStoppedWhen": "Nếu bạn dừng chuyển giao trong vòng {count} giờ",
+    "testNote": "Việc chạy thử không làm thay đổi thời hạn điểm danh. Tuy nhiên, liên kết điểm danh trong hai email nhắc nhở là thật: nếu bạn dùng, thời hạn sẽ được tính lại từ đầu. Phần chạy thử không kiểm tra email gửi cho người nhận.",
+    "testConfirm": "Gửi 5 email thử đến địa chỉ của bạn ngay bây giờ? Tiêu đề các email bắt đầu bằng [THỬ].",
     "runTest": "Chạy thử"
   },
   "timing": {
@@ -60,7 +64,15 @@
     "abortWindow": "Thời gian chờ hủy",
     "daysBefore": "{count} ngày trước hạn",
     "hoursBefore": "{count} giờ trước hạn",
-    "hoursAfter": "{count} giờ sau khi kích hoạt"
+    "hoursAfter": "{count} giờ sau khi kích hoạt",
+    "help": {
+      "interval": "Bao lâu bạn cần điểm danh một lần. Mỗi lần điểm danh, thời hạn được tính lại từ đầu. Nếu bạn để quá hạn, việc chuyển giao sẽ được kích hoạt.",
+      "preferredTime": "Giờ trong ngày mà bạn phải điểm danh. Nếu không đặt, hạn điểm danh sẽ trùng với giờ bạn điểm danh lần gần nhất.",
+      "firstReminder": "Email đầu tiên nhắc bạn điểm danh, có liên kết điểm danh một chạm. Hãy đặt ngắn hơn chu kỳ điểm danh, nếu không email sẽ đến ngay sau mỗi lần điểm danh.",
+      "secondReminder": "Email nhắc thứ hai, gần hạn hơn, có liên kết điểm danh một chạm. Bạn chỉ nhận email này nếu vẫn chưa điểm danh.",
+      "finalWarning": "Email cuối cùng trước khi kích hoạt chuyển giao. Người tin cậy cũng nhận được email nếu bạn đã bật tùy chọn này cho họ.",
+      "abortWindow": "Khoảng thời gian để bạn dừng một báo động nhầm sau khi quá hạn điểm danh. Két chỉ được gửi đi khi hết thời gian này. Người tin cậy cũng có thể hủy nếu bạn cho phép."
+    }
   },
   "form": {
     "saved": "Đã lưu cài đặt tự động chuyển giao",

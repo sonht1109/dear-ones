@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { InfoTip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 export const listClass = "divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface";
@@ -42,10 +43,13 @@ export function DetailList({ className, children }: { className?: string; childr
   return <dl className={cn("space-y-3 sm:space-y-2.5", className)}>{children}</dl>;
 }
 
-export function Detail({ label, children }: { label: string; children: ReactNode }) {
+export function Detail({ label, info, children }: { label: string; info?: string; children: ReactNode }) {
   return (
     <div className="grid gap-x-6 text-sm sm:grid-cols-[15rem_1fr]">
-      <dt className="text-text-muted">{label}</dt>
+      <dt className="text-text-muted">
+        {label}
+        {info && <InfoTip label={label} content={info} />}
+      </dt>
       <dd className="min-w-0 font-medium text-text-primary [overflow-wrap:anywhere]">{children}</dd>
     </div>
   );
