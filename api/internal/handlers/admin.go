@@ -172,6 +172,13 @@ func (h *AdminHandler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 		respond.Error(w, apierr.ErrInvalidInput)
 		return
 	}
+	// Check all values first, so that one wrong value does not save half of the form.
+	for key, value := range req {
+		if err := h.svc.CheckConfig(key, value); err != nil {
+			respond.Error(w, err)
+			return
+		}
+	}
 	for key, value := range req {
 		if err := h.svc.SetConfig(r.Context(), key, value); err != nil {
 			respond.Error(w, err)

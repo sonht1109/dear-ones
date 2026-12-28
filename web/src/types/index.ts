@@ -25,7 +25,7 @@ export interface User {
 export type Plan = "free" | "plus";
 
 export interface PlanInfo {
-  /** False for admins, and when the plan limits are off. */
+  /** False for admins. */
   limited: boolean;
   plan: Plan;
   requested_at: string | null;

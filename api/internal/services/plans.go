@@ -2,10 +2,10 @@ package services
 
 import (
 	"context"
-	"database/sql"
-	"errors"
+	"fmt"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -24,8 +24,8 @@ const (
 
 // PlanLimits uses -1 for a value without a limit. With 0 MB for a file, the user cannot upload files.
 type PlanLimits struct {
-	MaxVaults        int   `json:"max_vaults"`
-	MaxBeneficiaries int   `json:"max_beneficiaries"`
+	MaxVaults        int64 `json:"max_vaults"`
+	MaxBeneficiaries int64 `json:"max_beneficiaries"`
 	MaxFileSizeMB    int64 `json:"max_file_size_mb"`
 	MaxStorageMB     int64 `json:"max_storage_mb"`
 }
@@ -37,47 +37,78 @@ var noLimits = PlanLimits{
 	MaxStorageMB:     repository.Unlimited,
 }
 
+// These values apply until the admin saves other ones.
+//
 // The limits apply only to new items. Delivery, check-in and changes must never depend on the plan,
 // because a plan can change shortly before a delivery.
-var planLimits = map[string]PlanLimits{
+var defaultPlanLimits = map[string]PlanLimits{
 	planFree: {MaxVaults: 1, MaxBeneficiaries: 1},
 	planPlus: {MaxVaults: repository.Unlimited, MaxBeneficiaries: repository.Unlimited, MaxFileSizeMB: 100, MaxStorageMB: 5 << 10},
 }
 
+// maxPlanLimit keeps the number of bytes in the range of an int64.
+const maxPlanLimit = 1_000_000_000
+
+// configFields returns the fields by their configuration key.
+func (l *PlanLimits) configFields(plan string) map[string]*int64 {
+	prefix := "plan_" + plan + "_"
+	return map[string]*int64{
+		prefix + "max_vaults":        &l.MaxVaults,
+		prefix + "max_beneficiaries": &l.MaxBeneficiaries,
+		prefix + "max_file_size_mb":  &l.MaxFileSizeMB,
+		prefix + "max_storage_mb":    &l.MaxStorageMB,
+	}
+}
+
+// parsePlanLimit reads a configuration value. An empty value means that there is no limit.
+func parsePlanLimit(value string) (int64, error) {
+	if value == "" {
+		return repository.Unlimited, nil
+	}
+	n, err := strconv.ParseInt(value, 10, 64)
+	if err != nil || n < 0 || n > maxPlanLimit {
+		return 0, fmt.Errorf("%q is not a whole number from 0 to %d", value, maxPlanLimit)
+	}
+	return n, nil
+}
+
+func formatPlanLimit(n int64) string {
+	if n < 0 {
+		return ""
+	}
+	return strconv.FormatInt(n, 10)
+}
+
+func isPlanLimitKey(key string) bool {
+	for plan, limits := range defaultPlanLimits {
+		if _, ok := limits.configFields(plan)[key]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// addDefaultPlanLimits adds the limits that the admin did not change.
+func addDefaultPlanLimits(values map[string]string) {
+	for plan, limits := range defaultPlanLimits {
+		for key, field := range limits.configFields(plan) {
+			if _, ok := values[key]; !ok {
+				values[key] = formatPlanLimit(*field)
+			}
+		}
+	}
+}
+
 func validPlan(plan string) error {
-	if _, ok := planLimits[plan]; !ok {
+	if _, ok := defaultPlanLimits[plan]; !ok {
 		return apierr.New(http.StatusBadRequest, "invalid_plan", "Plan must be 'free' or 'plus'")
 	}
 	return nil
 }
 
-func plansEnabled(ctx context.Context, repos *repository.Repos) (bool, error) {
-	v, err := repos.SystemConfig.Get(ctx, "plans_enabled")
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
-	return v == "true", err
-}
-
-// defaultPlan is the plan of an account or invite if the admin did not choose one. While the limits are off,
-// it is the larger plan, so that nobody gets limits when the admin turns them on later.
-func defaultPlan(ctx context.Context, repos *repository.Repos) (string, error) {
-	enabled, err := plansEnabled(ctx, repos)
-	if err != nil {
-		return "", err
-	}
-	if enabled {
-		return planFree, nil
-	}
-	return planPlus, nil
-}
-
 // hasPlanLimits is false for admins.
-func hasPlanLimits(ctx context.Context, repos *repository.Repos, user *models.User) (bool, error) {
-	if user.Role == "admin" {
-		return false, nil
-	}
-	return plansEnabled(ctx, repos)
+func hasPlanLimits(user *models.User) bool {
+	return user.Role != "admin"
 }
 
 func limitsOf(ctx context.Context, repos *repository.Repos, userID string) (PlanLimits, error) {
@@ -88,21 +119,36 @@ func limitsOf(ctx context.Context, repos *repository.Repos, userID string) (Plan
 	if user == nil {
 		return PlanLimits{}, apierr.ErrNotFound
 	}
-	limited, err := hasPlanLimits(ctx, repos, user)
+	if !hasPlanLimits(user) {
+		return noLimits, nil
+	}
+	return limitsOfPlan(ctx, repos, user.Plan)
+}
+
+func limitsOfPlan(ctx context.Context, repos *repository.Repos, plan string) (PlanLimits, error) {
+	limits, ok := defaultPlanLimits[plan]
+	if !ok {
+		plan = planFree
+		limits = defaultPlanLimits[plan]
+	}
+	values, err := repos.SystemConfig.GetAll(ctx)
 	if err != nil {
 		return PlanLimits{}, apierr.ErrInternal
 	}
-	if !limited {
-		return noLimits, nil
+	for key, field := range limits.configFields(plan) {
+		value, ok := values[key]
+		if !ok {
+			continue
+		}
+		if *field, err = parsePlanLimit(value); err != nil {
+			log.Printf("plan limit %s: %v", key, err)
+			return PlanLimits{}, apierr.ErrInternal
+		}
 	}
-	return limitsOfPlan(user.Plan), nil
-}
-
-func limitsOfPlan(plan string) PlanLimits {
-	if limits, ok := planLimits[plan]; ok {
-		return limits
+	if limits.MaxStorageMB == 0 {
+		limits.MaxFileSizeMB = 0
 	}
-	return planLimits[planFree]
+	return limits, nil
 }
 
 type PlanService struct {
@@ -127,12 +173,16 @@ func (s *PlanService) Get(ctx context.Context, userID string) (*PlanInfo, error)
 	if user == nil {
 		return nil, apierr.ErrNotFound
 	}
-	info := &PlanInfo{Plan: user.Plan, RequestedAt: user.PlanRequestedAt, Limits: noLimits}
-	if info.Limited, err = hasPlanLimits(ctx, s.repos, user); err != nil {
-		return nil, apierr.ErrInternal
-	}
+	info := &PlanInfo{Limited: hasPlanLimits(user), Plan: user.Plan, RequestedAt: user.PlanRequestedAt, Limits: noLimits}
 	if info.Limited {
-		info.Limits = limitsOfPlan(user.Plan)
+		if info.Limits, err = limitsOfPlan(ctx, s.repos, user.Plan); err != nil {
+			return nil, err
+		}
+		// Show the limit that really applies to a file.
+		serverMB := maxFileSizeMB(ctx, s.repos, s.cfg)
+		if info.Limits.MaxFileSizeMB < 0 || info.Limits.MaxFileSizeMB > serverMB {
+			info.Limits.MaxFileSizeMB = serverMB
+		}
 	}
 	if info.StorageUsedBytes, err = s.repos.Files.SizeByUser(ctx, userID); err != nil {
 		return nil, apierr.ErrInternal
@@ -214,6 +264,7 @@ func (s *PlanService) SetPlan(ctx context.Context, userID, plan string) error {
 		"app_name":     resolveAppName(ctx, s.repos, s.cfg),
 		"display_name": user.DisplayName,
 		"vaults_url":   s.cfg.BaseURL + "/vaults",
+		"settings_url": s.cfg.BaseURL + "/settings",
 	})
 	return nil
 }

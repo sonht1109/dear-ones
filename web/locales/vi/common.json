@@ -113,6 +113,7 @@
       "beneficiaries": "Bạn đã đạt số người nhận tối đa của gói",
       "files": "Gói của bạn không cho phép thêm tệp mới",
       "keep": "Mọi thứ bạn đã lưu vẫn được giữ, và việc chuyển giao vẫn hoạt động."
-    }
+    },
+    "filesOnlySize": "Mỗi tệp tối đa {size} (đã dùng {used})"
   }
 }

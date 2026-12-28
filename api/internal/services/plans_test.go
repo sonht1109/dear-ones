@@ -17,12 +17,13 @@ import (
 	mail "github.com/wneessen/go-mail"
 )
 
-func setPlansEnabled(t *testing.T, repos *repository.Repos, value string) {
+func createFreeTestUser(t *testing.T, repos *repository.Repos) string {
 	t.Helper()
-	if err := repos.SystemConfig.Set(context.Background(), "plans_enabled", value); err != nil {
+	id := createTestUser(t, repos)
+	if _, err := repos.Users.SetPlan(context.Background(), id, planFree); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { repos.SystemConfig.Set(context.Background(), "plans_enabled", "false") })
+	return id
 }
 
 func errorCode(err error) string {
@@ -47,20 +48,18 @@ func TestPlanLimits(t *testing.T) {
 	files := &FileService{cfg: cfg, repos: repos}
 
 	for _, tt := range []struct {
-		name, enabled, role, plan string
+		name, role, plan string
 		// The error of the second item, and of the files
 		vault, beneficiary, smallFile, largeFile, fullStorage string
 	}{
-		{name: "limits off", enabled: "false", role: "user", plan: planFree},
-		{name: "admin", enabled: "true", role: "admin", plan: planFree},
-		{name: "plus", enabled: "true", role: "user", plan: planPlus,
+		{name: "admin", role: "admin", plan: planFree},
+		{name: "plus", role: "user", plan: planPlus,
 			largeFile: "file_too_large", fullStorage: "plan_limit_storage"},
-		{name: "free", enabled: "true", role: "user", plan: planFree,
+		{name: "free", role: "user", plan: planFree,
 			vault: "plan_limit_vaults", beneficiary: "plan_limit_beneficiaries",
 			smallFile: "plan_no_files", largeFile: "plan_no_files", fullStorage: "plan_no_files"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			setPlansEnabled(t, repos, tt.enabled)
 			owner := createTestUser(t, repos)
 			execTestSQL(t, "UPDATE users SET role = $2, plan = $3 WHERE id = $1", owner, tt.role, tt.plan)
 			check := func(what string, err error, want string) {
@@ -99,10 +98,56 @@ func TestPlanLimits(t *testing.T) {
 	}
 }
 
+func TestAdminChangesPlanLimits(t *testing.T) {
+	ctx := context.Background()
+	repos := newTestRepos(t)
+	t.Cleanup(func() { execTestSQL(t, "DELETE FROM system_config WHERE key LIKE 'plan\\_%'") })
+	cfg := &config.Config{MaxFileSizeMB: 200}
+	admins := &AdminService{cfg: cfg, repos: repos}
+	plans := &PlanService{cfg: cfg, repos: repos}
+	owner := createFreeTestUser(t, repos)
+
+	for _, tt := range []struct {
+		key, value string
+		want       PlanLimits
+	}{
+		{"plan_plus_max_vaults", "9", PlanLimits{1, 1, 0, 0}},
+		{"plan_free_max_vaults", "3", PlanLimits{3, 1, 0, 0}},
+		{"plan_free_max_beneficiaries", "", PlanLimits{3, -1, 0, 0}},
+		{"plan_free_max_file_size_mb", "50", PlanLimits{3, -1, 0, 0}}, // still no storage
+		{"plan_free_max_storage_mb", "80", PlanLimits{3, -1, 50, 80}},
+		{"plan_free_max_file_size_mb", "", PlanLimits{3, -1, 200, 80}}, // the limit of the server
+	} {
+		if err := admins.SetConfig(ctx, tt.key, tt.value); err != nil {
+			t.Fatal(err)
+		}
+		if info, err := plans.Get(ctx, owner); err != nil || info.Limits != tt.want {
+			t.Errorf("%s = %q: got %+v, want %+v (%v)", tt.key, tt.value, info, tt.want, err)
+		}
+	}
+
+	for _, value := range []string{"-1", "x", "1.5", " 1", "1000000001"} {
+		if err := admins.SetConfig(ctx, "plan_free_max_vaults", value); errorCode(err) != "invalid_value" {
+			t.Errorf("value %q: got %v", value, err)
+		}
+	}
+	if err := admins.SetConfig(ctx, "plan_gold_max_vaults", "1"); errorCode(err) != "unknown_key" {
+		t.Errorf("unknown plan: got %v", err)
+	}
+	values, err := admins.GetConfig(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]string{"plan_free_max_vaults": "3", "plan_plus_max_beneficiaries": "", "plan_plus_max_storage_mb": "5120"} {
+		if got, ok := values[key]; !ok || got != want {
+			t.Errorf("%s: got %q, want %q", key, got, want)
+		}
+	}
+}
+
 func TestPlanLimitWithParallelRequests(t *testing.T) {
 	repos := newTestRepos(t)
-	setPlansEnabled(t, repos, "true")
-	owner := createTestUser(t, repos)
+	owner := createFreeTestUser(t, repos)
 	s := &VaultService{repos: repos}
 	var wg sync.WaitGroup
 	for range 8 {
@@ -141,16 +186,12 @@ func TestPlanRequest(t *testing.T) {
 		}
 	}
 	s := &PlanService{cfg: cfg, repos: repos, email: email}
-	admin, user := createTestUser(t, repos), createTestUser(t, repos)
+	admin, user := createFreeTestUser(t, repos), createFreeTestUser(t, repos)
 	createTestUser(t, repos) // newer than the user with the request
 	if err := repos.Users.SetRole(ctx, admin, "admin"); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, err := s.RequestUpgrade(ctx, user, ""); errorCode(err) != "no_upgrade" {
-		t.Errorf("request while the limits are off: got %v", err)
-	}
-	setPlansEnabled(t, repos, "true")
 	if _, err := s.RequestUpgrade(ctx, admin, ""); errorCode(err) != "no_upgrade" {
 		t.Errorf("request of an admin: got %v", err)
 	}
@@ -214,18 +255,14 @@ func TestPlanOfNewAccount(t *testing.T) {
 	}
 
 	for _, tt := range []struct {
-		enabled string
-		invite  bool
-		plan    string
-		want    string
+		invite bool
+		plan   string
+		want   string
 	}{
-		{"false", false, "", planPlus},
-		{"false", true, "", planPlus},
-		{"true", false, "", planFree},
-		{"true", true, "", planFree},
-		{"true", true, planPlus, planPlus},
+		{false, "", planFree},
+		{true, "", planFree},
+		{true, planPlus, planPlus},
 	} {
-		setPlansEnabled(t, repos, tt.enabled)
 		input := RegisterInput{Email: uuid.New().String() + "@example.com", DisplayName: "A", AuthKey: testAuthKey, MEKSalt: "x", MEKEnvelope: "x"}
 		if tt.invite {
 			invite, err := admins.CreateInvite(ctx, admin, tt.plan)

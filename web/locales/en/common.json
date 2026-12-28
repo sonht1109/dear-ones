@@ -113,6 +113,7 @@
       "beneficiaries": "You reached the beneficiary limit of your plan",
       "files": "Your plan does not include new files",
       "keep": "All that you saved stays, and its delivery still works."
-    }
+    },
+    "filesOnlySize": "Files up to {size} each ({used} used)"
   }
 }

@@ -49,6 +49,9 @@ export default function AdminPage() {
   );
 }
 
+const PLANS: Plan[] = ["free", "plus"];
+const PLAN_LIMITS = ["max_vaults", "max_beneficiaries", "max_file_size_mb", "max_storage_mb"] as const;
+
 function useAdminConfig() {
   return useQuery({ queryKey: ["admin-config"], queryFn: () => api.getAdminConfig() });
 }
@@ -130,7 +133,6 @@ function UsersSection() {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
   const limit = 20;
-  const plansOn = useAdminConfig().data?.plans_enabled === "true";
 
   const { data, isLoading } = useQuery({
     queryKey: ["admin-users", page],
@@ -190,12 +192,12 @@ function UsersSection() {
           ) : users.length === 0 ? (
             <p className="px-5 py-6 text-sm text-text-secondary">{t("users.empty")}</p>
           ) : (
-            <table className={cn("w-full text-sm", plansOn ? "min-w-[56rem]" : "min-w-[44rem]")}>
+            <table className="w-full min-w-[56rem] text-sm">
               <thead>
                 <tr className="border-b border-border text-text-muted">
                   <th className="px-4 py-3.5 text-left font-medium">{t("users.columns.user")}</th>
                   <th className="px-4 py-3.5 text-left font-medium">{t("users.columns.role")}</th>
-                  {plansOn && <th className="px-4 py-3.5 text-left font-medium">{t("users.columns.plan")}</th>}
+                  <th className="px-4 py-3.5 text-left font-medium">{t("users.columns.plan")}</th>
                   <th className="px-4 py-3.5 text-left font-medium">{t("users.columns.vaults")}</th>
                   <th className="px-4 py-3.5 text-left font-medium">{t("users.columns.storage")}</th>
                   <th className="px-4 py-3.5 text-left font-medium">{t("users.columns.lastLogin")}</th>
@@ -213,30 +215,28 @@ function UsersSection() {
                     <td className="px-4 py-3.5">
                       <Badge tone={u.role === "admin" ? "primary" : "neutral"}>{u.role}</Badge>
                     </td>
-                    {plansOn && (
-                      <td className="px-4 py-3.5">
-                        {u.role === "admin" ? (
-                          <span className="text-text-muted">—</span>
-                        ) : u.plan_requested_at ? (
-                          <div className="max-w-xs space-y-2">
-                            <Badge tone="warning">{t("users.requestedPlus")}</Badge>
-                            {u.plan_request_note && (
-                              <p className="whitespace-pre-wrap text-text-secondary [overflow-wrap:anywhere]">{u.plan_request_note}</p>
-                            )}
-                            <div className="flex gap-2">
-                              <Button disabled={planMutation.isPending} onClick={() => planMutation.mutate({ user: u, plan: "plus" })}>
-                                {t("users.approve")}
-                              </Button>
-                              <Button variant="outline" disabled={planMutation.isPending} onClick={() => planMutation.mutate({ user: u, plan: "free" })}>
-                                {t("users.decline")}
-                              </Button>
-                            </div>
+                    <td className="px-4 py-3.5">
+                      {u.role === "admin" ? (
+                        <span className="text-text-muted">—</span>
+                      ) : u.plan_requested_at ? (
+                        <div className="max-w-xs space-y-2">
+                          <Badge tone="warning">{t("users.requestedPlus")}</Badge>
+                          {u.plan_request_note && (
+                            <p className="whitespace-pre-wrap text-text-secondary [overflow-wrap:anywhere]">{u.plan_request_note}</p>
+                          )}
+                          <div className="flex gap-2">
+                            <Button disabled={planMutation.isPending} onClick={() => planMutation.mutate({ user: u, plan: "plus" })}>
+                              {t("users.approve")}
+                            </Button>
+                            <Button variant="outline" disabled={planMutation.isPending} onClick={() => planMutation.mutate({ user: u, plan: "free" })}>
+                              {t("users.decline")}
+                            </Button>
                           </div>
-                        ) : (
-                          <Badge tone={u.plan === "plus" ? "success" : "neutral"}>{tc(`plan.names.${u.plan}`)}</Badge>
-                        )}
-                      </td>
-                    )}
+                        </div>
+                      ) : (
+                        <Badge tone={u.plan === "plus" ? "success" : "neutral"}>{tc(`plan.names.${u.plan}`)}</Badge>
+                      )}
+                    </td>
                     <td className="px-4 py-3.5 text-text-secondary">{u.vault_count}</td>
                     <td className="px-4 py-3.5 whitespace-nowrap text-text-secondary">{formatBytes(u.storage_used_bytes ?? 0)}</td>
                     <td className="px-4 py-3.5 whitespace-nowrap text-text-secondary">
@@ -270,7 +270,7 @@ function UsersSection() {
                           onClick={() => logoutMutation.mutate(u.id)}
                           loading={logoutMutation.isPending}
                         />
-                        {plansOn && u.role !== "admin" && !u.plan_requested_at && (
+                        {u.role !== "admin" && !u.plan_requested_at && (
                           u.plan === "plus" ? (
                             <ActionButton
                               icon={<ArrowDownCircle className="h-4 w-4" />}
@@ -373,7 +373,6 @@ function InvitesSection() {
   const [sendEmail, setSendEmail] = useState("");
   const [sendLanguage, setSendLanguage] = useState<Language>(locale);
   const [plan, setPlan] = useState<Plan>("free");
-  const plansOn = useAdminConfig().data?.plans_enabled === "true";
 
   const { data: rawInvites, isLoading } = useQuery({
     queryKey: ["admin-invites"],
@@ -382,7 +381,7 @@ function InvitesSection() {
   const invites = rawInvites ?? [];
 
   const createMutation = useMutation({
-    mutationFn: () => api.createInvite(plansOn ? plan : undefined),
+    mutationFn: () => api.createInvite(plan),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-invites"] }),
     onError: (e) => toast({ title: e instanceof APIError ? e.message : t("failed"), variant: "destructive" }),
   });
@@ -415,13 +414,10 @@ function InvitesSection() {
     <section>
       <SectionHeading title={t("invites.title")}>
         <div className="flex flex-wrap items-center gap-2">
-          {plansOn && (
-            <Select aria-label={t("invites.plan")} title={t("invites.plan")} value={plan} onChange={(e) => setPlan(e.target.value as Plan)}>
-              <option value="free">{tc("plan.names.free")}</option>
-              <option value="plus">{tc("plan.names.plus")}</option>
-            </Select>
-          )}
-          <Button className={cn(plansOn && "h-11")} loading={createMutation.isPending} onClick={() => createMutation.mutate()}>{t("invites.generate")}</Button>
+          <Select aria-label={t("invites.plan")} title={t("invites.plan")} value={plan} onChange={(e) => setPlan(e.target.value as Plan)}>
+            {PLANS.map((p) => <option key={p} value={p}>{tc(`plan.names.${p}`)}</option>)}
+          </Select>
+          <Button className="h-11" loading={createMutation.isPending} onClick={() => createMutation.mutate()}>{t("invites.generate")}</Button>
         </div>
       </SectionHeading>
       {isLoading ? (
@@ -439,7 +435,7 @@ function InvitesSection() {
                         {ic.used_at
                           ? t("invites.used", { date: formatDate(ic.used_at) })
                           : t("invites.expires", { date: formatDate(ic.expires_at) })}
-                        {plansOn && ` · ${tc(`plan.names.${ic.plan}`)}`}
+                        {` · ${tc(`plan.names.${ic.plan}`)}`}
                       </p>
                     </div>
                     {!ic.used_at && (
@@ -566,7 +562,7 @@ function ConfigSection() {
       max_file_size_mb: config.max_file_size_mb ?? "100",
       registration_mode: config.registration_mode ?? "invite",
       login_counts_as_checkin: config.login_counts_as_checkin ?? "true",
-      plans_enabled: config.plans_enabled ?? "false",
+      ...Object.fromEntries(PLANS.flatMap((p) => PLAN_LIMITS.map((l) => [`plan_${p}_${l}`, config[`plan_${p}_${l}`] ?? ""]))),
       downtime_grace_threshold_hours: config.downtime_grace_threshold_hours ?? "1",
       cascade_window_default: config.cascade_window_default ?? "14",
       storage_backend: config.storage_backend ?? "local",
@@ -647,15 +643,6 @@ function ConfigSection() {
                   <option value="true">{t("config.loginYesOption")}</option>
                   <option value="false">{t("config.loginNoOption")}</option>
                 </Select>
-                <Select
-                  label={t("config.plans")}
-                  hint={t("config.plansHint")}
-                  value={form.plans_enabled}
-                  onChange={(e) => setForm(f => ({ ...f, plans_enabled: e.target.value }))}
-                >
-                  <option value="false">{t("config.plansOffOption")}</option>
-                  <option value="true">{t("config.plansOnOption")}</option>
-                </Select>
                 <div className="sm:col-span-2">
                   <NumberInput
                     label={t("config.graceHours")}
@@ -674,6 +661,30 @@ function ConfigSection() {
                     suggestions={[7, 14, 21, 30]}
                   />
                 </div>
+              </div>
+
+              <hr className="border-border" />
+              <h3 className="text-base font-bold text-text-primary">{t("config.planLimits.heading")}</h3>
+              <p className="!mt-1 max-w-prose text-sm text-text-secondary">{t("config.planLimits.note")}</p>
+              <div className="grid gap-6 sm:grid-cols-2">
+                {PLANS.map((p) => (
+                  <fieldset key={p} className="space-y-4">
+                    <legend className="mb-3 text-sm font-bold text-text-primary">{tc(`plan.names.${p}`)}</legend>
+                    {PLAN_LIMITS.map((l) => {
+                      const key = `plan_${p}_${l}`;
+                      return (
+                        <NumberInput
+                          key={key}
+                          id={key}
+                          label={t(`config.planLimits.${l}`)}
+                          placeholder={t("config.planLimits.none")}
+                          value={form[key]}
+                          onChange={(e) => setForm(f => ({ ...f, [key]: e.target.value.trim() }))}
+                        />
+                      );
+                    })}
+                  </fieldset>
+                ))}
               </div>
 
               <hr className="border-border" />
@@ -733,9 +744,15 @@ function ConfigSection() {
                 <Detail label={t("config.loginCheckin")}>
                   {(config.login_counts_as_checkin ?? "true") === "false" ? t("config.loginNo") : t("config.loginYes")}
                 </Detail>
-                <Detail label={t("config.plans")}>
-                  {config.plans_enabled === "true" ? t("config.plansOn") : t("config.plansOff")}
-                </Detail>
+                {PLANS.map((p) => (
+                  <Detail key={p} label={tc("plan.title", { name: tc(`plan.names.${p}`) })}>
+                    <ul>
+                      {PLAN_LIMITS.map((l) => (
+                        <li key={l}>{t(`config.planLimits.${l}`)}: {config[`plan_${p}_${l}`] || t("config.planLimits.none")}</li>
+                      ))}
+                    </ul>
+                  </Detail>
+                ))}
                 <Detail label={t("config.graceThreshold")}>
                   {t("config.graceValue", { count: Number(config.downtime_grace_threshold_hours ?? "1") })}
                 </Detail>

@@ -129,12 +129,15 @@
     "noOverrides": "No overrides configured — email is sent using the SMTP credentials set via environment variables (DO_SMTP_HOST, DO_SMTP_PORT, DO_SMTP_USER, etc.).",
     "testSmtpLabel": "Test SMTP — send a test email to",
     "sendTest": "Send test",
-    "plans": "Plan limits",
-    "plansOffOption": "Off — all users can add everything",
-    "plansOnOption": "On — the Free plan has limits",
-    "plansHint": "Admins have no plan limits. New users get the Free plan, if the invite does not give a different one.",
-    "plansOff": "Off",
-    "plansOn": "On"
+    "planLimits": {
+      "heading": "Limits of each plan",
+      "note": "Leave a field empty for no limit. Set a file or storage value to 0 to stop uploads. A lower limit stops only new items: users keep all that they saved. Admins have no plan limits. Users on the Free plan can ask for an upgrade in their settings.",
+      "max_vaults": "Vaults",
+      "max_beneficiaries": "Beneficiaries",
+      "max_file_size_mb": "Size of one file (MB)",
+      "max_storage_mb": "Total storage (MB)",
+      "none": "No limit"
+    }
   },
   "branding": {
     "title": "Branding",

@@ -18,7 +18,7 @@ The first account is always possible, and it becomes the admin. If `DO_ADMIN_EMA
 
 ## Plans
 
-The admin can set limits for users in the admin panel, under **System Configuration**. The setting **Plan limits** is off by default.
+Each user has the Free or the Plus plan. The admin can change the limits of both plans in the admin panel, under **System Configuration**. An empty field means no limit. For a server without limits, clear all fields of the Free plan. The default values are:
 
 | | Free | Plus |
 |---|---|---|
@@ -27,12 +27,10 @@ The admin can set limits for users in the admin panel, under **System Configurat
 | Files | None | 100 MB for each file, 5 GB in total |
 
 - The admin selects a plan for each new invite code. Without an invite code, a new user gets the Free plan.
-- A user on the Free plan can ask for an upgrade. The admins get an email, and approve or decline the request in the user list.
+- A user on the Free plan can ask for an upgrade under **Settings > Account**. The admins get an email, and approve or decline the request in the user list.
 - Admins have no plan limits. The limit for one file from `DO_MAX_FILE_SIZE_MB` or the admin panel applies to all users.
-- Accounts that were made while the limits were off have the Plus plan.
+- Accounts from versions without plans have the Plus plan.
 - A smaller plan stops only new items. The user keeps all vaults, beneficiaries and files, and the delivery still works.
-
-The limits of each plan are in `api/internal/services/plans.go`.
 
 ## Database
 

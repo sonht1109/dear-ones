@@ -270,9 +270,9 @@ const emailTemplatesVI = `
 {{template "top_calm" .}}
   <h1 style="color:#12211A;font-size:24px;font-weight:700;line-height:1.3;margin:0 0 16px;">Bạn đã có gói Plus</h1>
   <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">Chào {{index . "display_name"}},</p>
-  <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">Quản trị viên đã chấp nhận yêu cầu của bạn. Giờ bạn có thể thêm két, thêm người nhận và tải tệp lên.</p>
+  <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">Quản trị viên đã chấp nhận yêu cầu của bạn. Trang cài đặt cho biết gói mới của bạn gồm những gì.</p>
   <div style="margin:28px 0;">
-    <a href="{{index . "vaults_url"}}" style="background:#0F6B43;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:16px;font-weight:600;display:inline-block;">Mở két của tôi</a>
+    <a href="{{index . "settings_url"}}" style="background:#0F6B43;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:16px;font-weight:600;display:inline-block;">Mở cài đặt</a>
   </div>
 {{template "bottom"}}
 {{end}}

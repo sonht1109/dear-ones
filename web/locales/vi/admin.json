@@ -129,12 +129,15 @@
     "noOverrides": "Chưa có cài đặt riêng — email được gửi bằng thông tin SMTP trong các biến môi trường (DO_SMTP_HOST, DO_SMTP_PORT, DO_SMTP_USER, v.v.).",
     "testSmtpLabel": "Kiểm tra SMTP — gửi email thử đến",
     "sendTest": "Gửi thử",
-    "plans": "Giới hạn theo gói",
-    "plansOffOption": "Tắt — mọi người dùng đều thêm được mọi thứ",
-    "plansOnOption": "Bật — gói Miễn phí có giới hạn",
-    "plansHint": "Quản trị viên không bị giới hạn. Người dùng mới nhận gói Miễn phí, nếu mã mời không cho gói khác.",
-    "plansOff": "Tắt",
-    "plansOn": "Bật"
+    "planLimits": {
+      "heading": "Giới hạn của từng gói",
+      "note": "Để trống nếu không muốn giới hạn. Đặt dung lượng tệp hoặc tổng dung lượng bằng 0 để không cho tải tệp lên. Giới hạn thấp hơn chỉ chặn mục mới: người dùng giữ lại mọi thứ đã lưu. Quản trị viên không bị giới hạn. Người dùng gói Miễn phí có thể yêu cầu nâng cấp trong phần cài đặt của họ.",
+      "max_vaults": "Két",
+      "max_beneficiaries": "Người nhận",
+      "max_file_size_mb": "Dung lượng một tệp (MB)",
+      "max_storage_mb": "Tổng dung lượng (MB)",
+      "none": "Không giới hạn"
+    }
   },
   "branding": {
     "title": "Thương hiệu",

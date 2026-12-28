@@ -18,8 +18,8 @@ func (r *VaultRepo) Create(ctx context.Context, v *models.Vault) error {
 	return r.CreateWithinLimit(ctx, v, Unlimited)
 }
 
-func (r *VaultRepo) CreateWithinLimit(ctx context.Context, v *models.Vault, limit int) error {
-	return insertWithinLimit(ctx, r.db, v.UserID, countVaultsByUser, 1, int64(limit), func(db sqlx.ExtContext) error {
+func (r *VaultRepo) CreateWithinLimit(ctx context.Context, v *models.Vault, limit int64) error {
+	return insertWithinLimit(ctx, r.db, v.UserID, countVaultsByUser, 1, limit, func(db sqlx.ExtContext) error {
 		return insertVault(ctx, db, v)
 	})
 }

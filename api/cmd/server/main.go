@@ -66,8 +66,8 @@ func main() {
 	// Remove deleted files from the storage
 	go svcs.Files.RunCleaner(context.Background())
 
-	// Remove expired passkey challenges
-	go svcs.WebAuthn.RunCleaner(context.Background())
+	// Remove expired sessions and passkey challenges
+	go svcs.Auth.RunCleaner(context.Background())
 
 	// Build HTTP server
 	addr := fmt.Sprintf(":%s", cfg.Port)

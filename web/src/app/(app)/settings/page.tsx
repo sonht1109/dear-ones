@@ -585,7 +585,9 @@ function PlanRow() {
           <li>
             {max_file_size_mb === 0
               ? t("noFiles")
-              : t("files", { size: toSize(max_file_size_mb), total: toSize(max_storage_mb), used: formatBytes(plan.storage_used_bytes) })}
+              : max_storage_mb < 0
+                ? t("filesOnlySize", { size: toSize(max_file_size_mb), used: formatBytes(plan.storage_used_bytes) })
+                : t("files", { size: toSize(max_file_size_mb), total: toSize(max_storage_mb), used: formatBytes(plan.storage_used_bytes) })}
           </li>
         </ul>
       }

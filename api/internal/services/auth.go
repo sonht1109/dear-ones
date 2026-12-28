@@ -148,12 +148,7 @@ func (s *AuthService) Register(ctx context.Context, input RegisterInput) (*Token
 		return nil, apierr.ErrInternal
 	}
 
-	role := "user"
-	plan, err := defaultPlan(ctx, s.repos)
-	if err != nil {
-		log.Printf("register: default plan error: %v", err)
-		return nil, apierr.ErrInternal
-	}
+	role, plan := "user", planFree
 	if firstUser {
 		role, plan = "admin", planPlus
 	} else if invite != nil {
@@ -885,6 +880,32 @@ func (s *AuthService) IssueAccessToken(userID, role string) (string, error) {
 }
 
 // --- helpers ---
+
+const loginCleanInterval = time.Hour
+
+// RunCleaner removes expired sessions, and passkey challenges that nobody finished.
+func (s *AuthService) RunCleaner(ctx context.Context) {
+	ticker := time.NewTicker(loginCleanInterval)
+	defer ticker.Stop()
+	for {
+		s.clean(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// clean only logs an error, because the next run tries again.
+func (s *AuthService) clean(ctx context.Context) {
+	if err := s.repos.Sessions.DeleteExpired(ctx); err != nil {
+		log.Printf("login cleaner: sessions: %v", err)
+	}
+	if err := s.repos.Passkeys.PruneExpiredChallenges(ctx); err != nil {
+		log.Printf("login cleaner: passkey challenges: %v", err)
+	}
+}
 
 func (s *AuthService) issueTokenPair(ctx context.Context, user *models.User, ip, ua string) (*TokenPair, error) {
 	accessToken, err := s.IssueAccessToken(user.ID, user.Role)

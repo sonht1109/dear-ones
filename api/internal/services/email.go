@@ -431,9 +431,9 @@ const emailTemplates = `
 {{template "top_calm" .}}
   <h1 style="color:#12211A;font-size:24px;font-weight:700;line-height:1.3;margin:0 0 16px;">You now have the Plus plan</h1>
   <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">Hi {{index . "display_name"}},</p>
-  <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">An admin approved your request. You can now add more vaults, more beneficiaries, and files.</p>
+  <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">An admin approved your request. Settings shows what your new plan includes.</p>
   <div style="margin:28px 0;">
-    <a href="{{index . "vaults_url"}}" style="background:#0F6B43;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:16px;font-weight:600;display:inline-block;">Open my vaults</a>
+    <a href="{{index . "settings_url"}}" style="background:#0F6B43;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:16px;font-weight:600;display:inline-block;">Open my settings</a>
   </div>
 {{template "bottom"}}
 {{end}}

@@ -34,9 +34,9 @@ func (r *BeneficiaryRepo) Create(ctx context.Context, b *models.Beneficiary) err
 	return r.CreateWithinLimit(ctx, b, Unlimited)
 }
 
-func (r *BeneficiaryRepo) CreateWithinLimit(ctx context.Context, b *models.Beneficiary, limit int) error {
+func (r *BeneficiaryRepo) CreateWithinLimit(ctx context.Context, b *models.Beneficiary, limit int64) error {
 	const count = `SELECT COUNT(*) FROM beneficiaries WHERE user_id = $1`
-	return insertWithinLimit(ctx, r.db, b.UserID, count, 1, int64(limit), func(db sqlx.ExtContext) error {
+	return insertWithinLimit(ctx, r.db, b.UserID, count, 1, limit, func(db sqlx.ExtContext) error {
 		return insertBeneficiary(ctx, db, b)
 	})
 }

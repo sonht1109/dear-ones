@@ -225,14 +225,9 @@ func (s *AdminService) SendInviteEmail(ctx context.Context, id, toEmail, lang st
 	})
 }
 
-// CreateInvite uses the default plan if plan is empty.
+// CreateInvite uses the Free plan if plan is empty.
 func (s *AdminService) CreateInvite(ctx context.Context, createdBy, plan string) (*models.InviteCode, error) {
-	if plan == "" {
-		var err error
-		if plan, err = defaultPlan(ctx, s.repos); err != nil {
-			return nil, apierr.ErrInternal
-		}
-	}
+	plan = orDefault(plan, planFree)
 	if err := validPlan(plan); err != nil {
 		return nil, err
 	}
@@ -278,7 +273,6 @@ var allowedConfigKeys = map[string]bool{
 	"smtp_from_override":             true,
 	"smtp_tls_override":              true,
 	"login_counts_as_checkin":        true,
-	"plans_enabled":                  true,
 }
 
 func (s *AdminService) GetConfig(ctx context.Context) (map[string]string, error) {
@@ -292,6 +286,7 @@ func (s *AdminService) GetConfig(ctx context.Context) (map[string]string, error)
 	}
 	// Show the values that the server uses. If not, the admin saves wrong defaults with the form.
 	values["max_file_size_mb"] = strconv.FormatInt(maxFileSizeMB(ctx, s.repos, s.cfg), 10)
+	addDefaultPlanLimits(values)
 	values["storage_backend"] = storageBackendName(ctx, s.repos, s.cfg)
 	values["s3_endpoint"] = getConfigVal(ctx, s.repos, "s3_endpoint", s.cfg.S3Endpoint)
 	values["s3_bucket"] = getConfigVal(ctx, s.repos, "s3_bucket", s.cfg.S3Bucket)
@@ -337,9 +332,23 @@ func (s *AdminService) SubmitAccessRequest(ctx context.Context, name, email, mes
 	return nil
 }
 
-func (s *AdminService) SetConfig(ctx context.Context, key, value string) error {
+// CheckConfig reports an error if SetConfig would not accept the value.
+func (s *AdminService) CheckConfig(key, value string) error {
+	if isPlanLimitKey(key) {
+		if _, err := parsePlanLimit(value); err != nil {
+			return apierr.New(http.StatusBadRequest, "invalid_value", fmt.Sprintf("Plan limit: %v", err))
+		}
+		return nil
+	}
 	if !allowedConfigKeys[key] {
 		return apierr.New(http.StatusBadRequest, "unknown_key", fmt.Sprintf("Unknown configuration key: %s", key))
+	}
+	return nil
+}
+
+func (s *AdminService) SetConfig(ctx context.Context, key, value string) error {
+	if err := s.CheckConfig(key, value); err != nil {
+		return err
 	}
 	if value != "" && slices.Contains(secretConfigKeys, key) {
 		sealed, err := secrets.Seal(s.cfg.EncryptionPepper, key, value)
