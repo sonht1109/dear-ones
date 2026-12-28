@@ -1,3 +1,5 @@
+<img src="web/public/logo.svg" alt="Dear Ones logo" width="96" height="96">
+
 # Dear Ones
 
 **Your final message, safely delivered.**
