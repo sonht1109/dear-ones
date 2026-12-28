@@ -763,14 +763,10 @@ class APIClient {
     return this.request(`/admin/audit-log?${q}`);
   }
 
-  async getEmailQueue(status?: string, limit = 50, offset = 0) {
+  async getEmailHistory({ status, limit, offset }: { status?: string; limit: number; offset: number }) {
     const q = new URLSearchParams({ limit: String(limit), offset: String(offset) });
     if (status) q.set("status", status);
-    return this.request(`/admin/email-queue?${q}`);
-  }
-
-  async retryEmail(emailID: string) {
-    return this.request(`/admin/email-queue/${emailID}/retry`, { method: "POST" });
+    return this.request(`/admin/email-history?${q}`);
   }
 
   async listInvites() {

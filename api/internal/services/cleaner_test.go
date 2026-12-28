@@ -9,7 +9,7 @@ import (
 	"github.com/sonht1109/dear-ones/api/internal/models"
 )
 
-func TestLoginCleanerRemovesOnlyExpiredRows(t *testing.T) {
+func TestCleanerRemovesOnlyExpiredRows(t *testing.T) {
 	ctx := context.Background()
 	repos := newTestRepos(t)
 	s := &AuthService{repos: repos}
@@ -34,7 +34,17 @@ func TestLoginCleanerRemovesOnlyExpiredRows(t *testing.T) {
 	execTestSQL(t, "UPDATE webauthn_challenges SET expires_at = NOW() - INTERVAL '1 minute' WHERE id = $1", oldChallenge)
 	oldSession, session := newSession(-time.Minute), newSession(time.Hour)
 
+	recipient := uuid.New().String() + "@example.com"
+	for _, template := range []string{"old", "new"} {
+		must(repos.EmailHistory.Create(ctx, &models.EmailHistoryEntry{ToEmail: recipient, TemplateName: template, Status: "sent"}))
+	}
+	execTestSQL(t, "UPDATE email_history SET created_at = NOW() - INTERVAL '91 days' WHERE to_email = $1 AND template_name = 'old'", recipient)
+
 	s.clean(ctx)
+
+	if got := emailHistoryOf(t, repos, recipient); len(got) != 1 || got[0].TemplateName != "new" {
+		t.Errorf("email history after the cleaner = %+v, want only the new email", got)
+	}
 
 	// The server ignores expired rows, so make them valid again to see if they still exist.
 	execTestSQL(t, "UPDATE webauthn_challenges SET expires_at = NOW() + INTERVAL '1 hour' WHERE user_id = $1", user)

@@ -101,6 +101,8 @@ The `DO_SMTP_*` values set the mail server. The admin can also set a mail server
 
 The admin panel never shows a saved password. Leave the field blank to keep it.
 
+**Email History** in the admin panel shows each email of the last 90 days: the recipient, the type, the time, and the error if it failed. It does not save the text of the emails, because they can have secret links. "Sent" means that the mail server accepted the email.
+
 ## Languages
 
 The app and the emails are in English and Vietnamese. There is nothing to set in `.env`.

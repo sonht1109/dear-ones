@@ -148,23 +148,18 @@
     "appName": "App name",
     "defaultValue": "{value} (default)"
   },
-  "queue": {
-    "title": "Email Queue",
-    "retryToast": "Email queued for retry",
-    "filter": {
-      "all": "All",
-      "pending": "Pending",
-      "sent": "Sent",
-      "failed": "Failed"
-    },
+  "emails": {
+    "title": "Email History",
+    "description": "Emails of the last 90 days. “Sent” means that the mail server accepted the email.",
+    "all": "All",
+    "sent": "Sent",
+    "failed": "Failed",
     "empty": "No emails found.",
     "columns": {
       "to": "To",
-      "template": "Template",
-      "attempts": "Attempts",
-      "sent": "Sent"
-    },
-    "retry": "Retry"
+      "type": "Type",
+      "time": "Time"
+    }
   },
   "audit": {
     "title": "Audit Log",

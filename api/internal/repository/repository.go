@@ -12,7 +12,7 @@ type Repos struct {
 	Switch        *SwitchRepo
 	AuditLog      *AuditLogRepo
 	InviteCodes   *InviteCodeRepo
-	EmailQueue    *EmailQueueRepo
+	EmailHistory  *EmailHistoryRepo
 	Files         *FileRepo
 	SystemConfig  *SystemConfigRepo
 	Passkeys      *PasskeyRepo
@@ -28,7 +28,7 @@ func New(db *sqlx.DB) *Repos {
 		Switch:        &SwitchRepo{db: db},
 		AuditLog:      &AuditLogRepo{db: db},
 		InviteCodes:   &InviteCodeRepo{db: db},
-		EmailQueue:    NewEmailQueueRepo(db),
+		EmailHistory:  NewEmailHistoryRepo(db),
 		Files:         &FileRepo{db: db},
 		SystemConfig:  &SystemConfigRepo{db: db},
 		Passkeys:      &PasskeyRepo{db: db},

@@ -172,30 +172,10 @@ func (s *AdminService) ListAuditLog(ctx context.Context, userID, eventType strin
 	return s.repos.AuditLog.ListFiltered(ctx, userID, eventType, limit, offset)
 }
 
-// ─── Email Queue ──────────────────────────────────────────────────────────────
+// ─── Email History ────────────────────────────────────────────────────────────
 
-func (s *AdminService) ListEmailQueue(ctx context.Context, status string, limit, offset int) ([]*models.EmailQueueEntry, int, error) {
-	return s.repos.EmailQueue.List(ctx, status, limit, offset)
-}
-
-func (s *AdminService) RetryEmail(ctx context.Context, emailID string) error {
-	e, err := s.repos.EmailQueue.GetByID(ctx, emailID)
-	if err != nil || e == nil {
-		return apierr.ErrNotFound
-	}
-	if err := s.repos.EmailQueue.ResetForRetry(ctx, emailID); err != nil {
-		return apierr.ErrInternal
-	}
-	// Re-send asynchronously
-	go func() {
-		ctx2 := context.Background()
-		if sendErr := s.email.Send(e.ToEmail, defaultLanguage, e.TemplateName, nil); sendErr != nil {
-			s.repos.EmailQueue.UpdateStatus(ctx2, emailID, "failed", sendErr.Error()) //nolint:errcheck
-		} else {
-			s.repos.EmailQueue.UpdateStatus(ctx2, emailID, "sent", "") //nolint:errcheck
-		}
-	}()
-	return nil
+func (s *AdminService) ListEmailHistory(ctx context.Context, status string, limit, offset int) ([]*models.EmailHistoryEntry, int, error) {
+	return s.repos.EmailHistory.List(ctx, status, limit, offset)
 }
 
 // ─── Invites ──────────────────────────────────────────────────────────────────

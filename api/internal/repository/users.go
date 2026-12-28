@@ -80,7 +80,10 @@ func (r *UserRepo) Delete(ctx context.Context, id string) error {
 	// These tables keep their rows when a user is deleted, but the rows have personal data.
 	for _, query := range []string{
 		`DELETE FROM audit_log WHERE user_id = $1`,
-		`DELETE FROM email_queue WHERE user_id = $1`,
+		`DELETE FROM email_history WHERE LOWER(to_email) IN (
+			SELECT LOWER(email) FROM users WHERE id = $1
+			UNION SELECT LOWER(email) FROM beneficiaries WHERE user_id = $1
+			UNION SELECT LOWER(email) FROM trusted_contacts WHERE user_id = $1)`,
 		`DELETE FROM users WHERE id = $1`,
 	} {
 		if _, err := tx.ExecContext(ctx, query, id); err != nil {

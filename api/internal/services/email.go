@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/sonht1109/dear-ones/api/internal/config"
+	"github.com/sonht1109/dear-ones/api/internal/models"
 	"github.com/sonht1109/dear-ones/api/internal/repository"
 	mail "github.com/wneessen/go-mail"
 )
@@ -75,8 +76,29 @@ func (s *EmailService) smtpSettings(ctx context.Context) smtpSettings {
 	return panel
 }
 
-// Send sends an email synchronously. Returns an error if sending fails.
+// Send sends an email synchronously, and saves the result in the email history.
 func (s *EmailService) Send(toEmail, lang, templateName string, data map[string]string) error {
+	err := s.send(toEmail, lang, templateName, data)
+	s.saveResult(toEmail, templateName, err)
+	return err
+}
+
+// saveResult only logs an error. If it returned the error, the caller would send the same email again.
+func (s *EmailService) saveResult(toEmail, templateName string, sendErr error) {
+	entry := &models.EmailHistoryEntry{ToEmail: toEmail, TemplateName: templateName, Status: "sent"}
+	if sendErr != nil {
+		entry.Status = "failed"
+		text := []rune(strings.ToValidUTF8(sendErr.Error(), ""))
+		entry.ErrorMessage = string(text[:min(len(text), 500)])
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.repos.EmailHistory.Create(ctx, entry); err != nil {
+		log.Printf("email history: could not save %s: %v", templateName, err)
+	}
+}
+
+func (s *EmailService) send(toEmail, lang, templateName string, data map[string]string) error {
 	lang = languageOr(lang)
 	subject, body, err := s.render(lang, templateName, data)
 	if err != nil && lang != defaultLanguage {

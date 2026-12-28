@@ -2,8 +2,6 @@ package repository
 
 import (
 	"context"
-	"database/sql"
-	"time"
 
 	"github.com/jmoiron/sqlx"
 	"github.com/sonht1109/dear-ones/api/internal/models"
@@ -106,71 +104,35 @@ func (r *InviteCodeRepo) List(ctx context.Context) ([]*models.InviteCode, error)
 	return codes, err
 }
 
-// EmailQueueRepo provides access to the email_queue table.
-type EmailQueueRepo struct {
+// EmailHistoryRepo provides access to the email_history table.
+type EmailHistoryRepo struct {
 	db *sqlx.DB
 }
 
-func NewEmailQueueRepo(db *sqlx.DB) *EmailQueueRepo {
-	return &EmailQueueRepo{db: db}
+func NewEmailHistoryRepo(db *sqlx.DB) *EmailHistoryRepo {
+	return &EmailHistoryRepo{db: db}
 }
 
-func (r *EmailQueueRepo) List(ctx context.Context, status string, limit, offset int) ([]*models.EmailQueueEntry, int, error) {
-	entries := make([]*models.EmailQueueEntry, 0)
-	var total int
-	var err error
+func (r *EmailHistoryRepo) Create(ctx context.Context, e *models.EmailHistoryEntry) error {
+	_, err := r.db.NamedExecContext(ctx, `
+		INSERT INTO email_history (to_email, template_name, status, error_message)
+		VALUES (:to_email, :template_name, :status, :error_message)`, e)
+	return err
+}
 
-	if status != "" {
-		err = r.db.SelectContext(ctx, &entries,
-			`SELECT * FROM email_queue WHERE status = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
-			status, limit, offset)
-		if err == nil {
-			r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM email_queue WHERE status = $1`, status) //nolint:errcheck
-		}
-	} else {
-		err = r.db.SelectContext(ctx, &entries,
-			`SELECT * FROM email_queue ORDER BY created_at DESC LIMIT $1 OFFSET $2`, limit, offset)
-		if err == nil {
-			r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM email_queue`) //nolint:errcheck
-		}
+// List returns the newest entries first. An empty status means all.
+func (r *EmailHistoryRepo) List(ctx context.Context, status string, limit, offset int) ([]*models.EmailHistoryEntry, int, error) {
+	const where = ` FROM email_history WHERE ($1 = '' OR status = $1)`
+	var total int
+	if err := r.db.GetContext(ctx, &total, `SELECT COUNT(*)`+where, status); err != nil {
+		return nil, 0, err
 	}
+	entries := make([]*models.EmailHistoryEntry, 0)
+	err := r.db.SelectContext(ctx, &entries, `SELECT *`+where+` ORDER BY created_at DESC, id LIMIT $2 OFFSET $3`, status, limit, offset)
 	return entries, total, err
 }
 
-func (r *EmailQueueRepo) GetByID(ctx context.Context, id string) (*models.EmailQueueEntry, error) {
-	var e models.EmailQueueEntry
-	err := r.db.GetContext(ctx, &e, `SELECT * FROM email_queue WHERE id = $1`, id)
-	if err == sql.ErrNoRows {
-		return nil, nil
-	}
-	return &e, err
-}
-
-func (r *EmailQueueRepo) UpdateStatus(ctx context.Context, id, status, errMsg string) error {
-	now := time.Now()
-	if status == "sent" {
-		_, err := r.db.ExecContext(ctx, `
-			UPDATE email_queue
-			SET status = $1, sent_at = $2, last_attempt_at = $2, attempts = attempts + 1, error_message = NULL
-			WHERE id = $3`, status, now, id)
-		return err
-	}
-	_, err := r.db.ExecContext(ctx, `
-		UPDATE email_queue
-		SET status = $1, error_message = $2, last_attempt_at = $3, attempts = attempts + 1
-		WHERE id = $4`, status, errMsg, now, id)
-	return err
-}
-
-func (r *EmailQueueRepo) Create(ctx context.Context, e *models.EmailQueueEntry) error {
-	_, err := r.db.NamedExecContext(ctx, `
-		INSERT INTO email_queue (id, user_id, to_email, subject, template_name, template_data)
-		VALUES (:id, :user_id, :to_email, :subject, :template_name, :template_data)`, e)
-	return err
-}
-
-func (r *EmailQueueRepo) ResetForRetry(ctx context.Context, id string) error {
-	_, err := r.db.ExecContext(ctx, `
-		UPDATE email_queue SET status = 'pending', error_message = NULL WHERE id = $1`, id)
+func (r *EmailHistoryRepo) DeleteOld(ctx context.Context) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM email_history WHERE created_at < NOW() - INTERVAL '90 days'`)
 	return err
 }

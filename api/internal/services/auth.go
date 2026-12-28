@@ -881,11 +881,11 @@ func (s *AuthService) IssueAccessToken(userID, role string) (string, error) {
 
 // --- helpers ---
 
-const loginCleanInterval = time.Hour
+const cleanInterval = time.Hour
 
-// RunCleaner removes expired sessions, and passkey challenges that nobody finished.
+// RunCleaner removes expired sessions, passkey challenges that nobody finished, and old email history.
 func (s *AuthService) RunCleaner(ctx context.Context) {
-	ticker := time.NewTicker(loginCleanInterval)
+	ticker := time.NewTicker(cleanInterval)
 	defer ticker.Stop()
 	for {
 		s.clean(ctx)
@@ -900,10 +900,13 @@ func (s *AuthService) RunCleaner(ctx context.Context) {
 // clean only logs an error, because the next run tries again.
 func (s *AuthService) clean(ctx context.Context) {
 	if err := s.repos.Sessions.DeleteExpired(ctx); err != nil {
-		log.Printf("login cleaner: sessions: %v", err)
+		log.Printf("cleaner: sessions: %v", err)
 	}
 	if err := s.repos.Passkeys.PruneExpiredChallenges(ctx); err != nil {
-		log.Printf("login cleaner: passkey challenges: %v", err)
+		log.Printf("cleaner: passkey challenges: %v", err)
+	}
+	if err := s.repos.EmailHistory.DeleteOld(ctx); err != nil {
+		log.Printf("cleaner: email history: %v", err)
 	}
 }
 

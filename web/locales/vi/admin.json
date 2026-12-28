@@ -148,23 +148,18 @@
     "appName": "Tên ứng dụng",
     "defaultValue": "{value} (mặc định)"
   },
-  "queue": {
-    "title": "Hàng đợi email",
-    "retryToast": "Email đã được xếp hàng để gửi lại",
-    "filter": {
-      "all": "Tất cả",
-      "pending": "Đang chờ",
-      "sent": "Đã gửi",
-      "failed": "Gửi lỗi"
-    },
+  "emails": {
+    "title": "Lịch sử email",
+    "description": "Các email trong 90 ngày qua. “Đã gửi” nghĩa là máy chủ thư đã nhận email.",
+    "all": "Tất cả",
+    "sent": "Đã gửi",
+    "failed": "Gửi lỗi",
     "empty": "Không tìm thấy email nào.",
     "columns": {
       "to": "Người nhận",
-      "template": "Mẫu",
-      "attempts": "Số lần thử",
-      "sent": "Ngày gửi"
-    },
-    "retry": "Gửi lại"
+      "type": "Loại",
+      "time": "Thời gian"
+    }
   },
   "audit": {
     "title": "Nhật ký hoạt động",

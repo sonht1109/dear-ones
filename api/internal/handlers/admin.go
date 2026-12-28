@@ -217,12 +217,12 @@ func (h *AdminHandler) TestStorage(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-func (h *AdminHandler) EmailQueue(w http.ResponseWriter, r *http.Request) {
+func (h *AdminHandler) EmailHistory(w http.ResponseWriter, r *http.Request) {
 	status := r.URL.Query().Get("status")
 	limit := queryInt(r, "limit", 50)
 	offset := queryInt(r, "offset", 0)
 
-	entries, total, err := h.svc.ListEmailQueue(r.Context(), status, limit, offset)
+	entries, total, err := h.svc.ListEmailHistory(r.Context(), status, limit, offset)
 	if err != nil {
 		respond.Error(w, err)
 		return
@@ -231,15 +231,6 @@ func (h *AdminHandler) EmailQueue(w http.ResponseWriter, r *http.Request) {
 		"entries": entries,
 		"total":   total,
 	})
-}
-
-func (h *AdminHandler) RetryEmail(w http.ResponseWriter, r *http.Request) {
-	emailID := chi.URLParam(r, "emailID")
-	if err := h.svc.RetryEmail(r.Context(), emailID); err != nil {
-		respond.Error(w, err)
-		return
-	}
-	respond.JSON(w, http.StatusOK, map[string]string{"status": "queued"})
 }
 
 func (h *AdminHandler) ListInvites(w http.ResponseWriter, r *http.Request) {

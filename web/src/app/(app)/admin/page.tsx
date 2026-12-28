@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownCircle, ArrowUpCircle, Ban, Check, CheckCircle2, Copy, Download, Loader2, LogOut, Mail, RefreshCw, ShieldMinus, ShieldPlus, Trash2 } from "lucide-react";
+import { ArrowDownCircle, ArrowUpCircle, Ban, Check, CheckCircle2, Copy, Download, Loader2, LogOut, Mail, ShieldMinus, ShieldPlus, Trash2 } from "lucide-react";
 import { api, APIError } from "@/lib/api";
 import { applyAccentColor } from "@/lib/branding";
 import { Button } from "@/components/ui/button";
@@ -43,7 +43,7 @@ export default function AdminPage() {
       <ConfigSection />
       <InvitesSection />
       <BrandingSection />
-      <EmailQueueSection />
+      <EmailHistorySection />
       <AuditLogSection />
     </div>
   );
@@ -903,61 +903,53 @@ function BrandingSection() {
   );
 }
 
-// ── Email Queue ───────────────────────────────────────────────────────────
+// ── Email History ─────────────────────────────────────────────────────────
 
-type EmailQueueEntry = {
+type EmailHistoryEntry = {
   id: string;
   to_email: string;
-  subject: string;
   template_name: string;
-  status: string;
-  attempts: number;
-  error_message: string | null;
+  status: "sent" | "failed";
+  error_message: string;
   created_at: string;
 };
 
-function EmailQueueSection() {
+function EmailHistorySection() {
   const t = useTranslations("admin");
-  const { formatDate } = useFormat();
-  const queryClient = useQueryClient();
-  const [statusFilter, setStatusFilter] = useState("");
+  const { formatDateTime } = useFormat();
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(0);
+  const limit = 30;
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["admin-email-queue", statusFilter],
-    queryFn: () => api.getEmailQueue(statusFilter || undefined) as Promise<{ entries: EmailQueueEntry[]; total: number }>,
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["admin-email-history", status, page],
+    queryFn: () => api.getEmailHistory({ status: status || undefined, limit, offset: page * limit }) as Promise<{ entries: EmailHistoryEntry[]; total: number }>,
   });
 
   const entries = data?.entries ?? [];
-
-  const retryMutation = useMutation({
-    mutationFn: (id: string) => api.retryEmail(id),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["admin-email-queue"] }); toast({ title: t("queue.retryToast"), variant: "success" }); },
-    onError: (e) => toast({ title: e instanceof APIError ? e.message : t("failed"), variant: "destructive" }),
-  });
+  const total = data?.total ?? 0;
 
   return (
     <section>
-      <SectionHeading title={t("queue.title")}>
-        <Select aria-label={t("columns.status")} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-          <option value="">{t("queue.filter.all")}</option>
-          <option value="pending">{t("queue.filter.pending")}</option>
-          <option value="sent">{t("queue.filter.sent")}</option>
-          <option value="failed">{t("queue.filter.failed")}</option>
+      <SectionHeading title={t("emails.title")}>
+        <Select aria-label={t("columns.status")} value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }}>
+          <option value="">{t("emails.all")}</option>
+          <option value="sent">{t("emails.sent")}</option>
+          <option value="failed">{t("emails.failed")}</option>
         </Select>
       </SectionHeading>
+      <p className="mb-3 text-sm text-text-secondary">{t("emails.description")}</p>
       <TableFrame>
           {isLoading ? <div className="skeleton m-4 h-32 rounded-lg" /> : entries.length === 0 ? (
-            <p className="px-5 py-6 text-sm text-text-secondary">{t("queue.empty")}</p>
+            <p className="px-5 py-6 text-sm text-text-secondary">{isError ? t("failed") : t("emails.empty")}</p>
           ) : (
             <table className="w-full min-w-[44rem] text-sm">
               <thead>
                 <tr className="border-b border-border text-text-muted">
-                  <th className="px-4 py-3.5 text-left font-medium">{t("queue.columns.to")}</th>
-                  <th className="px-4 py-3.5 text-left font-medium">{t("queue.columns.template")}</th>
+                  <th className="px-4 py-3.5 text-left font-medium">{t("emails.columns.to")}</th>
+                  <th className="px-4 py-3.5 text-left font-medium">{t("emails.columns.type")}</th>
                   <th className="px-4 py-3.5 text-left font-medium">{t("columns.status")}</th>
-                  <th className="px-4 py-3.5 text-left font-medium">{t("queue.columns.attempts")}</th>
-                  <th className="px-4 py-3.5 text-left font-medium">{t("queue.columns.sent")}</th>
-                  <th className="px-4 py-3.5 text-right font-medium">{t("columns.actions")}</th>
+                  <th className="px-4 py-3.5 text-left font-medium">{t("emails.columns.time")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -966,26 +958,17 @@ function EmailQueueSection() {
                     <td className="px-4 py-3.5 text-text-primary">{e.to_email}</td>
                     <td className="px-4 py-3.5 font-mono text-text-secondary">{e.template_name}</td>
                     <td className="px-4 py-3.5">
-                      <StatusBadge status={e.status} />
+                      <Badge tone={e.status === "sent" ? "success" : "danger"}>{t(`emails.${e.status}`)}</Badge>
+                      {e.error_message && <p className="mt-1.5 max-w-xs break-words text-text-secondary">{e.error_message}</p>}
                     </td>
-                    <td className="px-4 py-3.5 text-text-secondary">{e.attempts}</td>
-                    <td className="px-4 py-3.5 whitespace-nowrap text-text-muted">{formatDate(e.created_at)}</td>
-                    <td className="px-4 py-3.5 text-right">
-                      {e.status === "failed" && (
-                        <ActionButton
-                          icon={<RefreshCw className="h-4 w-4" />}
-                          label={t("queue.retry")}
-                          onClick={() => retryMutation.mutate(e.id)}
-                          loading={retryMutation.isPending}
-                        />
-                      )}
-                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap text-text-muted">{formatDateTime(e.created_at)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
       </TableFrame>
+      <Pager page={page} limit={limit} total={total} onChange={setPage} />
     </section>
   );
 }
@@ -1076,15 +1059,7 @@ function AuditLogSection() {
             </table>
           )}
       </TableFrame>
-      {total > limit && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-text-secondary">
-          <span>{t("showing", { from: page * limit + 1, to: Math.min((page + 1) * limit, total), total })}</span>
-          <div className="flex gap-2">
-            <Button variant="outline" disabled={page === 0} onClick={() => setPage(p => p - 1)}>{t("previous")}</Button>
-            <Button variant="outline" disabled={(page + 1) * limit >= total} onClick={() => setPage(p => p + 1)}>{t("next")}</Button>
-          </div>
-        </div>
-      )}
+      <Pager page={page} limit={limit} total={total} onChange={setPage} />
     </section>
   );
 }
@@ -1095,8 +1070,18 @@ function TableFrame({ children }: { children: React.ReactNode }) {
   return <div className="overflow-x-auto rounded-lg border border-border bg-surface">{children}</div>;
 }
 
-function StatusBadge({ status }: { status: string }) {
-  return <Badge tone={status === "sent" ? "success" : status === "failed" ? "danger" : "warning"}>{status}</Badge>;
+function Pager({ page, limit, total, onChange }: { page: number; limit: number; total: number; onChange: (page: number) => void }) {
+  const t = useTranslations("admin");
+  if (total <= limit) return null;
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-text-secondary">
+      <span>{t("showing", { from: page * limit + 1, to: Math.min((page + 1) * limit, total), total })}</span>
+      <div className="flex gap-2">
+        <Button variant="outline" disabled={page === 0} onClick={() => onChange(page - 1)}>{t("previous")}</Button>
+        <Button variant="outline" disabled={(page + 1) * limit >= total} onClick={() => onChange(page + 1)}>{t("next")}</Button>
+      </div>
+    </div>
+  );
 }
 
 function ActionButton({

@@ -2,13 +2,18 @@ package services
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/sonht1109/dear-ones/api/internal/config"
+	"github.com/sonht1109/dear-ones/api/internal/models"
+	"github.com/sonht1109/dear-ones/api/internal/repository"
 	"github.com/wneessen/go-mail"
 )
 
@@ -62,6 +67,48 @@ func TestEmailWithSpecialCharactersInNames(t *testing.T) {
 	}
 	if headers, _, _ := strings.Cut(got, "\r\n\r\n"); strings.Contains(headers, "\nBcc:") {
 		t.Fatalf("a name must not add a header:\n%s", got)
+	}
+}
+
+func emailHistoryOf(t *testing.T, repos *repository.Repos, recipient string) []*models.EmailHistoryEntry {
+	t.Helper()
+	all, _, err := repos.EmailHistory.List(context.Background(), "", 1000, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return slices.DeleteFunc(all, func(e *models.EmailHistoryEntry) bool { return e.ToEmail != recipient })
+}
+
+func TestEmailHistory(t *testing.T) {
+	ctx := context.Background()
+	repos := newTestRepos(t)
+	owner := createTestUser(t, repos)
+	recipient := uuid.New().String() + "@example.com"
+	if err := repos.Beneficiaries.Create(ctx, &models.Beneficiary{ID: uuid.New().String(), UserID: owner, Name: "Bo", Email: recipient, VerificationMethod: "both", Language: "en"}); err != nil {
+		t.Fatal(err)
+	}
+	s := NewEmailService(&config.Config{SMTPFrom: "from@example.com"}, repos)
+	for _, sendErr := range []error{nil, errors.New("mailbox full")} {
+		s.transport = func(smtpSettings, *mail.Msg) error { return sendErr }
+		if err := s.Send(recipient, defaultLanguage, "beneficiary_delivery", nil); !errors.Is(err, sendErr) {
+			t.Fatalf("Send returned %v, want %v", err, sendErr)
+		}
+	}
+
+	got := emailHistoryOf(t, repos, recipient)
+	if len(got) != 2 || got[0].Status != "failed" || got[0].ErrorMessage != "mailbox full" || got[1].Status != "sent" || got[1].ErrorMessage != "" {
+		t.Fatalf("history = %+v, want one failed and one sent email", got)
+	}
+	if failed, _, err := repos.EmailHistory.List(ctx, "failed", 1000, 0); err != nil || slices.ContainsFunc(failed, func(e *models.EmailHistoryEntry) bool { return e.Status != "failed" }) {
+		t.Fatalf("the filter must return only failed emails (%v)", err)
+	}
+
+	// The addresses are personal data, so they must go away with the account.
+	if err := repos.Users.Delete(ctx, owner); err != nil {
+		t.Fatal(err)
+	}
+	if got := emailHistoryOf(t, repos, recipient); len(got) != 0 {
+		t.Fatalf("%d entries stay after the owner is deleted", len(got))
 	}
 }
 
