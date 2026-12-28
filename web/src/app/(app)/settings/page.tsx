@@ -525,7 +525,8 @@ function AccountSection() {
 
   const mutation = useMutation({
     mutationFn: (data: { display_name: string }) => api.updateMe(data),
-    onSuccess: () => {
+    onSuccess: (updated) => {
+      useAuthStore.setState({ user: updated });
       toast({ title: t("account.nameUpdated"), variant: "success" });
       setEditingName(false);
     },
