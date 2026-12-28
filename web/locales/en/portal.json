@@ -53,7 +53,7 @@
     "encrypted": "End-to-end encrypted. Only someone with the access key can read the contents — not even our servers.",
     "hintTitle": "Hint from the vault owner",
     "keyPlaceholder": "Enter the key you were given",
-    "keyHint": "Capital and small letters both work. Keep the spaces between the words.",
+    "keyHint": "Capital and small letters count as the same.",
     "unlock": "Unlock vault",
     "noKey": "If you don't have an access key, the person who set up this vault should have shared it with you privately.",
     "message": "A message left for you",
