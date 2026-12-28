@@ -5,7 +5,7 @@ import (
 	"database/sql"
 
 	"github.com/jmoiron/sqlx"
-	"github.com/ps-vault/ps-vault/internal/models"
+	"github.com/sonht1109/dear-ones/api/internal/models"
 )
 
 type VaultRepo struct {

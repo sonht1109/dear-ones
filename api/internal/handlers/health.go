@@ -3,7 +3,7 @@ package handlers
 import (
 	"net/http"
 
-	"github.com/ps-vault/ps-vault/internal/respond"
+	"github.com/sonht1109/dear-ones/api/internal/respond"
 )
 
 type HealthHandler struct{}
@@ -11,6 +11,6 @@ type HealthHandler struct{}
 func (h *HealthHandler) Check(w http.ResponseWriter, r *http.Request) {
 	respond.JSON(w, http.StatusOK, map[string]string{
 		"status":  "ok",
-		"service": "ps-vault",
+		"service": "dear-ones",
 	})
 }

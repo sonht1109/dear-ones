@@ -11,12 +11,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/ps-vault/ps-vault/internal/apierr"
-	"github.com/ps-vault/ps-vault/internal/config"
-	"github.com/ps-vault/ps-vault/internal/models"
-	"github.com/ps-vault/ps-vault/internal/repository"
-	"github.com/ps-vault/ps-vault/internal/secrets"
-	"github.com/ps-vault/ps-vault/internal/storage"
+	"github.com/sonht1109/dear-ones/api/internal/apierr"
+	"github.com/sonht1109/dear-ones/api/internal/config"
+	"github.com/sonht1109/dear-ones/api/internal/models"
+	"github.com/sonht1109/dear-ones/api/internal/repository"
+	"github.com/sonht1109/dear-ones/api/internal/secrets"
+	"github.com/sonht1109/dear-ones/api/internal/storage"
 )
 
 type AdminService struct {

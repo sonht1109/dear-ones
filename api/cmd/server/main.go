@@ -11,12 +11,12 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
-	"github.com/ps-vault/ps-vault/internal/config"
-	"github.com/ps-vault/ps-vault/internal/database"
-	"github.com/ps-vault/ps-vault/internal/handlers"
-	"github.com/ps-vault/ps-vault/internal/repository"
-	"github.com/ps-vault/ps-vault/internal/router"
-	"github.com/ps-vault/ps-vault/internal/services"
+	"github.com/sonht1109/dear-ones/api/internal/config"
+	"github.com/sonht1109/dear-ones/api/internal/database"
+	"github.com/sonht1109/dear-ones/api/internal/handlers"
+	"github.com/sonht1109/dear-ones/api/internal/repository"
+	"github.com/sonht1109/dear-ones/api/internal/router"
+	"github.com/sonht1109/dear-ones/api/internal/services"
 )
 
 func main() {

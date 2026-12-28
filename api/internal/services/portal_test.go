@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/ps-vault/ps-vault/internal/config"
-	"github.com/ps-vault/ps-vault/internal/models"
+	"github.com/sonht1109/dear-ones/api/internal/config"
+	"github.com/sonht1109/dear-ones/api/internal/models"
 )
 
 func TestAccessKeyAndHintPerVault(t *testing.T) {

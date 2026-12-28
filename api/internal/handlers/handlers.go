@@ -1,8 +1,8 @@
 package handlers
 
 import (
-	"github.com/ps-vault/ps-vault/internal/config"
-	"github.com/ps-vault/ps-vault/internal/services"
+	"github.com/sonht1109/dear-ones/api/internal/config"
+	"github.com/sonht1109/dear-ones/api/internal/services"
 )
 
 // Handlers bundles all HTTP handler groups.

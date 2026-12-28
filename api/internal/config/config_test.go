@@ -11,7 +11,6 @@ func TestLoad(t *testing.T) {
 		name, key, value, wantErr string
 	}{
 		{"correct", "", "", ""},
-		{"old name", "PSVAULT_BASE_URL", "x", "DO_BASE_URL"},
 		{"example JWT secret", "DO_JWT_SECRET", "change_me_" + random, "DO_JWT_SECRET"},
 		{"short JWT secret", "DO_JWT_SECRET", "abc", "DO_JWT_SECRET"},
 		{"example pepper", "DO_ENCRYPTION_PEPPER", "CHANGE_ME_" + random, "DO_ENCRYPTION_PEPPER"},

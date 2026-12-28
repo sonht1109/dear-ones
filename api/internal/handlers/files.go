@@ -14,11 +14,11 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
-	"github.com/ps-vault/ps-vault/internal/apierr"
-	"github.com/ps-vault/ps-vault/internal/middleware"
-	"github.com/ps-vault/ps-vault/internal/models"
-	"github.com/ps-vault/ps-vault/internal/respond"
-	"github.com/ps-vault/ps-vault/internal/services"
+	"github.com/sonht1109/dear-ones/api/internal/apierr"
+	"github.com/sonht1109/dear-ones/api/internal/middleware"
+	"github.com/sonht1109/dear-ones/api/internal/models"
+	"github.com/sonht1109/dear-ones/api/internal/respond"
+	"github.com/sonht1109/dear-ones/api/internal/services"
 )
 
 // The server has a short time limit for normal requests. A file part or a copy can take longer.

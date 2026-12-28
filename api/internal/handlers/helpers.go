@@ -1,6 +1,6 @@
 package handlers
 
-import "github.com/ps-vault/ps-vault/internal/models"
+import "github.com/sonht1109/dear-ones/api/internal/models"
 
 // safeUser returns a user map safe to expose to the client (no password hashes, etc.)
 func safeUser(u *models.User) map[string]interface{} {

@@ -3,9 +3,9 @@
 
 http:
   routers:
-    psvault-api:
+    dearones-api:
       rule: "Host(`${DOMAIN}`) && PathPrefix(`/api`)"
-      service: psvault-api
+      service: dearones-api
       middlewares:
         - security-headers
         - api-ratelimit
@@ -13,30 +13,30 @@ http:
         certResolver: letsencrypt
 
     # No request limit here, because a large file needs many requests. The API has its own limit.
-    psvault-files:
+    dearones-files:
       rule: "Host(`${DOMAIN}`) && (PathPrefix(`/api/v1/files`) || PathPrefix(`/api/v1/portal/files`))"
-      service: psvault-api
+      service: dearones-api
       middlewares:
         - security-headers
       tls:
         certResolver: letsencrypt
 
-    psvault-web:
+    dearones-web:
       rule: "Host(`${DOMAIN}`)"
-      service: psvault-web
+      service: dearones-web
       middlewares:
         - security-headers
       tls:
         certResolver: letsencrypt
 
   services:
-    psvault-api:
+    dearones-api:
       loadBalancer:
         servers:
           - url: "http://api:8080"
         passHostHeader: true
 
-    psvault-web:
+    dearones-web:
       loadBalancer:
         servers:
           - url: "http://web:3000"

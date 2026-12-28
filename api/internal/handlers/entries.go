@@ -5,10 +5,10 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/ps-vault/ps-vault/internal/apierr"
-	"github.com/ps-vault/ps-vault/internal/middleware"
-	"github.com/ps-vault/ps-vault/internal/respond"
-	"github.com/ps-vault/ps-vault/internal/services"
+	"github.com/sonht1109/dear-ones/api/internal/apierr"
+	"github.com/sonht1109/dear-ones/api/internal/middleware"
+	"github.com/sonht1109/dear-ones/api/internal/respond"
+	"github.com/sonht1109/dear-ones/api/internal/services"
 )
 
 type EntriesHandler struct {

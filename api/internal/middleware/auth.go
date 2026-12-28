@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/ps-vault/ps-vault/internal/apierr"
-	"github.com/ps-vault/ps-vault/internal/respond"
+	"github.com/sonht1109/dear-ones/api/internal/apierr"
+	"github.com/sonht1109/dear-ones/api/internal/respond"
 )
 
 type contextKey string

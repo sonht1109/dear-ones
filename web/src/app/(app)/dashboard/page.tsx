@@ -256,7 +256,7 @@ function SecurityNudges() {
 
   useEffect(() => {
     try {
-      const stored = JSON.parse(localStorage.getItem("psvault_nudge_dismissed") ?? "[]");
+      const stored = JSON.parse(localStorage.getItem("dearones_nudge_dismissed") ?? "[]");
       setDismissed(new Set(stored));
     } catch { /* ignore */ }
   }, []);
@@ -264,7 +264,7 @@ function SecurityNudges() {
   const dismiss = (key: string) => {
     setDismissed((prev) => {
       const next = new Set(prev).add(key);
-      localStorage.setItem("psvault_nudge_dismissed", JSON.stringify([...next]));
+      localStorage.setItem("dearones_nudge_dismissed", JSON.stringify([...next]));
       return next;
     });
   };

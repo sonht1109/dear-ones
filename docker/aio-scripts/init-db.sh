@@ -27,9 +27,9 @@ until su-exec postgres pg_isready -h /run/postgresql 2>/dev/null; do
 done
 
 su-exec postgres psql -h /run/postgresql -U postgres -c \
-    "CREATE USER psvault WITH PASSWORD 'psvault_db_internal';"
+    "CREATE USER dearonesadmin WITH PASSWORD 'dearones_db_internal';"
 su-exec postgres psql -h /run/postgresql -U postgres -c \
-    "CREATE DATABASE psvault OWNER psvault;"
+    "CREATE DATABASE dearones OWNER dearonesadmin;"
 
 su-exec postgres pg_ctl -D "${PGDATA}" stop
 

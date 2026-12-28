@@ -68,7 +68,7 @@ export const useAuthStore = create<AuthState>()(
       },
     }),
     {
-      name: "psvault-auth",
+      name: "dearones-auth",
       // Only persist non-sensitive fields
       partialize: (state) => ({
         user: state.user,

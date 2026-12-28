@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/ps-vault/ps-vault/internal/config"
+	"github.com/sonht1109/dear-ones/api/internal/config"
 )
 
 const refreshCookiePath = "/api/v1"

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/ps-vault/ps-vault/internal/apierr"
+	"github.com/sonht1109/dear-ones/api/internal/apierr"
 )
 
 type envelope struct {

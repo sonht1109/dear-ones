@@ -21,6 +21,12 @@ tar -tf "${TEMP_DIR}/files.tar" > /dev/null
 
 cd "$(dirname "$0")/.."
 
+SERVICES="$(docker compose config --services)"
+if ! echo "${SERVICES}" | grep -qx db; then
+  echo "[restore] This setup uses an external database, so this script cannot work. See docs/backup.md." >&2
+  exit 1
+fi
+
 printf "[restore] This replaces ALL current data. Continue? [y/N] "
 read -r CONFIRM
 case "${CONFIRM}" in

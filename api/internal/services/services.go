@@ -3,8 +3,8 @@ package services
 import (
 	"context"
 
-	"github.com/ps-vault/ps-vault/internal/config"
-	"github.com/ps-vault/ps-vault/internal/repository"
+	"github.com/sonht1109/dear-ones/api/internal/config"
+	"github.com/sonht1109/dear-ones/api/internal/repository"
 )
 
 // resolveAppName returns the DB-configured app name override if set,

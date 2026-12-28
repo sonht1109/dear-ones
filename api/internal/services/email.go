@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ps-vault/ps-vault/internal/config"
-	"github.com/ps-vault/ps-vault/internal/repository"
+	"github.com/sonht1109/dear-ones/api/internal/config"
+	"github.com/sonht1109/dear-ones/api/internal/repository"
 	mail "github.com/wneessen/go-mail"
 )
 

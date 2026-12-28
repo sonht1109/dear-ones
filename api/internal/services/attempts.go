@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ps-vault/ps-vault/internal/apierr"
+	"github.com/sonht1109/dear-ones/api/internal/apierr"
 )
 
 const (

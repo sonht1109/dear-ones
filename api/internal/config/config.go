@@ -49,12 +49,6 @@ type Config struct {
 }
 
 func Load() (*Config, error) {
-	for _, env := range os.Environ() {
-		if name, _, _ := strings.Cut(env, "="); strings.HasPrefix(name, "PSVAULT_") {
-			return nil, fmt.Errorf("the setting %s has a new name: DO_%s. Rename all PSVAULT_ settings to DO_",
-				name, strings.TrimPrefix(name, "PSVAULT_"))
-		}
-	}
 	cfg := &Config{
 		Env:              getEnv("DO_ENV", "production"),
 		Port:             getEnv("DO_API_PORT", "8080"),
@@ -65,7 +59,7 @@ func Load() (*Config, error) {
 
 		DBType:     getEnv("DO_DB_TYPE", "postgres"),
 		DBURL:      getEnv("DO_DB_URL", ""),
-		SQLitePath: getEnv("DO_SQLITE_PATH", "/config/psvault.db"),
+		SQLitePath: getEnv("DO_SQLITE_PATH", "/config/dearones.db"),
 
 		StorageBackend:   getEnv("DO_STORAGE_BACKEND", "local"),
 		StorageLocalPath: getEnv("DO_STORAGE_LOCAL_PATH", "/data/files"),

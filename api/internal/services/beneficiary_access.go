@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/ps-vault/ps-vault/internal/models"
+	"github.com/sonht1109/dear-ones/api/internal/models"
 )
 
 // BeneficiaryOwnerEntry is one owner relationship shown in the pre-trigger portal.

@@ -8,9 +8,9 @@ import (
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 	"github.com/go-chi/httprate"
-	"github.com/ps-vault/ps-vault/internal/config"
-	"github.com/ps-vault/ps-vault/internal/handlers"
-	"github.com/ps-vault/ps-vault/internal/middleware"
+	"github.com/sonht1109/dear-ones/api/internal/config"
+	"github.com/sonht1109/dear-ones/api/internal/handlers"
+	"github.com/sonht1109/dear-ones/api/internal/middleware"
 )
 
 // This is more than one encrypted file part.

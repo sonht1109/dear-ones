@@ -1001,7 +1001,7 @@ const INACTIVITY_OPTIONS = [
   { value: "3600000",  label: "1 hour" },
 ];
 
-const INACTIVITY_KEY = "psvault_inactivity_ms";
+const INACTIVITY_KEY = "dearones_inactivity_ms";
 
 function InactivityTimeoutSetting() {
   const [value, setValue] = useState("900000");

@@ -16,6 +16,23 @@ The admin can also change the mode in the admin panel. After a restart, the valu
 
 The first account is always possible, and it becomes the admin. If `DO_ADMIN_EMAIL` is set, the first account must use that address.
 
+## Database
+
+These values set up the PostgreSQL container. The app uses the same values to connect.
+
+| Variable | Default | Value |
+|---|---|---|
+| `POSTGRES_USER` | `dearonesadmin` | The username |
+| `POSTGRES_PASSWORD` | none | The password. Use only letters and numbers, because it becomes part of an address. |
+| `POSTGRES_DB` | `dearones` | The database name |
+| `POSTGRES_PORT` | `5433` | The port on this computer for database tools |
+
+Set the username, the password and the name before the first start. PostgreSQL reads them only when it makes a new database. You can change the port at any time.
+
+To use a database tool, connect it to `127.0.0.1` and `POSTGRES_PORT`. Other computers cannot reach this port. From a different computer, use an SSH tunnel: `ssh -L 5433:127.0.0.1:5433 USER@SERVER`.
+
+For a different setup, for example your own PostgreSQL server, put your changes in `docker-compose.override.yml`. Docker Compose reads this file automatically, and Git ignores it. Then set `DO_DB_URL` in `.env`.
+
 ## Attachments
 
 Your browser encrypts each file before upload.
@@ -25,7 +42,33 @@ Your browser encrypts each file before upload.
 | Local disk (default) | `DO_STORAGE_BACKEND=local` |
 | S3-compatible, for example AWS S3, MinIO, Backblaze B2 or Cloudflare R2 | `DO_STORAGE_BACKEND=s3` and the `DO_S3_*` values |
 
-Use a private bucket, and an access key that can use only this bucket.
+### S3 settings
+
+Local disk needs no more settings. For S3, set all of these values:
+
+| Variable | Value |
+|---|---|
+| `DO_STORAGE_BACKEND` | `s3` |
+| `DO_S3_ENDPOINT` | The address of the storage, without the bucket name |
+| `DO_S3_BUCKET` | The bucket name. Make the bucket first, because the app does not make it. |
+| `DO_S3_REGION` | The region of the bucket |
+| `DO_S3_ACCESS_KEY` | The access key ID |
+| `DO_S3_SECRET_KEY` | The secret key |
+
+Examples for the address and the region:
+
+| Storage | `DO_S3_ENDPOINT` | `DO_S3_REGION` |
+|---|---|---|
+| AWS S3 | `https://s3.amazonaws.com` | For example `us-east-1` |
+| Cloudflare R2 | `https://ACCOUNT_ID.r2.cloudflarestorage.com` | `auto` |
+| Backblaze B2 | `https://s3.REGION.backblazeb2.com` | The same `REGION` |
+| MinIO in the same Docker network | `http://minio:9000` | `us-east-1`, if you did not change it |
+
+Use `http://` only in a private network. Use a private bucket, and an access key that can only read, write and delete files in this bucket.
+
+If a value is missing, the server still starts, but uploads fail. Always run the storage test below.
+
+### Limits and changes
 
 You can add many files to each entry. `DO_MAX_FILE_SIZE_MB` sets the limit for one file. The default is 100 MB. You can also change these values in the admin panel. A value from the admin panel has priority.
 

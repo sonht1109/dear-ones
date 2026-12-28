@@ -20,7 +20,7 @@ RUN \
       *)     export CC=gcc ;; \
     esac && \
     CGO_ENABLED=1 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -ldflags="-w -s -extldflags '-static'" -o ps-vault-api ./cmd/server
+    go build -ldflags="-w -s -extldflags '-static'" -o dear-ones-api ./cmd/server
 
 # Stage 2: Build Next.js web (always runs on builder arch — JS output is platform-agnostic)
 FROM --platform=$BUILDPLATFORM node:24-alpine AS web-builder
@@ -65,20 +65,20 @@ RUN case "${TARGETARCH}" in \
     rm /tmp/s6n.tar.xz /tmp/s6a.tar.xz
 
 # Create app user (postgres system user already exists from postgresql16 package)
-RUN addgroup -g 1000 psvault && \
-    adduser -D -u 1000 -G psvault psvault && \
+RUN addgroup -g 1000 dearones && \
+    adduser -D -u 1000 -G dearones dearones && \
     mkdir -p /data/db /data/files /config /run/postgresql && \
     chown postgres:postgres /data/db /run/postgresql && \
-    chown psvault:psvault /data/files /config
+    chown dearones:dearones /data/files /config
 
 # Copy API binary
-COPY --from=api-builder --chown=psvault:psvault /build/ps-vault-api /app/
+COPY --from=api-builder --chown=dearones:dearones /build/dear-ones-api /app/
 
 # Copy Next.js standalone output
-COPY --from=web-builder --chown=psvault:psvault /app/.next/standalone /app/web/
-COPY --from=web-builder --chown=psvault:psvault /app/.next/static     /app/web/.next/static
-COPY --from=web-builder --chown=psvault:psvault /app/public            /app/web/public
-COPY --chown=psvault:psvault web/client-ip.cjs /app/web/
+COPY --from=web-builder --chown=dearones:dearones /app/.next/standalone /app/web/
+COPY --from=web-builder --chown=dearones:dearones /app/.next/static     /app/web/.next/static
+COPY --from=web-builder --chown=dearones:dearones /app/public            /app/web/public
+COPY --chown=dearones:dearones web/client-ip.cjs /app/web/
 
 # Copy s6 service definitions and init scripts
 COPY docker/s6-services  /etc/s6-overlay/s6-rc.d/
@@ -90,7 +90,7 @@ EXPOSE 3000
 VOLUME ["/data", "/config"]
 
 ENV DO_ENV=production \
-    DO_DB_URL=postgres://psvault:psvault_db_internal@localhost:5432/psvault?sslmode=disable \
+    DO_DB_URL=postgres://dearonesadmin:dearones_db_internal@localhost:5432/dearones?sslmode=disable \
     DO_DB_TYPE=postgres \
     DO_STORAGE_BACKEND=local \
     DO_STORAGE_LOCAL_PATH=/data/files \

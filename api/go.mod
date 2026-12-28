@@ -1,4 +1,4 @@
-module github.com/ps-vault/ps-vault
+module github.com/sonht1109/dear-ones/api
 
 go 1.26.10
 

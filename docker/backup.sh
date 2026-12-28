@@ -12,13 +12,20 @@ mkdir -p "${1:-./backups}"
 BACKUP_DIR="$(cd "${1:-./backups}" && pwd)"
 cd "$(dirname "$0")/.."
 
+SERVICES="$(docker compose config --services)"
+if ! echo "${SERVICES}" | grep -qx db; then
+  echo "[backup] This setup uses an external database, so this script cannot work. See docs/backup.md." >&2
+  exit 1
+fi
+
 NAME="dearones_backup_$(date +%Y%m%d_%H%M%S)"
 ARCHIVE="${BACKUP_DIR}/${NAME}.tar.gz"
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "${TEMP_DIR}" "${ARCHIVE}.part"' EXIT
 
+# Without owner names, a restore also works with a different database user.
 echo "[backup] Database..."
-docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > "${TEMP_DIR}/database.sql"
+docker compose exec -T db sh -c 'pg_dump --no-owner -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > "${TEMP_DIR}/database.sql"
 
 echo "[backup] Attachments..."
 docker compose exec -T api tar -C /data/files -cf - . > "${TEMP_DIR}/files.tar"

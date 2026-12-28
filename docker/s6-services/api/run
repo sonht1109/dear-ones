@@ -3,4 +3,4 @@
 until pg_isready -h 127.0.0.1 -U postgres 2>/dev/null; do
     sleep 1
 done
-exec su-exec psvault /app/ps-vault-api
+exec su-exec dearones /app/dear-ones-api

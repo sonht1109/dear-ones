@@ -28,9 +28,9 @@ Use a current version of Chrome, Edge, Firefox or Safari.
    | `DO_JWT_SECRET` | A random value from `openssl rand -hex 32` |
    | `DO_ENCRYPTION_PEPPER` | A second random value from `openssl rand -hex 32` |
    | `POSTGRES_PASSWORD` | A random value from `openssl rand -hex 32` |
-   | `DO_DB_URL` | Put the same database password in this address |
    | `DO_ADMIN_EMAIL` | The email of the first account |
    | `DO_SMTP_*` | Your email server |
+   | `DO_STORAGE_BACKEND` | `local` for the local disk, or `s3`. See [Configuration](configuration.md#s3-settings). |
 
 3. Start it:
 
@@ -54,10 +54,6 @@ If the proxy runs on a different computer, set `DO_WEB_BIND=0.0.0.0` and block t
 
 The files `Caddyfile`, `nginx.conf` and `traefik.yml` in the `docker` folder are examples for a proxy that runs in the same Docker network.
 
-## If you used P.S. Vault
-
-Dear Ones cannot use a P.S. Vault database, because the login works differently. It stops at the start and does not change that database. Install Dear Ones with an empty database.
-
 ## Update
 
 1. [Make a backup](backup.md).
@@ -70,12 +66,8 @@ Dear Ones cannot use a P.S. Vault database, because the login works differently.
 
 The database updates itself at the start.
 
-### Settings with the old name
+### Change the settings of an existing install
 
-All settings now start with `DO_` and not with `PSVAULT_`. The server does not start if it finds an old name. Change your `.env` once:
-
-```bash
-sed -i 's/PSVAULT_/DO_/' .env
-```
-
-`DO_JWT_SECRET` must have 32 characters or more. You can change it at any time. All users must then log in again. Do not change `DO_ENCRYPTION_PEPPER`.
+- `DO_JWT_SECRET` must have 32 characters or more. You can change it at any time. All users must then log in again.
+- Do not change `DO_ENCRYPTION_PEPPER`.
+- Do not change `POSTGRES_USER`, `POSTGRES_DB` or `POSTGRES_PASSWORD`. PostgreSQL reads them only when it makes a new database.

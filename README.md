@@ -61,8 +61,6 @@ cd api && go vet ./... && go test ./...
 
 The database tests are skipped if `DO_TEST_DB_URL` is not set. It must point to an empty PostgreSQL database.
 
-Some internal names still start with `psvault`, for example the containers and the database. This makes it easier to take fixes from the original project. All settings start with `DO_`.
-
 ## License and origin
 
 Dear Ones is a modified version of [P.S. Vault](https://github.com/anieto/ps-vault) by anieto. The changes started on 2026-12-27. The author of P.S. Vault does not endorse or support this version.

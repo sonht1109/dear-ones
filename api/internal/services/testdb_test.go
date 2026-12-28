@@ -6,10 +6,10 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/ps-vault/ps-vault/internal/config"
-	"github.com/ps-vault/ps-vault/internal/database"
-	"github.com/ps-vault/ps-vault/internal/models"
-	"github.com/ps-vault/ps-vault/internal/repository"
+	"github.com/sonht1109/dear-ones/api/internal/config"
+	"github.com/sonht1109/dear-ones/api/internal/database"
+	"github.com/sonht1109/dear-ones/api/internal/models"
+	"github.com/sonht1109/dear-ones/api/internal/repository"
 )
 
 // newTestRepos needs an empty PostgreSQL database in DO_TEST_DB_URL.

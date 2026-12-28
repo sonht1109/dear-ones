@@ -15,7 +15,7 @@ The script does **not** save these items:
 - **The `.env` file.** Keep a copy in a different safe place. Without `DO_ENCRYPTION_PEPPER`, nobody can log in.
 - **Attachments in S3.** Use the versioning or replication of your storage provider.
 
-Vault contents in the backup are encrypted. But names, email addresses, vault titles, hints and the SMTP and S3 passwords from the admin panel are not. Keep the backup private.
+Vault contents in the backup are encrypted. The SMTP and S3 passwords from the admin panel are also encrypted, with a key from `DO_ENCRYPTION_PEPPER`. But names, email addresses, vault titles and hints are not. Keep the backup private.
 
 ## Restore
 
@@ -25,4 +25,25 @@ Vault contents in the backup are encrypted. But names, email addresses, vault ti
 
 This replaces all current data. If the database step fails, the old database stays as it was. In that case, start the app again with `docker compose up -d`.
 
-After a restore, look at the check-in date of each account. An old backup has old dates, and the switch can start early. Check in immediately.
+## Your own PostgreSQL server
+
+If you turn off the `db` container in `docker-compose.override.yml`, both scripts stop with an error and change nothing. Make these backups yourself:
+
+```bash
+umask 077
+
+# Database, if PostgreSQL runs in a container
+docker exec CONTAINER pg_dump --no-owner -U USER -d DBNAME > database.sql
+
+# Database, if PostgreSQL runs on a server. The version of pg_dump must not be older than the server.
+pg_dump --no-owner -h HOST -U USER -d DBNAME > database.sql
+
+# Attachments on the local disk. For S3, copy the bucket instead.
+docker compose exec -T api tar -C /data/files -cf - . > files.tar
+```
+
+Keep the files on a different computer, together with a copy of `.env`.
+
+## After a restore
+
+Look at the check-in date of each account. An old backup has old dates, and the switch can start early. Check in immediately.

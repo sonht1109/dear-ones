@@ -8,7 +8,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
-	"github.com/ps-vault/ps-vault/internal/models"
+	"github.com/sonht1109/dear-ones/api/internal/models"
 )
 
 // ErrFileNotReady means that a file is missing, incomplete or part of another entry.

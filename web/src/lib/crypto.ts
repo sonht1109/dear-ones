@@ -355,10 +355,10 @@ export async function unwrapFileKey(wrapped: string, cek: Uint8Array): Promise<U
 
 // ─── Session Key Storage ─────────────────────────────────────────────────────
 
-const MEK_KEY = "psvault_mek";
-const MEK_ENVELOPE_KEY = "psvault_mek_envelope";
-const MEK_SALT_KEY = "psvault_mek_salt";
-const ARGON2_PARAMS_KEY = "psvault_argon2_params";
+const MEK_KEY = "dearones_mek";
+const MEK_ENVELOPE_KEY = "dearones_mek_envelope";
+const MEK_SALT_KEY = "dearones_mek_salt";
+const ARGON2_PARAMS_KEY = "dearones_argon2_params";
 
 export function storeMEK(mek: Uint8Array): void {
   sessionStorage.setItem(MEK_KEY, bytesToHex(mek));

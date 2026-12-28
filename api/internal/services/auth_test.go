@@ -9,10 +9,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/pquerna/otp/totp"
-	"github.com/ps-vault/ps-vault/internal/apierr"
-	"github.com/ps-vault/ps-vault/internal/config"
-	"github.com/ps-vault/ps-vault/internal/models"
-	"github.com/ps-vault/ps-vault/internal/secrets"
+	"github.com/sonht1109/dear-ones/api/internal/apierr"
+	"github.com/sonht1109/dear-ones/api/internal/config"
+	"github.com/sonht1109/dear-ones/api/internal/models"
+	"github.com/sonht1109/dear-ones/api/internal/secrets"
 )
 
 func TestCheckSignUp(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ps-vault/ps-vault/internal/config"
+	"github.com/sonht1109/dear-ones/api/internal/config"
 	"github.com/wneessen/go-mail"
 )
 

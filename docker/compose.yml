@@ -1,25 +1,27 @@
 services:
   db:
     image: postgres:16-alpine
-    container_name: psvault-db
+    container_name: dearones-db
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-psvault}
-      POSTGRES_USER: ${POSTGRES_USER:-psvault}
+      POSTGRES_DB: ${POSTGRES_DB:-dearones}
+      POSTGRES_USER: ${POSTGRES_USER:-dearonesadmin}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
     volumes:
       - db_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-psvault}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dearonesadmin}"]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
-      - psvault
+      - dearones
 
   api:
     image: ghcr.io/sonht1109/dear-ones-api:latest
-    container_name: psvault-api
+    container_name: dearones-api
     restart: unless-stopped
     depends_on:
       db:
@@ -29,7 +31,7 @@ services:
       DO_BASE_URL: ${DO_BASE_URL:?DO_BASE_URL is required}
       DO_JWT_SECRET: ${DO_JWT_SECRET:?DO_JWT_SECRET is required}
       DO_ENCRYPTION_PEPPER: ${DO_ENCRYPTION_PEPPER:?DO_ENCRYPTION_PEPPER is required}
-      DO_DB_URL: ${DO_DB_URL:-postgres://psvault:${POSTGRES_PASSWORD}@db:5432/psvault?sslmode=disable}
+      DO_DB_URL: ${DO_DB_URL:-postgres://${POSTGRES_USER:-dearonesadmin}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-dearones}?sslmode=disable}
       DO_DB_TYPE: ${DO_DB_TYPE:-postgres}
       DO_STORAGE_BACKEND: ${DO_STORAGE_BACKEND:-local}
       DO_STORAGE_LOCAL_PATH: /data/files
@@ -61,11 +63,11 @@ services:
       timeout: 10s
       retries: 3
     networks:
-      - psvault
+      - dearones
 
   web:
     image: ghcr.io/sonht1109/dear-ones-web:latest
-    container_name: psvault-web
+    container_name: dearones-web
     restart: unless-stopped
     depends_on:
       api:
@@ -73,7 +75,7 @@ services:
     ports:
       - ${DO_WEB_BIND:-127.0.0.1}:${DO_WEB_PORT:-3000}:3000
     networks:
-      - psvault
+      - dearones
 
 volumes:
   db_data:
@@ -81,5 +83,5 @@ volumes:
   file_data:
 
 networks:
-  psvault:
+  dearones:
     driver: bridge

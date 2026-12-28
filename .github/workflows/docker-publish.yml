@@ -24,13 +24,13 @@ jobs:
         include:
           - name: api
             dockerfile: docker/api.Dockerfile
-            image: ghcr.io/${{ github.repository_owner }}/ps-vault-api
+            image: ghcr.io/${{ github.repository_owner }}/dear-ones-api
           - name: web
             dockerfile: docker/web.Dockerfile
-            image: ghcr.io/${{ github.repository_owner }}/ps-vault-web
+            image: ghcr.io/${{ github.repository_owner }}/dear-ones-web
           - name: aio
             dockerfile: docker/aio.Dockerfile
-            image: ghcr.io/${{ github.repository_owner }}/ps-vault
+            image: ghcr.io/${{ github.repository_owner }}/dear-ones
 
     steps:
       - name: Checkout

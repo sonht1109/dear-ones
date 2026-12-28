@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/ps-vault/ps-vault/internal/apierr"
-	"github.com/ps-vault/ps-vault/internal/respond"
-	"github.com/ps-vault/ps-vault/internal/services"
+	"github.com/sonht1109/dear-ones/api/internal/apierr"
+	"github.com/sonht1109/dear-ones/api/internal/respond"
+	"github.com/sonht1109/dear-ones/api/internal/services"
 )
 
 type BeneficiaryAccessHandler struct {

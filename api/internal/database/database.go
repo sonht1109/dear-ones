@@ -12,12 +12,12 @@ import (
 	"github.com/jmoiron/sqlx"
 	_ "github.com/lib/pq"
 	_ "github.com/mattn/go-sqlite3"
-	"github.com/ps-vault/ps-vault/internal/config"
+	"github.com/sonht1109/dear-ones/api/internal/config"
 )
 
 const (
-	lastPSVaultMigration = 28
-	lastOldFileMigration = 31
+	lastIncompatibleMigration = 28
+	lastOldFileMigration      = 31
 )
 
 //go:embed migrations/*.sql
@@ -87,11 +87,11 @@ func Migrate(db *sqlx.DB, dbType string) error {
 
 	// Stop before the migrator writes to a database with data that this version cannot use.
 	if version, _, err := m.Version(); err == nil {
-		if version <= lastPSVaultMigration {
+		if version <= lastIncompatibleMigration {
 			if found, err := hasRows(db, "users"); err != nil {
 				return err
 			} else if found {
-				return errors.New("this database has P.S. Vault accounts, but Dear Ones needs an empty database. Nothing was changed")
+				return errors.New("this database has accounts that this version cannot use. Dear Ones needs an empty database. Nothing was changed")
 			}
 		} else if version <= lastOldFileMigration {
 			if found, err := hasRows(db, "vault_files"); err != nil {

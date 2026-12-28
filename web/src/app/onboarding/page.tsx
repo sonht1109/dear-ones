@@ -29,7 +29,7 @@ const STEPS = [
   { id: "done",        title: "You're all set",          icon: CheckCircle2 },
 ];
 
-const STEP_STORAGE_KEY = "psvault_onboarding_step";
+const STEP_STORAGE_KEY = "dearones_onboarding_step";
 
 export default function OnboardingPage() {
   const router = useRouter();
