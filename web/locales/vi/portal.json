@@ -53,7 +53,7 @@
     "encrypted": "Được mã hóa đầu cuối. Chỉ người có khóa truy cập mới đọc được nội dung — ngay cả máy chủ của chúng tôi cũng không đọc được.",
     "hintTitle": "Gợi ý từ chủ két",
     "keyPlaceholder": "Nhập khóa đã được trao cho bạn",
-    "keyHint": "Không cần phân biệt chữ hoa, chữ thường hay khoảng trắng thừa.",
+    "keyHint": "Chữ hoa hay chữ thường đều được. Hãy giữ khoảng trắng giữa các từ.",
     "unlock": "Mở két",
     "noKey": "Nếu bạn chưa có khóa truy cập: người lập két này lẽ ra đã trao riêng khóa đó cho bạn.",
     "message": "Lời nhắn để lại cho bạn",

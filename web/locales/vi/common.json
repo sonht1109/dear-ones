@@ -81,7 +81,7 @@
     "copyFailed": "Không sao chép được. Hãy chọn đoạn chữ và tự sao chép.",
     "different": "Hai khóa không giống nhau.",
     "notSaved": "Chưa lưu được khóa. Hãy thử lại.",
-    "help": "Hãy chép khóa này ra giấy ngay bây giờ. Sau này bạn sẽ không xem lại được. Bạn cũng có thể tự nhập khóa của mình.",
+    "help": "Hãy chép khóa này ra giấy ngay bây giờ. Sau này bạn sẽ không xem lại được. Bạn cũng có thể tự nhập khóa của mình. Chữ hoa và chữ thường được coi là như nhau.",
     "suggest": "Đề xuất khóa khác",
     "repeat": "Nhập lại khóa",
     "repeatHelp": "Hãy đọc từ tờ giấy của bạn. Bước này giúp phát hiện lỗi chép sai.",

@@ -81,7 +81,7 @@
     "copyFailed": "Copy failed. Select the text and copy it.",
     "different": "The two keys are different.",
     "notSaved": "The key was not saved. Try again.",
-    "help": "Write this key on paper now. You cannot see it again later. You can also type your own key.",
+    "help": "Write this key on paper now. You cannot see it again later. You can also type your own key. Capital and small letters count as the same.",
     "suggest": "New suggestion",
     "repeat": "Type the key again",
     "repeatHelp": "Read it from your paper. This finds writing mistakes.",
