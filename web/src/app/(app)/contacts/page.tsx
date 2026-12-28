@@ -7,6 +7,7 @@ import Cropper from "react-easy-crop";
 import type { Point, Area } from "react-easy-crop";
 import "react-easy-crop/react-easy-crop.css";
 import {
+  LockKeyhole,
   Plus,
   Users,
   Mail,
@@ -463,7 +464,7 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
                   <div key={vault.id}>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-base leading-none flex-shrink-0">{vault.icon}</span>
+                        <LockKeyhole className="h-4 w-4 flex-shrink-0 text-text-muted" />
                         <span className="text-sm text-text-primary truncate">{vault.name}</span>
                         {vault.tier && (
                           <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full flex-shrink-0 ${
@@ -523,7 +524,7 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
                   value={grantVaultId} onChange={(e) => setGrantVaultId(e.target.value)}>
                   <option value="">Select a vault...</option>
                   {availableVaults.map((vault) => (
-                    <option key={vault.id} value={vault.id}>{vault.icon} {vault.name}</option>
+                    <option key={vault.id} value={vault.id}>{vault.name}</option>
                   ))}
                 </select>
               </div>

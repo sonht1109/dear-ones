@@ -17,6 +17,7 @@ import {
   Globe,
   CreditCard,
   Landmark,
+  LockKeyhole,
   StickyNote,
   MoreHorizontal,
   Save,
@@ -47,6 +48,7 @@ import {
 import { api, APIError } from "@/lib/api";
 import { EntryContent, EntryFields } from "@/components/entry-content";
 import { EntryForm } from "@/components/entry-form";
+import { EntryTypeIcon } from "@/components/entry-type-icon";
 import { copyAttachments, parseAttachments, saveBlob } from "@/lib/files";
 import { AccessKeyForm, MAX_HINT_LENGTH } from "@/components/access-key-form";
 import { Button } from "@/components/ui/button";
@@ -59,7 +61,7 @@ import { Tooltip, TooltipProvider } from "@/components/ui/tooltip";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { cn, entryTypeIcon } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { Vault, VaultEntry, EntryType, VaultEntryVersion } from "@/types";
 
 export default function VaultDetailPage() {
@@ -517,9 +519,7 @@ export default function VaultDetailPage() {
                       onClick={() => toggleVaultGroup(group.type)}
                     >
                       <div className="flex items-center gap-2.5">
-                        <span className="text-text-muted">
-                          {entryTypeIcon(group.type as EntryType)}
-                        </span>
+                        <EntryTypeIcon type={group.type} />
                         <span className="text-sm font-semibold text-text-primary">{group.label}</span>
                         <span className="text-xs text-text-muted bg-surface-muted px-2 py-0.5 rounded-full font-medium">
                           {group.items.length}
@@ -809,7 +809,7 @@ function VaultPickerDialog({
                 )}
                 onClick={() => setTargetId(v.id)}
               >
-                <span className="text-lg">{v.icon}</span>
+                <LockKeyhole className="h-4 w-4 flex-shrink-0 text-text-muted" />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{v.name}</p>
                 </div>
@@ -892,16 +892,16 @@ const VAULT_ENTRY_GROUPS = [
 ];
 
 // ---- Add entry form ----
-const ENTRY_TYPES: { value: EntryType; label: string; icon: React.ReactNode; tooltip: string }[] = [
-  { value: "contact",  label: "Contact",      icon: "👤", tooltip: "Important people to reach — doctor, lawyer, work manager, etc." },
-  { value: "login",    label: "Login",        icon: "🔑", tooltip: "Website & app credentials — email, streaming, online banking, etc." },
-  { value: "financial",label: "Financial",    icon: "🏦", tooltip: "Bank accounts, investments, retirement funds, routing numbers, etc." },
-  { value: "card",     label: "Card",         icon: "💳", tooltip: "Credit & debit cards — card number, CVV, PIN, expiration, etc." },
-  { value: "identity", label: "ID / Passport",icon: "🪪", tooltip: "Passports, driver's licenses, national IDs, and other identity documents." },
-  { value: "crypto",   label: "Crypto",       icon: "🪙", tooltip: "Crypto wallets & exchanges — seed phrases, wallet addresses, etc." },
-  { value: "file",     label: "Document",     icon: "📎", tooltip: "Physical documents — will, insurance policy, property deed, etc." },
-  { value: "note",     label: "Note",         icon: "📝", tooltip: "A personal note — instructions, wishes, or anything in your own words." },
-  { value: "custom",   label: "Custom",       icon: "⚙️", tooltip: "Anything that doesn't fit another category — memberships, subscriptions, etc." },
+const ENTRY_TYPES: { value: EntryType; label: string; tooltip: string }[] = [
+  { value: "contact",  label: "Contact",      tooltip: "Important people to reach — doctor, lawyer, work manager, etc." },
+  { value: "login",    label: "Login",        tooltip: "Website & app credentials — email, streaming, online banking, etc." },
+  { value: "financial",label: "Financial",    tooltip: "Bank accounts, investments, retirement funds, routing numbers, etc." },
+  { value: "card",     label: "Card",         tooltip: "Credit & debit cards — card number, CVV, PIN, expiration, etc." },
+  { value: "identity", label: "ID / Passport",tooltip: "Passports, driver's licenses, national IDs, and other identity documents." },
+  { value: "crypto",   label: "Crypto",       tooltip: "Crypto wallets & exchanges — seed phrases, wallet addresses, etc." },
+  { value: "file",     label: "Document",     tooltip: "Physical documents — will, insurance policy, property deed, etc." },
+  { value: "note",     label: "Note",         tooltip: "A personal note — instructions, wishes, or anything in your own words." },
+  { value: "custom",   label: "Custom",       tooltip: "Anything that doesn't fit another category — memberships, subscriptions, etc." },
 ];
 
 function AddEntryForm({
@@ -931,13 +931,14 @@ function AddEntryForm({
                   type="button"
                   onClick={() => setType(t.value)}
                   className={cn(
-                    "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors",
+                    "flex items-center gap-1.5 pl-2 pr-3 py-1.5 rounded-full text-xs font-medium border transition-colors",
                     type === t.value
                       ? "bg-primary text-white border-primary"
                       : "border-border text-text-secondary hover:border-primary/50 hover:text-text-primary"
                   )}
                 >
-                  {t.icon} {t.label}
+                  <EntryTypeIcon type={t.value} size="sm" selected={type === t.value} />
+                  {t.label}
                 </button>
               </Tooltip>
             ))}
@@ -993,7 +994,6 @@ function EntryCard({
   const [editing, setEditing] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const d = decrypted as Record<string, string> | undefined;
-  const icon = entryTypeIcon(entry.entry_type as EntryType);
   const title = d?.title ?? entry.entry_type;
 
   const favMutation = useMutation({
@@ -1031,7 +1031,7 @@ function EntryCard({
             className="h-4 w-4 text-text-muted/40 hover:text-text-muted flex-shrink-0 cursor-grab active:cursor-grabbing"
             onClick={(e) => e.stopPropagation()}
           />
-          <span className="text-text-muted">{icon}</span>
+          <EntryTypeIcon type={entry.entry_type} />
           <div className="min-w-0">
             <p className="text-sm font-medium text-text-primary truncate">{title}</p>
             {title.toLowerCase() !== entry.entry_type.toLowerCase() && (
@@ -1880,9 +1880,7 @@ function VaultPreviewModal({
                       onClick={() => toggleGroup(group.type)}
                     >
                       <div className="flex items-center gap-2.5">
-                        <span className="text-text-muted text-base">
-                          {entryTypeIcon(group.type as EntryType)}
-                        </span>
+                        <EntryTypeIcon type={group.type} />
                         <span className="text-sm font-semibold text-text-primary">{group.label}</span>
                         <span className="text-xs text-text-muted bg-surface-muted px-2 py-0.5 rounded-full font-medium">
                           {group.items.length}

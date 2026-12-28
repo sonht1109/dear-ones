@@ -83,21 +83,6 @@ export function truncate(str: string, maxLength: number): string {
   return str.slice(0, maxLength) + "…";
 }
 
-export function entryTypeIcon(type: string): string {
-  const icons: Record<string, string> = {
-    login: "🔑",
-    note: "📝",
-    file: "📎",
-    contact: "👤",
-    financial: "🏦",
-    card: "💳",
-    identity: "🪪",
-    crypto: "🪙",
-    custom: "⚙️",
-  };
-  return icons[type] ?? "📄";
-}
-
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }

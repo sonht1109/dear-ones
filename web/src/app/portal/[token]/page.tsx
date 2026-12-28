@@ -16,6 +16,7 @@ import {
   ChevronDown,
   ChevronUp,
   AlertCircle,
+  AlertTriangle,
   Download,
 } from "lucide-react";
 import { APIError } from "@/lib/api";
@@ -40,9 +41,10 @@ async function portalFetch<T>(path: string, init?: RequestInit): Promise<T> {
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { cn, entryTypeIcon } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { unwrapCEKForBeneficiary, decryptObject, decrypt } from "@/lib/crypto";
 import { EntryContent } from "@/components/entry-content";
+import { EntryTypeIcon } from "@/components/entry-type-icon";
 import { getEntryFields } from "@/lib/entry-fields";
 import { parseAttachments, saveBlob } from "@/lib/files";
 import type { EntryType } from "@/types";
@@ -414,9 +416,7 @@ function VaultView({
                   onClick={() => toggleGroup(group.type)}
                 >
                   <div className="flex items-center gap-2.5">
-                    <span className="text-text-muted text-base">
-                      {entryTypeIcon(group.type as Parameters<typeof entryTypeIcon>[0])}
-                    </span>
+                    <EntryTypeIcon type={group.type} />
                     <span className="text-sm font-semibold text-text-primary">{group.label}</span>
                     <span className="text-xs text-text-muted bg-surface-muted px-2 py-0.5 rounded-full font-medium">
                       {group.items.length}
@@ -468,7 +468,7 @@ function VaultView({
 
       <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-5 py-4 space-y-3 print:hidden">
         <div className="flex items-start gap-3">
-          <span className="text-xl leading-none mt-0.5">⚠️</span>
+          <AlertTriangle className="h-5 w-5 flex-shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
           <div className="space-y-1">
             <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">Save this information now</p>
             <p className="text-sm text-amber-800 dark:text-amber-300 leading-relaxed">
