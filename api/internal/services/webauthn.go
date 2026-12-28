@@ -7,7 +7,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
+	"time"
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
@@ -55,6 +57,25 @@ func NewWebAuthnService(cfg *config.Config, repos *repository.Repos) (*WebAuthnS
 		return nil, err
 	}
 	return &WebAuthnService{wapi: wapi, repos: repos}, nil
+}
+
+const challengeCleanInterval = time.Hour
+
+// RunCleaner removes expired challenges, for example after a canceled passkey login.
+func (s *WebAuthnService) RunCleaner(ctx context.Context) {
+	ticker := time.NewTicker(challengeCleanInterval)
+	defer ticker.Stop()
+	for {
+		// The next run tries again after an error.
+		if err := s.repos.Passkeys.PruneExpiredChallenges(ctx); err != nil {
+			log.Printf("passkey cleaner: %v", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
 }
 
 // BeginRegistration generates a WebAuthn credential creation challenge.
