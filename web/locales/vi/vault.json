@@ -227,14 +227,10 @@
     "failed": "Không đặt được bậc"
   },
   "preview": {
-    "secureDelivery": "Chuyển giao an toàn",
     "ownerPreview": "Chủ két xem trước",
-    "messageTitle": "Lời nhắn dành cho bạn",
-    "empty": "Két này chưa có mục nào.",
-    "summary": "{items} mục · {groups} nhóm",
     "howItLooks": "Người nhận sẽ thấy như thế này",
     "howItLooksHelp": "Họ sẽ thấy nút lưu dạng JSON và nút in để giữ một bản trước khi đường dẫn hết hạn. Bạn có thể in bản xem trước này, hoặc đóng lại để tiếp tục chỉnh sửa.",
     "print": "In bản xem trước",
-    "footer": "{appName} · Thông tin của bạn được mã hóa đầu cuối và chỉ được giải mã trong trình duyệt của bạn."
+    "close": "Đóng bản xem trước"
   }
 }

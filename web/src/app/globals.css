@@ -42,43 +42,46 @@
     --color-destructive-700: #97221C;
   }
 
-  .dark {
-    color-scheme: dark;
-    --color-background: #0E1511;
-    --color-surface: #17211B;
-    --color-surface-muted: #202C25;
-    --color-border: #33443A;
-    --color-text-primary: #E8F0EA;
-    --color-text-secondary: #B3C1B8;
-    --color-text-muted: #93A59A;
-    --color-shell: #0A1F15;
-    --color-primary: #4DB583;
-    --color-primary-foreground: #06170E;
-    --color-primary-50: #16291F;
-    --color-primary-100: #1B3527;
-    --color-primary-200: #24472F;
-    --color-primary-300: #37704F;
-    --color-primary-500: #4DB583;
-    --color-primary-600: #6CC799;
-    --color-primary-700: #8FD8B2;
-    --color-accent: #F5B82E;
-    --color-accent-foreground: #2B1E00;
-    --color-accent-50: #2E2509;
-    --color-accent-100: #3D310C;
-    --color-accent-500: #C8921A;
-    --color-accent-600: #FFCB52;
-    --color-accent-700: #F7CF72;
-    --color-success: #4DB583;
-    --color-success-50: #16291F;
-    --color-success-200: #2B5A40;
-    --color-success-500: #4DB583;
-    --color-success-600: #4DB583;
-    --color-success-700: #8FD8B2;
-    --color-destructive: #F2877F;
-    --color-destructive-foreground: #2A0705;
-    --color-destructive-50: #331A18;
-    --color-destructive-500: #F2877F;
-    --color-destructive-700: #F8ABA5;
+  /* Paper is white, so a print always uses the light colors. */
+  @media screen {
+    .dark {
+      color-scheme: dark;
+      --color-background: #0E1511;
+      --color-surface: #17211B;
+      --color-surface-muted: #202C25;
+      --color-border: #33443A;
+      --color-text-primary: #E8F0EA;
+      --color-text-secondary: #B3C1B8;
+      --color-text-muted: #93A59A;
+      --color-shell: #0A1F15;
+      --color-primary: #4DB583;
+      --color-primary-foreground: #06170E;
+      --color-primary-50: #16291F;
+      --color-primary-100: #1B3527;
+      --color-primary-200: #24472F;
+      --color-primary-300: #37704F;
+      --color-primary-500: #4DB583;
+      --color-primary-600: #6CC799;
+      --color-primary-700: #8FD8B2;
+      --color-accent: #F5B82E;
+      --color-accent-foreground: #2B1E00;
+      --color-accent-50: #2E2509;
+      --color-accent-100: #3D310C;
+      --color-accent-500: #C8921A;
+      --color-accent-600: #FFCB52;
+      --color-accent-700: #F7CF72;
+      --color-success: #4DB583;
+      --color-success-50: #16291F;
+      --color-success-200: #2B5A40;
+      --color-success-500: #4DB583;
+      --color-success-600: #4DB583;
+      --color-success-700: #8FD8B2;
+      --color-destructive: #F2877F;
+      --color-destructive-foreground: #2A0705;
+      --color-destructive-50: #331A18;
+      --color-destructive-500: #F2877F;
+      --color-destructive-700: #F8ABA5;
+    }
   }
 
   * {
@@ -135,9 +138,9 @@
 }
 
 /* Rich text display — used for delivery messages */
-.prose-sm h1 { font-size: 1.15rem; font-weight: 600; line-height: 1.4; margin-bottom: 0.4rem; color: var(--color-text-primary); }
-.prose-sm h2 { font-size: 1rem; font-weight: 600; line-height: 1.4; margin-bottom: 0.35rem; color: var(--color-text-primary); }
-.prose-sm p { margin-bottom: 0.5rem; }
+.prose-sm h1 { font-size: 1.25em; font-weight: 600; line-height: 1.4; margin-bottom: 0.4rem; color: var(--color-text-primary); }
+.prose-sm h2 { font-size: 1.1em; font-weight: 600; line-height: 1.4; margin-bottom: 0.35rem; color: var(--color-text-primary); }
+.prose-sm p { margin-bottom: 0.75em; }
 .prose-sm p:last-child { margin-bottom: 0; }
 .prose-sm strong { font-weight: 600; }
 .prose-sm em { font-style: italic; }

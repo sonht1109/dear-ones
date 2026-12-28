@@ -98,5 +98,5 @@ export function applyAccentColor(hex: string) {
     style.id = STYLE_ID;
     document.head.append(style);
   }
-  style.textContent = `html:root{${rules(light)}}html.dark{${rules(dark)}}`;
+  style.textContent = `html:root{${rules(light)}}@media screen{html.dark{${rules(dark)}}}`;
 }

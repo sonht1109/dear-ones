@@ -1,6 +1,5 @@
 "use client";
 
-import { DEFAULT_APP_NAME, LOGO_SVG } from "@/lib/brand";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal, flushSync } from "react-dom";
 import DOMPurify from "dompurify";
@@ -31,9 +30,7 @@ import {
   MailCheck,
   Eye,
   Shield,
-  ShieldEllipsis,
   Unlock,
-  Heart,
   Phone,
   BadgeCheck,
   Star,
@@ -48,6 +45,8 @@ import {
 } from "lucide-react";
 import { api, APIError } from "@/lib/api";
 import { EntryContent, EntryFields } from "@/components/entry-content";
+import { DeliveredVault } from "@/components/delivered-vault";
+import { RecipientHeader, useAppName } from "@/components/recipient-frame";
 import { EntryForm } from "@/components/entry-form";
 import { EntryTypeIcon } from "@/components/entry-type-icon";
 import { copyAttachments, parseAttachments, saveBlob } from "@/lib/files";
@@ -1773,27 +1772,10 @@ function VaultPreviewModal({
   onClose: () => void;
 }) {
   const t = useTranslations("vault");
-  const { data: branding } = useQuery({ queryKey: ["branding"], queryFn: () => api.getBranding(), staleTime: Infinity });
-  const appName = branding?.app_name || DEFAULT_APP_NAME;
-  const [expandedEntry, setExpandedEntry] = useState<string | null>(null);
+  const tp = useTranslations("portal");
+  const { appName } = useAppName();
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
-
-  const PREVIEW_GROUPS: typeof VAULT_ENTRY_GROUPS = [
-    { type: "contact",   labelKey: "groups.contact" },
-    { type: "login",     labelKey: "groups.login" },
-    { type: "financial", labelKey: "groups.financial" },
-    { type: "card",      labelKey: "groups.card" },
-    { type: "identity",  labelKey: "groups.identity" },
-    { type: "crypto",    labelKey: "groups.crypto" },
-    { type: "file",      labelKey: "groups.file" },
-    { type: "note",      labelKey: "groups.note" },
-    { type: "custom",    labelKey: "groups.custom" },
-  ];
-
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(
-    () => new Set(PREVIEW_GROUPS.map((g) => g.type))
-  );
   const [printing, setPrinting] = useState(false);
 
   const handlePrint = () => {
@@ -1804,147 +1786,46 @@ function VaultPreviewModal({
     setPrinting(false);
   };
 
-  const grouped = PREVIEW_GROUPS
-    .map((g) => ({ ...g, items: entries.filter((e) => e.entry_type === g.type) }))
-    .filter((g) => g.items.length > 0);
-
-  const knownTypes = new Set(PREVIEW_GROUPS.map((g) => g.type));
-  const ungrouped = entries.filter((e) => !knownTypes.has(e.entry_type));
-  if (ungrouped.length > 0) grouped.push({ type: "_other", labelKey: "groups.custom", items: ungrouped });
-
-  const toggleGroup = (type: string) =>
-    setCollapsedGroups((prev) => {
-      const next = new Set(prev);
-      next.has(type) ? next.delete(type) : next.add(type);
-      return next;
-    });
-
   const modal = (
     <div data-print-modal className="fixed inset-0 z-[9999] flex flex-col overflow-y-auto bg-background">
-      {/* Matches portal header exactly */}
-      <header className="flex items-center gap-2.5 px-6 py-4 bg-transparent sticky top-0 z-10">
-        {branding?.app_name ? (
-          <ShieldEllipsis className="h-5 w-5 text-primary" aria-hidden />
-        ) : (
-          <img src={LOGO_SVG} alt={appName} className="h-7 w-7 rounded-md" />
-        )}
-        <span className="text-base font-semibold text-text-primary">{appName}</span>
-        <span className="text-text-muted mx-1">·</span>
-        <span className="text-sm text-text-muted">{t("preview.secureDelivery")}</span>
-        <div className="ml-auto flex items-center gap-3">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-medium border border-amber-200">
-            <Eye className="h-3 w-3" /> {t("preview.ownerPreview")}
-          </span>
-          <Button size="sm" variant="ghost" onClick={onClose}>
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      </header>
+      <RecipientHeader className="sticky top-0 z-10 print:static">
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-accent-foreground print:hidden">
+          <Eye className="h-3.5 w-3.5" aria-hidden /> {t("preview.ownerPreview")}
+        </span>
+        <Button
+          size="icon"
+          variant="ghost"
+          onClick={onClose}
+          aria-label={t("preview.close")}
+          className="text-white hover:bg-white/10 hover:text-white print:hidden"
+        >
+          <X className="h-5 w-5" aria-hidden />
+        </Button>
+      </RecipientHeader>
 
-      {/* Matches portal main layout exactly */}
-      <main className="flex-1 flex flex-col items-center p-4">
-        <div className="w-full max-w-2xl space-y-5 py-8">
-          {/* Vault header — matches VaultView in portal */}
-          <div className="text-center pt-2">
-            <div className="h-16 w-16 rounded-full bg-rose-50 flex items-center justify-center mx-auto mb-4" style={{ boxShadow: "0 0 0 6px #fff1f2" }}>
-              <Heart className="h-7 w-7 text-rose-400" />
-            </div>
-            <h1 className="text-2xl font-semibold text-text-primary">{vault.name}</h1>
-            {vault.description && (
-              <p className="text-sm text-text-secondary mt-2 max-w-sm mx-auto">{vault.description}</p>
-            )}
-          </div>
-
-          {/* Delivery message — matches portal style */}
-          {deliveryMessage && (
-            <div className="rounded-xl border border-amber-200/80 dark:border-amber-700/60 bg-amber-50/60 dark:bg-amber-950/30 px-5 py-5">
-              <p className="text-xs font-semibold text-amber-700/80 dark:text-amber-400/80 mb-3 uppercase tracking-wider">{t("preview.messageTitle")}</p>
-              <div className="text-sm text-text-primary leading-relaxed prose-sm" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(deliveryMessage) }} />
-            </div>
-          )}
-
-          {/* Entries — grouped, matches portal exactly */}
-          {entries.length === 0 ? (
-            <div className="rounded-xl bg-surface/80 py-10 text-center text-sm text-text-muted" style={{ boxShadow: "0 1px 6px rgba(0,0,0,0.05)" }}>
-              {t("preview.empty")}
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <p className="text-xs text-text-muted font-medium px-1 mb-1">
-                {t("preview.summary", { items: entries.length, groups: grouped.length })}
-              </p>
-              {grouped.map((group) => {
-                const isCollapsed = collapsedGroups.has(group.type);
-                return (
-                  <div key={group.type} className="rounded-xl overflow-hidden" style={{ boxShadow: "0 1px 6px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04)" }}>
-                    <button
-                      className="w-full flex items-center justify-between px-4 py-3 bg-surface hover:bg-surface-muted/50 transition-colors"
-                      onClick={() => toggleGroup(group.type)}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <EntryTypeIcon type={group.type} />
-                        <span className="text-sm font-semibold text-text-primary">{t(group.labelKey)}</span>
-                        <span className="text-xs text-text-muted bg-surface-muted px-2 py-0.5 rounded-full font-medium">
-                          {group.items.length}
-                        </span>
-                      </div>
-                      {isCollapsed
-                        ? <ChevronDown className="h-4 w-4 text-text-muted flex-shrink-0" />
-                        : <ChevronUp className="h-4 w-4 text-text-muted flex-shrink-0" />}
-                    </button>
-                    {(printing || !isCollapsed) && (
-                      <div className="border-t border-border/40">
-                        {group.items.map((entry, idx) => {
-                          const d = decryptedEntries[entry.id] as Record<string, string> | undefined;
-                          const typeKey = `entryType.${entry.entry_type}` as const;
-                          const title = d?.title ?? (t.has(typeKey) ? t(typeKey) : entry.entry_type);
-                          const expanded = expandedEntry === entry.id;
-                          const isLast = idx === group.items.length - 1;
-                          return (
-                            <div key={entry.id} className={cn("bg-surface", !isLast && "border-b border-border/30")}>
-                              <div
-                                className="flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-surface-muted/40 transition-colors"
-                                onClick={() => setExpandedEntry((p) => (p === entry.id ? null : entry.id))}
-                              >
-                                <p className="text-sm font-medium text-text-primary truncate">{title}</p>
-                                {!printing && (expanded
-                                  ? <ChevronUp className="h-4 w-4 text-text-muted flex-shrink-0 ml-2" />
-                                  : <ChevronDown className="h-4 w-4 text-text-muted flex-shrink-0 ml-2" />)}
-                              </div>
-                              {(printing || expanded) && d && (
-                                <div className="border-t border-border/40 px-4 py-4 space-y-4 bg-surface-muted">
-                                  <EntryContent type={entry.entry_type} data={d} cek={cek} readPart={api.readFilePart} />
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Save options — matches portal style */}
-          <div className="rounded-xl border border-border bg-surface-muted px-5 py-4 space-y-3 print:hidden">
-            <p className="text-sm font-medium text-text-primary">{t("preview.howItLooks")}</p>
-            <p className="text-xs text-text-secondary leading-relaxed">
-              {t("preview.howItLooksHelp")}
-            </p>
-            <button
-              onClick={handlePrint}
-              className="w-full rounded-lg border border-border bg-surface hover:bg-surface-muted text-text-primary text-sm font-medium py-2.5 transition-colors"
-            >
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10 sm:py-14">
+        <DeliveredVault
+          name={vault.name}
+          description={vault.description}
+          message={deliveryMessage}
+          entries={entries}
+          decryptedEntries={decryptedEntries}
+          cek={cek}
+          readPart={api.readFilePart}
+          printing={printing}
+        >
+          <section className="rounded-lg bg-surface-muted px-5 py-5 print:hidden sm:px-8 sm:py-6">
+            <h2 className="text-lg font-bold text-text-primary">{t("preview.howItLooks")}</h2>
+            <p className="mt-1 max-w-[65ch] text-base text-text-secondary">{t("preview.howItLooksHelp")}</p>
+            <Button variant="outline" className="mt-4 h-11 w-full sm:w-auto" onClick={handlePrint}>
               {t("preview.print")}
-            </button>
-          </div>
-        </div>
+            </Button>
+          </section>
+        </DeliveredVault>
       </main>
 
-      <footer className="py-4 text-center text-xs text-text-muted border-t border-border">
-        {t("preview.footer", { appName })}
+      <footer className="px-4 pb-8 text-center text-xs text-text-muted">
+        {tp("delivery.footer", { appName })}
       </footer>
     </div>
   );

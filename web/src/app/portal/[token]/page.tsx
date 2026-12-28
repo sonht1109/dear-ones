@@ -1,27 +1,15 @@
 "use client";
 
-import { SourceNotice } from "@/components/source-notice";
-import { DEFAULT_APP_NAME, LOGO_SVG } from "@/lib/brand";
+import { RecipientFrame, useAppName } from "@/components/recipient-frame";
+import { DeliveredVault } from "@/components/delivered-vault";
 import { useState, useEffect } from "react";
 import { flushSync } from "react-dom";
-import DOMPurify from "dompurify";
 import { useTranslations } from "next-intl";
-import { LanguageSwitcher } from "@/components/language-switcher";
 import { useFormat } from "@/i18n/use-format";
 import { useParams } from "next/navigation";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import {
-  ShieldEllipsis as Shield,
-  Heart,
-  Lock,
-  Unlock,
-  ChevronDown,
-  ChevronUp,
-  AlertCircle,
-  AlertTriangle,
-  Download,
-} from "lucide-react";
+import { Download, Heart, Lock, Printer } from "lucide-react";
 import { APIError } from "@/lib/api";
 
 // Portal calls use plain fetch — no auth headers, no shared token state
@@ -43,11 +31,7 @@ async function portalFetch<T>(path: string, init?: RequestInit): Promise<T> {
 }
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 import { unwrapCEKForBeneficiary, decryptObject, decrypt } from "@/lib/crypto";
-import { EntryContent } from "@/components/entry-content";
-import { EntryTypeIcon } from "@/components/entry-type-icon";
 import { getEntryFields } from "@/lib/entry-fields";
 import { parseAttachments, saveBlob } from "@/lib/files";
 import type { EntryType } from "@/types";
@@ -62,12 +46,7 @@ type PortalState =
 export default function PortalPage() {
   const t = useTranslations("portal");
   const params = useParams<{ token: string }>();
-  const { data: branding } = useQuery({
-    queryKey: ["branding"],
-    queryFn: () => api.getBranding(),
-    staleTime: Infinity,
-  });
-  const appName = branding?.app_name || DEFAULT_APP_NAME;
+  const { appName } = useAppName();
   const [state, setState] = useState<PortalState>("verifying");
   const [errorMsg, setErrorMsg] = useState("");
   const [vaultData, setVaultData] = useState<{
@@ -81,7 +60,6 @@ export default function PortalPage() {
   const [cek, setCek] = useState<Uint8Array | null>(null);
   const [sharedSecret, setSharedSecret] = useState("");
   const [unlocking, setUnlocking] = useState(false);
-  const [expandedEntry, setExpandedEntry] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
 
   const verifyMutation = useMutation({
@@ -161,62 +139,36 @@ export default function PortalPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
-      {/* Header — borderless, blends with gradient */}
-      <header className="flex items-center gap-2.5 px-6 py-4 bg-transparent">
-        {branding?.app_name ? (
-          <Shield className="h-5 w-5 text-primary" aria-hidden />
-        ) : (
-          <img src={LOGO_SVG} alt={appName} className="h-7 w-7 rounded-md" />
-        )}
-        <span className="text-base font-semibold text-text-primary">{appName}</span>
-        <span className="text-text-muted mx-1">·</span>
-        <span className="text-sm text-text-muted">{t("delivery.header")}</span>
-      </header>
+    <RecipientFrame label={t("delivery.header")} footer={t("delivery.footer", { appName })}>
+      {state === "verifying" && (
+        <p role="status" className="text-center text-base text-text-secondary">{t("delivery.verifying")}</p>
+      )}
 
-      <main className="flex-1 flex flex-col items-center justify-center p-4">
-        {state === "verifying" && (
-          <div className="text-center text-text-muted text-sm">{t("delivery.verifying")}</div>
-        )}
+      {state === "error" && <ErrorState message={errorMsg} />}
 
-        {state === "error" && <ErrorState message={errorMsg} />}
+      {state === "unlock" && (
+        <UnlockForm
+          sharedSecret={sharedSecret}
+          onSecretChange={setSharedSecret}
+          onUnlock={handleUnlock}
+          loading={unlocking}
+          error={errorMsg}
+          hint={hint}
+        />
+      )}
 
-        {state === "unlock" && (
-          <UnlockForm
-            sharedSecret={sharedSecret}
-            onSecretChange={setSharedSecret}
-            onUnlock={handleUnlock}
-            loading={unlocking}
-            error={errorMsg}
-            hint={hint}
-          />
-        )}
-
-        {state === "vaults" && vaultData && cek && (
-          <VaultView
-            vault={vaultData.vault}
-            entries={vaultData.entries}
-            decryptedEntries={decryptedEntries}
-            deliveryMessage={deliveryMessage}
-            expiresAt={vaultData.expires_at}
-            expandedEntry={expandedEntry}
-            cek={cek}
-            accessToken={params.token}
-            onToggleEntry={(id) =>
-              setExpandedEntry((prev) => (prev === id ? null : id))
-            }
-          />
-        )}
-      </main>
-
-      <footer className="py-5 text-center text-xs text-text-muted">
-        <div className="mb-3 print:hidden">
-          <LanguageSwitcher />
-        </div>
-        {t("delivery.footer", { appName })}
-        <SourceNotice className="mt-2" />
-      </footer>
-    </div>
+      {state === "vaults" && vaultData && cek && (
+        <VaultView
+          vault={vaultData.vault}
+          entries={vaultData.entries}
+          decryptedEntries={decryptedEntries}
+          deliveryMessage={deliveryMessage}
+          expiresAt={vaultData.expires_at}
+          cek={cek}
+          accessToken={params.token}
+        />
+      )}
+    </RecipientFrame>
   );
 }
 
@@ -238,80 +190,46 @@ function UnlockForm({
   const t = useTranslations("portal");
   const tc = useTranslations("common");
   return (
-    <div className="w-full max-w-md space-y-6">
-      <div className="text-center">
-        <div
-          className="h-20 w-20 rounded-full bg-rose-50 flex items-center justify-center mx-auto mb-5"
-          style={{ boxShadow: "0 0 0 8px #fff1f2, 0 0 0 14px #ffe4e6" }}
-        >
-          <Heart className="h-9 w-9 text-rose-400" />
-        </div>
-        <h1 className="text-2xl font-semibold text-text-primary">{t("delivery.title")}</h1>
-        <p className="text-sm text-text-secondary mt-2.5 max-w-xs mx-auto leading-relaxed">
-          {t("delivery.intro")}
-        </p>
-      </div>
+    <div className="mx-auto max-w-md">
+      <Heart className="h-9 w-9 fill-accent text-accent" aria-hidden />
+      <h1 className="mt-4 text-2xl font-bold text-text-primary sm:text-3xl">{t("delivery.title")}</h1>
+      <p className="mt-3 text-base text-text-secondary">{t("delivery.intro")}</p>
 
-      <div className="bg-surface rounded-2xl p-6 space-y-4" style={{ boxShadow: "0 4px 24px rgba(0,0,0,0.07), 0 1px 4px rgba(0,0,0,0.04)" }}>
-        <div className="flex items-start gap-2.5 p-3 rounded-xl bg-rose-50/70 border border-rose-100">
-          <Lock className="h-4 w-4 text-rose-400 flex-shrink-0 mt-0.5" />
-          <p className="text-xs text-rose-700/80">
-            {t("delivery.encrypted")}
-          </p>
-        </div>
-
+      <form
+        className="mt-8 space-y-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onUnlock();
+        }}
+      >
         {hint && (
-          <div className="px-1">
-            <p className="text-xs text-text-muted mb-1">{t("delivery.hintTitle")}</p>
-            <p className="text-sm text-text-primary font-medium">{hint}</p>
+          <div className="rounded-lg bg-surface-muted px-4 py-3">
+            <p className="text-sm text-text-secondary">{t("delivery.hintTitle")}</p>
+            <p className="mt-0.5 text-base font-semibold text-text-primary [overflow-wrap:anywhere]">{hint}</p>
           </div>
         )}
-
         <PasswordInput
           label={tc("accessKey.label")}
           placeholder={t("delivery.keyPlaceholder")}
           hint={t("delivery.keyHint")}
+          error={error}
+          autoComplete="off"
           value={sharedSecret}
           onChange={(e) => onSecretChange(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && onUnlock()}
         />
-
-        {error && (
-          <div className="flex items-center gap-2 text-xs text-destructive">
-            <AlertCircle className="h-3.5 w-3.5 flex-shrink-0" />
-            {error}
-          </div>
-        )}
-
-        <Button
-          className="w-full gap-2"
-          onClick={onUnlock}
-          loading={loading}
-          disabled={!sharedSecret.trim()}
-        >
-          <Unlock className="h-4 w-4" />
+        <Button type="submit" size="lg" className="w-full" loading={loading} disabled={!sharedSecret.trim()}>
           {t("delivery.unlock")}
         </Button>
-      </div>
+      </form>
 
-      <p className="text-xs text-text-muted text-center">
-        {t("delivery.noKey")}
+      <p className="mt-6 text-sm text-text-secondary">{t("delivery.noKey")}</p>
+      <p className="mt-6 flex items-start gap-2.5 border-t border-border pt-5 text-sm text-text-muted">
+        <Lock className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden />
+        {t("delivery.encrypted")}
       </p>
     </div>
   );
 }
-
-const ENTRY_GROUPS = [
-  { type: "contact",   label: "groups.contact" },
-  { type: "login",     label: "groups.login" },
-  { type: "financial", label: "groups.financial" },
-  { type: "card",      label: "groups.card" },
-  { type: "identity",  label: "groups.identity" },
-  { type: "crypto",    label: "groups.crypto" },
-  { type: "file",      label: "groups.file" },
-  { type: "note",      label: "groups.note" },
-  { type: "custom",    label: "groups.other" },
-] as const;
 
 function VaultView({
   vault,
@@ -319,48 +237,21 @@ function VaultView({
   decryptedEntries,
   deliveryMessage,
   expiresAt,
-  expandedEntry,
   cek,
   accessToken,
-  onToggleEntry,
 }: {
   vault: { id: string; name: string; description?: string };
   entries: Array<{ id: string; entry_type: string; encrypted_data: string }>;
   decryptedEntries: Record<string, object>;
   deliveryMessage: string | null;
   expiresAt: string;
-  expandedEntry: string | null;
   cek: Uint8Array;
   accessToken: string;
-  onToggleEntry: (id: string) => void;
 }) {
   const t = useTranslations("portal");
   const tEntries = useTranslations("entries");
   const { formatDate } = useFormat();
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(
-    () => new Set<string>(ENTRY_GROUPS.map((g) => g.type))
-  );
   const [printing, setPrinting] = useState(false);
-
-  const grouped: Array<{
-    type: string;
-    label: (typeof ENTRY_GROUPS)[number]["label"];
-    items: typeof entries;
-  }> = ENTRY_GROUPS
-    .map((g) => ({ ...g, items: entries.filter((e) => e.entry_type === g.type) }))
-    .filter((g) => g.items.length > 0);
-
-  // Catch any entry types not in ENTRY_GROUPS
-  const knownTypes = new Set<string>(ENTRY_GROUPS.map((g) => g.type));
-  const ungrouped = entries.filter((e) => !knownTypes.has(e.entry_type));
-  if (ungrouped.length > 0) grouped.push({ type: "_other", label: "groups.other", items: ungrouped });
-
-  const toggleGroup = (type: string) =>
-    setCollapsedGroups((prev) => {
-      const next = new Set(prev);
-      next.has(type) ? next.delete(type) : next.add(type);
-      return next;
-    });
 
   const handlePrint = () => {
     flushSync(() => setPrinting(true));
@@ -395,140 +286,44 @@ function VaultView({
   };
 
   return (
-    <div className="w-full max-w-2xl space-y-5">
-      <div className="text-center pt-2">
-        <div className="h-16 w-16 rounded-full bg-rose-50 flex items-center justify-center mx-auto mb-4" style={{ boxShadow: "0 0 0 6px #fff1f2" }}>
-          <Heart className="h-7 w-7 text-rose-400" />
-        </div>
-        <h1 className="text-2xl font-semibold text-text-primary">{vault.name}</h1>
-        {vault.description && (
-          <p className="text-sm text-text-secondary mt-2 max-w-sm mx-auto">{vault.description}</p>
-        )}
-      </div>
-
-      {deliveryMessage && (
-        <div className="rounded-xl border border-amber-200/80 dark:border-amber-700/60 bg-amber-50/60 dark:bg-amber-950/30 px-5 py-5">
-          <p className="text-xs font-semibold text-amber-700/80 dark:text-amber-400/80 mb-3 uppercase tracking-wider">{t("delivery.message")}</p>
-          <div className="text-sm text-text-primary leading-relaxed prose-sm" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(deliveryMessage) }} />
-        </div>
-      )}
-
-      {entries.length === 0 ? (
-        <div className="rounded-xl bg-surface/80 py-10 text-center text-sm text-text-muted" style={{ boxShadow: "0 1px 6px rgba(0,0,0,0.05)" }}>
-          {t("delivery.empty")}
-        </div>
-      ) : (
-        <div className="space-y-2">
-          <p className="text-xs text-text-muted font-medium px-1 mb-1">
-            {t("delivery.summary", { items: entries.length, groups: grouped.length })}
-          </p>
-          {grouped.map((group) => {
-            const isCollapsed = collapsedGroups.has(group.type);
-            return (
-              <div key={group.type} className="rounded-xl overflow-hidden" style={{ boxShadow: "0 1px 6px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04)" }}>
-                {/* Group header */}
-                <button
-                  className="w-full flex items-center justify-between px-4 py-3 bg-surface hover:bg-surface-muted/50 transition-colors"
-                  onClick={() => toggleGroup(group.type)}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <EntryTypeIcon type={group.type} />
-                    <span className="text-sm font-semibold text-text-primary">{t(group.label)}</span>
-                    <span className="text-xs text-text-muted bg-surface-muted px-2 py-0.5 rounded-full font-medium">
-                      {group.items.length}
-                    </span>
-                  </div>
-                  {isCollapsed
-                    ? <ChevronDown className="h-4 w-4 text-text-muted flex-shrink-0" />
-                    : <ChevronUp className="h-4 w-4 text-text-muted flex-shrink-0" />}
-                </button>
-
-                {(printing || !isCollapsed) && (
-                <div className="border-t border-border/40">
-                  {group.items.map((entry, idx) => {
-                    const d = decryptedEntries[entry.id] as Record<string, string> | undefined;
-                    const title = d?.title ?? entry.entry_type;
-                    const expanded = expandedEntry === entry.id;
-                    const isLast = idx === group.items.length - 1;
-                    return (
-                      <div key={entry.id} className={cn("bg-surface", !isLast && "border-b border-border/30")}>
-                        <div
-                          className="flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-surface-muted/40 transition-colors"
-                          onClick={() => onToggleEntry(entry.id)}
-                        >
-                          <p className="text-sm font-medium text-text-primary truncate">{title}</p>
-                          {!printing && (expanded
-                            ? <ChevronUp className="h-4 w-4 text-text-muted flex-shrink-0 ml-2" />
-                            : <ChevronDown className="h-4 w-4 text-text-muted flex-shrink-0 ml-2" />)}
-                        </div>
-                        {(printing || expanded) && d && (
-                        <div className="border-t border-border/40 px-4 py-4 space-y-4 bg-surface-muted">
-                          <EntryContent
-                            type={entry.entry_type}
-                            data={d}
-                            cek={cek}
-                            readPart={(id, part) => api.readPortalFilePart(id, part, accessToken)}
-                          />
-                        </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-5 py-4 space-y-3 print:hidden">
-        <div className="flex items-start gap-3">
-          <AlertTriangle className="h-5 w-5 flex-shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-          <div className="space-y-1">
-            <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">{t("delivery.saveTitle")}</p>
-            <p className="text-sm text-amber-800 dark:text-amber-300 leading-relaxed">
-              {t.rich("delivery.expires", { date: formatDate(expiresAt), b: (c) => <strong>{c}</strong> })}
-            </p>
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            onClick={handleDownloadJSON}
-            className="rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-amber-900/30 hover:bg-amber-50 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-200 text-sm font-medium py-2.5 transition-colors flex items-center justify-center gap-2"
-          >
-            <Download className="h-4 w-4" />
-            {t("delivery.saveJson")}
-          </button>
-          <button
-            onClick={handlePrint}
-            className="rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-amber-900/30 hover:bg-amber-50 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-200 text-sm font-medium py-2.5 transition-colors"
-          >
-            {t("delivery.print")}
-          </button>
-        </div>
-        <p className="text-xs text-amber-700/70 dark:text-amber-400/70 text-center">
-          {t("delivery.filesNote")}
+    <DeliveredVault
+      name={vault.name}
+      description={vault.description}
+      message={deliveryMessage}
+      entries={entries}
+      decryptedEntries={decryptedEntries}
+      cek={cek}
+      readPart={(id, part) => api.readPortalFilePart(id, part, accessToken)}
+      printing={printing}
+    >
+      <section className="rounded-lg bg-warning-50 px-5 py-5 print:hidden sm:px-8 sm:py-6">
+        <h2 className="text-lg font-bold text-text-primary">{t("delivery.saveTitle")}</h2>
+        <p className="mt-1 max-w-[65ch] text-base text-text-primary">
+          {t.rich("delivery.expires", { date: formatDate(expiresAt), b: (c) => <strong>{c}</strong> })}
         </p>
-      </div>
-    </div>
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <Button className="h-11" onClick={handlePrint}>
+            <Printer className="h-4 w-4" aria-hidden />
+            {t("delivery.print")}
+          </Button>
+          <Button variant="outline" className="h-11" onClick={handleDownloadJSON}>
+            <Download className="h-4 w-4" aria-hidden />
+            {t("delivery.saveJson")}
+          </Button>
+        </div>
+        <p className="mt-3 text-sm text-text-secondary">{t("delivery.filesNote")}</p>
+      </section>
+    </DeliveredVault>
   );
 }
 
 function ErrorState({ message }: { message: string }) {
   const t = useTranslations("portal");
   return (
-    <div className="w-full max-w-md text-center space-y-4">
-      <div className="h-14 w-14 rounded-full bg-destructive-50 flex items-center justify-center mx-auto">
-        <AlertCircle className="h-7 w-7 text-destructive" />
-      </div>
-      <div>
-        <h1 className="text-xl font-semibold text-text-primary">{t("linkUnavailable")}</h1>
-        <p className="text-sm text-text-secondary mt-2">{message}</p>
-      </div>
-      <p className="text-xs text-text-muted">
-        {t("delivery.errorHelp")}
-      </p>
+    <div className="mx-auto max-w-md">
+      <h1 className="text-2xl font-bold text-text-primary">{t("linkUnavailable")}</h1>
+      <p role="alert" className="mt-3 text-base text-text-primary">{message}</p>
+      <p className="mt-3 text-base text-text-secondary">{t("delivery.errorHelp")}</p>
     </div>
   );
 }

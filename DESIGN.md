@@ -133,6 +133,12 @@ Corners are 0.625rem on surfaces and 0.5rem on controls. Dotted holes separate t
 ### Lists
 One bordered surface with dividers. Do not put each row in its own card.
 
+### Recipient pages
+`web/src/components/recipient-frame.tsx` and `web/src/components/delivered-vault.tsx`. A Binding Green band with a dotted edge is at the top. The page has one column and no sidebar. The message from the owner comes first, then the save panel, then the entries. The owner's preview uses the same view. A print always uses the light colors.
+
+### Emails
+`api/internal/services/email_layout.go`. The band at the top shows the state: calm (green), soon (yellow), alarm (red). The button is always Leaf Green. Use hex values and system fonts, because an email cannot use the tokens or our font files.
+
 ### Navigation
 White text on Binding Green. The active item has a white tint and a heavier weight.
 

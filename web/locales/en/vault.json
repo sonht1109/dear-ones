@@ -227,14 +227,10 @@
     "failed": "Failed to set tier"
   },
   "preview": {
-    "secureDelivery": "Secure delivery",
     "ownerPreview": "Owner preview",
-    "messageTitle": "A message left for you",
-    "empty": "This vault doesn't contain any entries yet.",
-    "summary": "{items, plural, one {# item} other {# items}} · {groups, plural, one {# group} other {# groups}}",
     "howItLooks": "This is how it will look to your beneficiary",
     "howItLooksHelp": "They will see a Save as JSON and Print button to keep a copy before the link expires. You can print this preview or close it to continue editing.",
     "print": "Print this preview",
-    "footer": "{appName} · Your information is end-to-end encrypted and decrypted only in your browser."
+    "close": "Close the preview"
   }
 }
