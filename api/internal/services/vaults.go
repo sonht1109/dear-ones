@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/sonht1109/dear-ones/api/internal/apierr"
@@ -368,15 +370,17 @@ type CreateBeneficiaryInput struct {
 	VerificationMethod string
 	PhotoData          string
 	Language           string // empty means the language of the owner
+	NeedsConfirmation  bool
 }
 
 type UpdateBeneficiaryInput struct {
-	Name         string
-	Email        string
-	Phone        string
-	Relationship string
-	PhotoData    string
-	Language     string // empty means no change
+	Name              string
+	Email             string
+	Phone             string
+	Relationship      string
+	PhotoData         string
+	Language          string // empty means no change
+	NeedsConfirmation *bool  // nil means no change
 }
 
 func (s *BeneficiaryService) Create(ctx context.Context, userID string, input CreateBeneficiaryInput) (*models.Beneficiary, error) {
@@ -389,6 +393,7 @@ func (s *BeneficiaryService) Create(ctx context.Context, userID string, input Cr
 		IsActive:           true,
 		VerificationMethod: orDefault(input.VerificationMethod, "both"),
 		Language:           languageOr(input.Language, ownerLanguage),
+		NeedsConfirmation:  input.NeedsConfirmation,
 	}
 	if input.Phone != "" {
 		b.Phone.String = input.Phone
@@ -403,17 +408,57 @@ func (s *BeneficiaryService) Create(ctx context.Context, userID string, input Cr
 		b.PhotoData.Valid = true
 	}
 
+	confirmURL, err := s.newConfirmation(b)
+	if err != nil {
+		return nil, apierr.ErrInternal
+	}
 	if err := s.repos.Beneficiaries.Create(ctx, b); err != nil {
 		return nil, apierr.ErrInternal
 	}
+	s.sendInvitation(ctx, b, ownerName, confirmURL)
 
+	return b, nil
+}
+
+// People can be slow to answer, and this link gives no access to a vault.
+const confirmationLifetime = 30 * 24 * time.Hour
+
+// newConfirmation replaces the confirmation token of b and returns the new link. The caller must save b
+// before the email is sent. The link is empty if there is nothing to confirm.
+func (s *BeneficiaryService) newConfirmation(b *models.Beneficiary) (string, error) {
+	b.EmailConfirmToken, b.EmailConfirmExpires = models.NullString{}, models.NullTime{}
+	if !b.NeedsConfirmation || b.EmailConfirmed {
+		return "", nil
+	}
+	token, err := generateDeliveryToken()
+	if err != nil {
+		return "", err
+	}
+	b.EmailConfirmToken.String, b.EmailConfirmToken.Valid = hashToken(token), true
+	b.EmailConfirmExpires.Time, b.EmailConfirmExpires.Valid = time.Now().Add(confirmationLifetime), true
+	return fmt.Sprintf("%s/access/confirm?token=%s", s.cfg.BaseURL, token), nil
+}
+
+func (s *BeneficiaryService) sendInvitation(ctx context.Context, b *models.Beneficiary, ownerName, confirmURL string) {
 	s.email.SendAsync(ctx, b.Email, b.Language, "beneficiary_added", map[string]string{
 		"beneficiary_name": b.Name,
 		"owner_name":       ownerName,
 		"app_name":         resolveAppName(ctx, s.repos, s.cfg),
+		"confirm_url":      confirmURL,
+		"expires_at":       formatDate(b.Language, b.EmailConfirmExpires.Time),
 	})
+}
 
-	return b, nil
+// ConfirmEmail uses the link from an invitation. A delivery never waits for this.
+func (s *BeneficiaryService) ConfirmEmail(ctx context.Context, token string) error {
+	confirmed, err := s.repos.Beneficiaries.ConfirmEmail(ctx, hashToken(token))
+	if err != nil {
+		return apierr.ErrInternal
+	}
+	if !confirmed {
+		return apierr.New(http.StatusBadRequest, "invalid_token", "This link is invalid or has expired")
+	}
+	return nil
 }
 
 // owner returns the name and the language of the owner for emails to other people.
@@ -464,15 +509,23 @@ func (s *BeneficiaryService) Update(ctx context.Context, id, userID string, inpu
 		b.Name = input.Name
 	}
 	b.Language = languageOr(input.Language, b.Language)
+	invite := false
 	if input.Email != "" && input.Email != b.Email {
 		b.Email = input.Email
-
-		ownerName, _ := s.owner(ctx, userID)
-		s.email.SendAsync(ctx, b.Email, b.Language, "beneficiary_added", map[string]string{
-			"beneficiary_name": b.Name,
-			"owner_name":       ownerName,
-			"app_name":         resolveAppName(ctx, s.repos, s.cfg),
-		})
+		b.EmailConfirmed = false
+		invite = true
+	}
+	confirmURL := ""
+	needsConfirmation := b.NeedsConfirmation
+	if input.NeedsConfirmation != nil {
+		needsConfirmation = *input.NeedsConfirmation
+	}
+	if invite || needsConfirmation != b.NeedsConfirmation {
+		invite = invite || (needsConfirmation && !b.EmailConfirmed)
+		b.NeedsConfirmation = needsConfirmation
+		if confirmURL, err = s.newConfirmation(b); err != nil {
+			return nil, apierr.ErrInternal
+		}
 	}
 	b.Phone.String = input.Phone
 	b.Phone.Valid = input.Phone != ""
@@ -483,6 +536,10 @@ func (s *BeneficiaryService) Update(ctx context.Context, id, userID string, inpu
 
 	if err := s.repos.Beneficiaries.Update(ctx, b); err != nil {
 		return nil, apierr.ErrInternal
+	}
+	if invite {
+		ownerName, _ := s.owner(ctx, userID)
+		s.sendInvitation(ctx, b, ownerName, confirmURL)
 	}
 	return b, nil
 }
@@ -598,11 +655,14 @@ func (s *BeneficiaryService) ResendConfirmation(ctx context.Context, id, userID 
 		return apierr.ErrNotFound
 	}
 
+	confirmURL, err := s.newConfirmation(b)
+	if err != nil {
+		return apierr.ErrInternal
+	}
+	if err := s.repos.Beneficiaries.Update(ctx, b); err != nil {
+		return apierr.ErrInternal
+	}
 	ownerName, _ := s.owner(ctx, userID)
-	s.email.SendAsync(ctx, b.Email, b.Language, "beneficiary_added", map[string]string{
-		"beneficiary_name": b.Name,
-		"owner_name":       ownerName,
-		"app_name":         resolveAppName(ctx, s.repos, s.cfg),
-	})
+	s.sendInvitation(ctx, b, ownerName, confirmURL)
 	return nil
 }

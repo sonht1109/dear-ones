@@ -194,7 +194,7 @@
   },
   "row": {
     "confirmed": "Đã xác nhận",
-    "invited": "Đã mời",
+    "notConfirmed": "Chưa xác nhận",
     "changeKey": "Đổi khóa truy cập",
     "revoke": "Thu hồi quyền truy cập",
     "confirmRevoke": "Thu hồi quyền truy cập két này của {name}?",

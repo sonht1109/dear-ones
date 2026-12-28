@@ -216,6 +216,7 @@ func New(cfg *config.Config, h *handlers.Handlers) http.Handler {
 			r.Use(httprate.LimitByIP(10, time.Minute))
 			r.Post("/access/initiate", h.BeneficiaryAccess.Initiate)
 			r.Get("/access/portal", h.BeneficiaryAccess.GetPortal)
+			r.Post("/access/confirm", h.BeneficiaryAccess.ConfirmEmail)
 		})
 	})
 

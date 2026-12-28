@@ -26,6 +26,22 @@ func (h *BeneficiaryAccessHandler) Initiate(w http.ResponseWriter, r *http.Reque
 	respond.JSON(w, http.StatusOK, map[string]string{"status": "sent"})
 }
 
+// ConfirmEmail confirms the email address of a beneficiary with the token from the invitation.
+func (h *BeneficiaryAccessHandler) ConfirmEmail(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Token string `json:"token"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Token == "" {
+		respond.Error(w, apierr.ErrInvalidInput)
+		return
+	}
+	if err := h.svcs.Beneficiaries.ConfirmEmail(r.Context(), req.Token); err != nil {
+		respond.Error(w, err)
+		return
+	}
+	respond.JSON(w, http.StatusOK, map[string]string{"status": "confirmed"})
+}
+
 // GetPortal validates a token and returns the beneficiary's portal info.
 func (h *BeneficiaryAccessHandler) GetPortal(w http.ResponseWriter, r *http.Request) {
 	token := r.URL.Query().Get("token")

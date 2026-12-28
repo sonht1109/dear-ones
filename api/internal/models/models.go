@@ -173,8 +173,9 @@ type Beneficiary struct {
 	Phone               NullString `db:"phone"                json:"phone,omitempty"`
 	Relationship        NullString `db:"relationship"         json:"relationship,omitempty"`
 	NotesEnc            NullString `db:"notes_enc"            json:"-"`
+	NeedsConfirmation   bool       `db:"needs_confirmation"   json:"needs_confirmation"`
 	EmailConfirmed      bool       `db:"email_confirmed"      json:"email_confirmed"`
-	EmailConfirmToken   NullString `db:"email_confirm_token"  json:"-"`
+	EmailConfirmToken   NullString `db:"email_confirm_token"  json:"-"` // a hash of the token
 	EmailConfirmExpires NullTime   `db:"email_confirm_expires" json:"-"`
 	VerificationMethod  string     `db:"verification_method"  json:"verification_method"`
 	PhotoData           NullString `db:"photo_data"           json:"photo_data,omitempty"`

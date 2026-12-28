@@ -194,7 +194,7 @@
   },
   "row": {
     "confirmed": "Confirmed",
-    "invited": "Invited",
+    "notConfirmed": "Not confirmed",
     "changeKey": "Change access key",
     "revoke": "Revoke access",
     "confirmRevoke": "Revoke {name}'s access to this vault?",

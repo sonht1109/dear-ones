@@ -2,12 +2,15 @@ package services
 
 import (
 	"context"
+	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/sonht1109/dear-ones/api/internal/config"
 	"github.com/sonht1109/dear-ones/api/internal/models"
+	"github.com/wneessen/go-mail"
 )
 
 func TestAccessKeyAndHintPerVault(t *testing.T) {
@@ -76,4 +79,104 @@ func TestAccessKeyAndHintPerVault(t *testing.T) {
 			t.Errorf("vault %d: got hint %q, tier %q", i, got[0].Hint, got[0].Tier.String)
 		}
 	}
+}
+
+func TestConfirmRecipientEmail(t *testing.T) {
+	ctx := context.Background()
+	repos := newTestRepos(t)
+	cfg := &config.Config{SMTPFrom: "from@example.com", BaseURL: "https://example.com"}
+	bodies := make(chan string, 10)
+	email := NewEmailService(cfg, repos)
+	email.transport = func(_ smtpSettings, msg *mail.Msg) error {
+		content, err := msg.GetParts()[0].GetContent()
+		bodies <- string(content)
+		return err
+	}
+	s := &BeneficiaryService{cfg: cfg, repos: repos, email: email}
+	owner := createTestUser(t, repos)
+	link := regexp.MustCompile(`/access/confirm\?(?:lang=en&amp;)?token=([0-9a-f]{64})`)
+	// nextToken returns the token in the next email, or an empty string if that email has no link.
+	nextToken := func() string {
+		t.Helper()
+		select {
+		case body := <-bodies:
+			if m := link.FindStringSubmatch(body); m != nil {
+				return m[1]
+			}
+			return ""
+		case <-time.After(5 * time.Second):
+			t.Fatal("no email")
+			return ""
+		}
+	}
+	var id string
+	check := func(step string, wantConfirmed bool) {
+		t.Helper()
+		b, err := repos.Beneficiaries.GetByID(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b.EmailConfirmed != wantConfirmed {
+			t.Fatalf("%s: confirmed is %v, want %v", step, b.EmailConfirmed, wantConfirmed)
+		}
+	}
+	update := func(input UpdateBeneficiaryInput) {
+		t.Helper()
+		if _, err := s.Update(ctx, id, owner, input); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refused := func(step, token string) {
+		t.Helper()
+		if err := s.ConfirmEmail(ctx, token); err == nil {
+			t.Fatalf("%s: the link must not work", step)
+		}
+	}
+	on, off := true, false
+
+	b, err := s.Create(ctx, owner, CreateBeneficiaryInput{Name: "Bo", Email: "bo@example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id = b.ID
+	if nextToken() != "" {
+		t.Fatal("an email without confirmation must not have a link")
+	}
+	refused("empty token", "")
+
+	update(UpdateBeneficiaryInput{NeedsConfirmation: &on})
+	first := nextToken()
+	saved, err := repos.Beneficiaries.GetByID(ctx, id)
+	if err != nil || first == "" || saved.EmailConfirmToken.String != hashToken(first) {
+		t.Fatalf("want a link in the email and only its hash in the database (%v)", err)
+	}
+	if left := time.Until(saved.EmailConfirmExpires.Time); left < 29*24*time.Hour || left > 30*24*time.Hour {
+		t.Fatalf("the link is valid for %s, want 30 days", left)
+	}
+
+	if err := s.ResendConfirmation(ctx, id, owner); err != nil {
+		t.Fatal(err)
+	}
+	second := nextToken()
+	refused("replaced link", first)
+	execTestSQL(t, "UPDATE beneficiaries SET email_confirm_expires = NOW() - INTERVAL '1 minute' WHERE id = $1", id)
+	refused("expired link", second)
+	check("before the confirmation", false)
+
+	if err := s.ResendConfirmation(ctx, id, owner); err != nil {
+		t.Fatal(err)
+	}
+	third := nextToken()
+	if err := s.ConfirmEmail(ctx, third); err != nil {
+		t.Fatal(err)
+	}
+	refused("used link", third)
+	update(UpdateBeneficiaryInput{Name: "Bob", Email: "bo@example.com", NeedsConfirmation: &on})
+	check("after a new name", true)
+
+	update(UpdateBeneficiaryInput{Email: "bob@example.com"})
+	fourth := nextToken()
+	check("after a new address", false)
+	update(UpdateBeneficiaryInput{NeedsConfirmation: &off})
+	refused("confirmation turned off", fourth)
 }

@@ -112,6 +112,7 @@ export interface Beneficiary {
   phone: string | null;
   relationship: string | null;
   photo_data: string | null;
+  needs_confirmation: boolean;
   email_confirmed: boolean;
   verification_method: "secret" | "otp" | "both";
   language: Language;

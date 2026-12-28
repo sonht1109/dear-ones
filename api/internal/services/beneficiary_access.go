@@ -11,10 +11,11 @@ import (
 
 // BeneficiaryOwnerEntry is one owner relationship shown in the pre-trigger portal.
 type BeneficiaryOwnerEntry struct {
-	OwnerDisplayName string `json:"owner_display_name"`
-	VaultCount       int    `json:"vault_count"`
-	EmailConfirmed   bool   `json:"email_confirmed"`
-	BeneficiaryID    string `json:"beneficiary_id"`
+	OwnerDisplayName  string `json:"owner_display_name"`
+	VaultCount        int    `json:"vault_count"`
+	NeedsConfirmation bool   `json:"needs_confirmation"`
+	EmailConfirmed    bool   `json:"email_confirmed"`
+	BeneficiaryID     string `json:"beneficiary_id"`
 }
 
 // BeneficiaryPortalInfo is the response for the pre-trigger portal.
@@ -84,10 +85,11 @@ func (s *BeneficiaryService) GetPortalInfo(ctx context.Context, rawToken string)
 		}
 		count, _ := s.repos.Beneficiaries.CountVaultsByBeneficiaryID(ctx, b.ID)
 		owners = append(owners, BeneficiaryOwnerEntry{
-			OwnerDisplayName: owner.DisplayName,
-			VaultCount:       count,
-			EmailConfirmed:   b.EmailConfirmed,
-			BeneficiaryID:    b.ID,
+			OwnerDisplayName:  owner.DisplayName,
+			VaultCount:        count,
+			NeedsConfirmation: b.NeedsConfirmation,
+			EmailConfirmed:    b.EmailConfirmed,
+			BeneficiaryID:     b.ID,
 		})
 	}
 

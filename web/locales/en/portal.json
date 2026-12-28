@@ -19,6 +19,15 @@
     "none": "No vault assignments found for this email.",
     "startOver": "Start over"
   },
+  "confirm": {
+    "title": "Confirm your email address",
+    "intro": "Someone named you as a beneficiary. Press the button to confirm that this email address is yours.",
+    "submit": "Confirm my email",
+    "loading": "Confirming…",
+    "doneTitle": "Your email is confirmed",
+    "doneText": "Thank you. You don't need to do anything else right now. Keep your access key somewhere safe.",
+    "reasons": "If you already confirmed your email, everything is fine. If not, ask the person who named you to send the invitation again."
+  },
   "abort": {
     "noToken": "No token found in this link. Please check the email and try again.",
     "title": "Abort vault delivery?",

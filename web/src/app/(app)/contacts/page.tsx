@@ -153,7 +153,7 @@ function PhotoField({ name, photo, onChange }: { name: string; photo: string | n
 
 function Explainer({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="max-w-prose space-y-2 text-sm text-text-secondary">
+    <section className="space-y-2 text-sm text-text-secondary">
       <h2 className="text-base font-bold text-text-primary">{title}</h2>
       {children}
     </section>
@@ -161,6 +161,39 @@ function Explainer({ title, children }: { title: string; children: React.ReactNo
 }
 
 const strong = (c: React.ReactNode) => <span className="font-semibold text-text-primary">{c}</span>;
+
+function CheckboxCard({ checked, onChange, label, description }: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  description: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className={cn(
+        "flex w-full items-start gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-colors",
+        checked ? "border-primary bg-primary-50" : "border-border bg-surface hover:bg-surface-muted"
+      )}
+    >
+      <span
+        className={cn(
+          "mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded border-2",
+          checked ? "border-primary bg-primary text-primary-foreground" : "border-text-muted"
+        )}
+      >
+        {checked && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />}
+      </span>
+      <span>
+        <span className="block font-semibold text-text-primary">{label}</span>
+        <span className="block text-text-secondary">{description}</span>
+      </span>
+    </button>
+  );
+}
 
 // ─── Beneficiaries tab ─────────────────────────────────────────────────────
 
@@ -234,6 +267,7 @@ function AddBeneficiaryForm({ onClose, onAdded }: { onClose: () => void; onAdded
   const locale = useLocale();
   const queryClient = useQueryClient();
   const [language, setLanguage] = useState<Language>(locale);
+  const [needsConfirmation, setNeedsConfirmation] = useState(true);
   const [photoData, setPhotoData] = useState<string | null>(null);
 
   const { register, handleSubmit, formState: { errors }, watch } = useForm<AddBeneficiaryForm>({
@@ -253,6 +287,7 @@ function AddBeneficiaryForm({ onClose, onAdded }: { onClose: () => void; onAdded
       relationship: data.relationship,
       photo_data: photoData ?? undefined,
       language,
+      needs_confirmation: needsConfirmation,
     }),
     onSuccess: () => { toast({ title: t("beneficiaries.added"), variant: "success" }); onAdded(); },
     onError: (err) => {
@@ -273,6 +308,8 @@ function AddBeneficiaryForm({ onClose, onAdded }: { onClose: () => void; onAdded
           </div>
           <Input label={t("form.relationship")} placeholder={t("form.relationshipPlaceholder")} error={errors.relationship?.message} {...register("relationship")} />
           <LanguageSelect label={tc("emailLanguage")} hint={t("form.emailLanguageHint")} value={language} onChange={setLanguage} />
+          <CheckboxCard checked={needsConfirmation} onChange={setNeedsConfirmation}
+            label={t("beneficiaries.askConfirm")} description={t("beneficiaries.askConfirmHelp")} />
           {alreadyTrustedContact && <Notice>{t("beneficiaries.alreadyTrusted")}</Notice>}
           <div className="flex flex-wrap justify-end gap-2">
             <Button type="button" variant="ghost" onClick={onClose}>{tc("cancel")}</Button>
@@ -293,6 +330,7 @@ function BeneficiaryRow({ beneficiary: b }: { beneficiary: Beneficiary }) {
   const [email, setEmail] = useState(b.email);
   const [relationship, setRelationship] = useState(b.relationship ?? "");
   const [language, setLanguage] = useState<Language>(b.language);
+  const [needsConfirmation, setNeedsConfirmation] = useState(b.needs_confirmation);
   const [photoData, setPhotoData] = useState<string | null>(b.photo_data ?? null);
 
   const [showVaultAccess, setShowVaultAccess] = useState(false);
@@ -351,6 +389,7 @@ function BeneficiaryRow({ beneficiary: b }: { beneficiary: Beneficiary }) {
       relationship: relationship.trim() || undefined,
       photo_data: photoData ?? undefined,
       language,
+      needs_confirmation: needsConfirmation,
     }),
     onSuccess: () => {
       toast({ title: t("beneficiaries.updated"), variant: "success" });
@@ -370,6 +409,8 @@ function BeneficiaryRow({ beneficiary: b }: { beneficiary: Beneficiary }) {
         </div>
         <Input label={t("form.relationship")} value={relationship} onChange={(e) => setRelationship(e.target.value)} placeholder={t("form.relationshipPlaceholderShort")} />
         <LanguageSelect label={tc("emailLanguage")} hint={t("form.emailLanguageHint")} value={language} onChange={setLanguage} />
+        <CheckboxCard checked={needsConfirmation} onChange={setNeedsConfirmation}
+          label={t("beneficiaries.askConfirm")} description={t("beneficiaries.askConfirmHelp")} />
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="ghost" onClick={() => setEditing(false)}>{tc("cancel")}</Button>
           <Button loading={updateMutation.isPending} onClick={() => updateMutation.mutate()}>{tc("saveChanges")}</Button>
@@ -386,9 +427,11 @@ function BeneficiaryRow({ beneficiary: b }: { beneficiary: Beneficiary }) {
           <div className="min-w-0">
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold text-text-primary">
               <span className="[overflow-wrap:anywhere]">{b.name}</span>
-              <Badge tone={b.email_confirmed ? "success" : "warning"}>
-                {b.email_confirmed ? t("beneficiaries.confirmed") : t("beneficiaries.invited")}
-              </Badge>
+              {b.needs_confirmation && (
+                <Badge tone={b.email_confirmed ? "success" : "warning"}>
+                  {b.email_confirmed ? t("beneficiaries.confirmed") : t("beneficiaries.notConfirmed")}
+                </Badge>
+              )}
             </p>
             <p className="text-sm text-text-muted [overflow-wrap:anywhere]">
               {b.email}{b.relationship && <> · {b.relationship}</>}
@@ -508,39 +551,6 @@ function BeneficiaryRow({ beneficiary: b }: { beneficiary: Beneficiary }) {
 
 // ─── Trusted contacts tab ──────────────────────────────────────────────────
 
-function PermissionToggle({ checked, onChange, label, description }: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  label: string;
-  description: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={checked}
-      onClick={() => onChange(!checked)}
-      className={cn(
-        "flex w-full items-start gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-colors",
-        checked ? "border-primary bg-primary-50" : "border-border bg-surface hover:bg-surface-muted"
-      )}
-    >
-      <span
-        className={cn(
-          "mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded border-2",
-          checked ? "border-primary bg-primary text-primary-foreground" : "border-text-muted"
-        )}
-      >
-        {checked && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />}
-      </span>
-      <span>
-        <span className="block font-semibold text-text-primary">{label}</span>
-        <span className="block text-text-secondary">{description}</span>
-      </span>
-    </button>
-  );
-}
-
 interface TCFormValues {
   name: string; email: string; phone: string;
   notify_on_final_warning: boolean; can_abort: boolean;
@@ -603,9 +613,9 @@ function TCForm({ initial, submitLabel, onSubmit, onCancel, loading, onEmailChan
       <fieldset>
         <legend className="mb-1.5 text-sm font-medium text-text-primary">{t("trusted.permissions")}</legend>
         <div className="grid gap-3 sm:grid-cols-2">
-          <PermissionToggle checked={values.notify_on_final_warning} onChange={(v) => set("notify_on_final_warning", v)}
+          <CheckboxCard checked={values.notify_on_final_warning} onChange={(v) => set("notify_on_final_warning", v)}
             label={t("trusted.notifyLabel")} description={t("trusted.notifyDescription")} />
-          <PermissionToggle checked={values.can_abort} onChange={(v) => set("can_abort", v)}
+          <CheckboxCard checked={values.can_abort} onChange={(v) => set("can_abort", v)}
             label={t("trusted.abortLabel")} description={t("trusted.abortDescription")} />
         </div>
       </fieldset>

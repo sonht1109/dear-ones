@@ -1431,6 +1431,7 @@ type VaultBeneficiaryInfo = {
   created_at: string;
   beneficiary_name: string;
   beneficiary_email: string;
+  needs_confirmation: boolean;
   email_confirmed: boolean;
   beneficiary_photo_data: string | null;
   tier: "primary" | "secondary" | "tertiary" | null;
@@ -1504,9 +1505,11 @@ function VaultBeneficiaryRow({
           <div className="min-w-0">
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold text-text-primary">
               <span className="[overflow-wrap:anywhere]">{vb.beneficiary_name}</span>
-              <Badge tone={vb.email_confirmed ? "success" : "warning"}>
-                {vb.email_confirmed ? t("row.confirmed") : t("row.invited")}
-              </Badge>
+              {vb.needs_confirmation && (
+                <Badge tone={vb.email_confirmed ? "success" : "warning"}>
+                  {vb.email_confirmed ? t("row.confirmed") : t("row.notConfirmed")}
+                </Badge>
+              )}
             </p>
             <p className="text-sm text-text-muted [overflow-wrap:anywhere]">{vb.beneficiary_email}</p>
           </div>

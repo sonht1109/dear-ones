@@ -525,6 +525,7 @@ class APIClient {
     verification_method?: string;
     photo_data?: string;
     language?: Language;
+    needs_confirmation?: boolean;
   }): Promise<Beneficiary> {
     return this.request("/beneficiaries", {
       method: "POST",
@@ -538,6 +539,7 @@ class APIClient {
     relationship?: string;
     photo_data?: string;
     language?: Language;
+    needs_confirmation?: boolean;
   }): Promise<Beneficiary> {
     return this.request(`/beneficiaries/${id}`, {
       method: "PATCH",
@@ -568,6 +570,7 @@ class APIClient {
     created_at: string;
     beneficiary_name: string;
     beneficiary_email: string;
+    needs_confirmation: boolean;
     email_confirmed: boolean;
     beneficiary_photo_data: string | null;
     tier: "primary" | "secondary" | "tertiary" | null;
@@ -851,11 +854,16 @@ class APIClient {
     owners: {
       owner_display_name: string;
       vault_count: number;
+      needs_confirmation: boolean;
       email_confirmed: boolean;
       beneficiary_id: string;
     }[];
   }> {
     return this.request(`/access/portal?token=${encodeURIComponent(token)}`);
+  }
+
+  async confirmBeneficiaryEmail(token: string): Promise<void> {
+    await this.request("/access/confirm", { method: "POST", body: JSON.stringify({ token }) });
   }
 
   // ─── Vault Export ─────────────────────────────────────────────────────────

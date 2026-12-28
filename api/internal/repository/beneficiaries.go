@@ -19,6 +19,7 @@ type VaultBeneficiaryDetail struct {
 	CreatedAt            time.Time         `db:"created_at"              json:"created_at"`
 	BeneficiaryName      string            `db:"beneficiary_name"        json:"beneficiary_name"`
 	BeneficiaryEmail     string            `db:"beneficiary_email"       json:"beneficiary_email"`
+	NeedsConfirmation    bool              `db:"needs_confirmation"      json:"needs_confirmation"`
 	EmailConfirmed       bool              `db:"email_confirmed"         json:"email_confirmed"`
 	BeneficiaryPhotoData models.NullString `db:"beneficiary_photo_data"  json:"beneficiary_photo_data,omitempty"`
 	Tier                 models.NullString `db:"tier"                    json:"tier,omitempty"`
@@ -33,11 +34,11 @@ func (r *BeneficiaryRepo) Create(ctx context.Context, b *models.Beneficiary) err
 	_, err := r.db.NamedExecContext(ctx, `
 		INSERT INTO beneficiaries (
 			id, user_id, name, email, phone, relationship, notes_enc,
-			email_confirm_token, email_confirm_expires, verification_method,
+			needs_confirmation, email_confirm_token, email_confirm_expires, verification_method,
 			photo_data, language
 		) VALUES (
 			:id, :user_id, :name, :email, :phone, :relationship, :notes_enc,
-			:email_confirm_token, :email_confirm_expires, :verification_method,
+			:needs_confirmation, :email_confirm_token, :email_confirm_expires, :verification_method,
 			:photo_data, :language
 		)`, b)
 	return err
@@ -85,6 +86,7 @@ func (r *BeneficiaryRepo) Update(ctx context.Context, b *models.Beneficiary) err
 			phone = :phone,
 			relationship = :relationship,
 			notes_enc = :notes_enc,
+			needs_confirmation = :needs_confirmation,
 			email_confirmed = :email_confirmed,
 			email_confirm_token = :email_confirm_token,
 			email_confirm_expires = :email_confirm_expires,
@@ -96,6 +98,22 @@ func (r *BeneficiaryRepo) Update(ctx context.Context, b *models.Beneficiary) err
 			updated_at = NOW()
 		WHERE id = :id AND user_id = :user_id`, b)
 	return err
+}
+
+// ConfirmEmail uses a confirmation token. It returns false if the token is unknown, used or expired.
+func (r *BeneficiaryRepo) ConfirmEmail(ctx context.Context, tokenHash string) (bool, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE beneficiaries SET
+			email_confirmed = true,
+			email_confirm_token = NULL,
+			email_confirm_expires = NULL,
+			updated_at = NOW()
+		WHERE email_confirm_token = $1 AND email_confirm_expires > NOW()`, tokenHash)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 func (r *BeneficiaryRepo) Delete(ctx context.Context, id, userID string) error {
@@ -143,7 +161,7 @@ func (r *BeneficiaryRepo) GetVaultAssignmentsWithInfo(ctx context.Context, vault
 	result := make([]*VaultBeneficiaryDetail, 0)
 	err := r.db.SelectContext(ctx, &result, `
 		SELECT vb.id, vb.vault_id, vb.beneficiary_id, vb.hint, vb.additional_delay_days, vb.created_at,
-		       b.name AS beneficiary_name, b.email AS beneficiary_email, b.email_confirmed,
+		       b.name AS beneficiary_name, b.email AS beneficiary_email, b.needs_confirmation, b.email_confirmed,
 		       b.photo_data AS beneficiary_photo_data,
 		       vb.tier, vb.tier_unlocked_at
 		FROM vault_beneficiaries vb

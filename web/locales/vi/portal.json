@@ -19,6 +19,15 @@
     "none": "Không tìm thấy két nào dành cho email này.",
     "startOver": "Làm lại từ đầu"
   },
+  "confirm": {
+    "title": "Xác nhận địa chỉ email của bạn",
+    "intro": "Có người đã chọn bạn làm người nhận. Hãy bấm nút để xác nhận đây là địa chỉ email của bạn.",
+    "submit": "Xác nhận email của tôi",
+    "loading": "Đang xác nhận…",
+    "doneTitle": "Đã xác nhận email của bạn",
+    "doneText": "Cảm ơn bạn. Hiện tại bạn không cần làm gì thêm. Hãy cất khóa truy cập ở nơi an toàn.",
+    "reasons": "Nếu bạn đã xác nhận email trước đó thì mọi thứ đều ổn. Nếu chưa, hãy nhờ người đã chọn bạn gửi lại lời mời."
+  },
   "abort": {
     "noToken": "Liên kết này không đầy đủ. Vui lòng mở lại email và thử lại.",
     "title": "Hủy chuyển giao két?",

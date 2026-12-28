@@ -471,9 +471,11 @@ function BeneficiaryList({ beneficiaries }: { beneficiaries?: Beneficiary[] }) {
                 <span className="block truncate text-sm font-semibold text-text-primary">{person.name}</span>
                 {person.relationship && <span className="block truncate text-sm text-text-muted">{person.relationship}</span>}
               </span>
-              <span className={cn("flex-shrink-0 text-sm", person.email_confirmed ? "text-success-700" : "text-accent-700")}>
-                {person.email_confirmed ? t("people.confirmed") : t("people.waiting")}
-              </span>
+              {person.needs_confirmation && (
+                <span className={cn("flex-shrink-0 text-sm", person.email_confirmed ? "text-success-700" : "text-accent-700")}>
+                  {person.email_confirmed ? t("people.confirmed") : t("people.waiting")}
+                </span>
+              )}
             </li>
           ))}
         </ul>

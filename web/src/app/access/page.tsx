@@ -102,9 +102,11 @@ function AccessContent() {
                     <p className="text-base font-semibold text-text-primary [overflow-wrap:anywhere]">{owner.owner_display_name}</p>
                     <p className="text-sm text-text-muted">{t("access.vaultCount", { count: owner.vault_count })}</p>
                   </div>
-                  <span className={cn("text-right text-sm font-semibold", owner.email_confirmed ? "text-success-700" : "text-warning-700")}>
-                    {owner.email_confirmed ? t("access.confirmed") : t("access.pending")}
-                  </span>
+                  {owner.needs_confirmation && (
+                    <span className={cn("text-right text-sm font-semibold", owner.email_confirmed ? "text-success-700" : "text-warning-700")}>
+                      {owner.email_confirmed ? t("access.confirmed") : t("access.pending")}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

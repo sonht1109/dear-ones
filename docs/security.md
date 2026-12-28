@@ -44,6 +44,7 @@ Dear Ones has no tracking and sends no data to its developers.
 ## Timer and delivery
 
 - A check-in link in an email opens a page with a button. The link alone does nothing, because some mail programs open all links.
+- You can ask a recipient to confirm their email address. The link works once and for 30 days, and gives no access to a vault. The answer is only a sign for you: the delivery does not wait for it.
 - If the server was off when your time ended, you get a new period. The same is true for the time to stop a delivery.
 - If the server cannot send the email to a recipient, it tries again: every 5 minutes on the first day, and then each hour.
 - If you revoke a delivery, all links stop working and all tiers are locked again.
