@@ -26,7 +26,7 @@ export function Tooltip({
           side="top"
           sideOffset={6}
           className={cn(
-            "z-50 max-w-[220px] rounded-md bg-text-primary px-2.5 py-1.5 text-xs text-white shadow-md",
+            "z-50 max-w-60 rounded-md bg-text-primary px-3 py-2 text-xs text-background shadow-md",
             "animate-fade-in"
           )}
         >

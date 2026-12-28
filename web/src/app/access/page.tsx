@@ -1,6 +1,6 @@
 "use client";
 
-import { RecipientFrame } from "@/components/recipient-frame";
+import { PublicFrame } from "@/components/public-frame";
 import { useTranslations } from "next-intl";
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -59,7 +59,7 @@ function AccessContent() {
   }[step];
 
   return (
-    <RecipientFrame label={t("access.subtitle")}>
+    <PublicFrame label={t("access.subtitle")}>
       <div className="mx-auto max-w-md">
         <h1 className="text-2xl font-bold text-text-primary [overflow-wrap:anywhere] sm:text-3xl">{title}</h1>
 
@@ -120,7 +120,7 @@ function AccessContent() {
           </>
         )}
       </div>
-    </RecipientFrame>
+    </PublicFrame>
   );
 }
 

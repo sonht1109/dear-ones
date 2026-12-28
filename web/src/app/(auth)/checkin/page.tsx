@@ -4,7 +4,7 @@ import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
+import { PublicTitle } from "@/components/public-frame";
 import { Button } from "@/components/ui/button";
 import { api, APIError } from "@/lib/api";
 
@@ -36,50 +36,26 @@ function CheckInContent() {
     }
   };
 
+  if (status === "confirm" || status === "loading") {
+    return (
+      <>
+        <PublicTitle title={t("checkin.title")}>{t("checkin.intro")}</PublicTitle>
+        <Button size="lg" className="mt-8 w-full" loading={status === "loading"} onClick={checkIn}>
+          {status === "loading" ? t("checkin.loading") : t("checkin.submit")}
+        </Button>
+      </>
+    );
+  }
+
+  const done = status === "success";
   return (
-    <div className="text-center space-y-4">
-      {status === "confirm" && (
-        <>
-          <h1 className="text-xl font-semibold text-text-primary">{t("checkin.title")}</h1>
-          <p className="text-sm text-text-secondary">
-            {t("checkin.intro")}
-          </p>
-          <Button className="w-full mt-2" onClick={checkIn}>{t("checkin.submit")}</Button>
-        </>
-      )}
-
-      {status === "loading" && (
-        <>
-          <Loader2 className="h-10 w-10 text-primary animate-spin mx-auto" />
-          <p className="text-sm text-text-secondary">{t("checkin.loading")}</p>
-        </>
-      )}
-
-      {status === "success" && (
-        <>
-          <CheckCircle2 className="h-12 w-12 text-success-600 mx-auto" />
-          <h1 className="text-xl font-semibold text-text-primary">{t("checkin.doneTitle")}</h1>
-          <p className="text-sm text-text-secondary">
-            {t("checkin.doneText")}
-          </p>
-          <Button asChild className="w-full mt-2">
-            <Link href="/dashboard">{t("goToDashboard")}</Link>
-          </Button>
-        </>
-      )}
-
-      {status === "error" && (
-        <>
-          <XCircle className="h-12 w-12 text-destructive mx-auto" />
-          <h1 className="text-xl font-semibold text-text-primary">{t("checkin.failedTitle")}</h1>
-          <p className="text-sm text-text-secondary">
-            {t("checkin.failedText", { error: errorMsg || t("checkin.incomplete") })}
-          </p>
-          <Button asChild variant="outline" className="w-full mt-2">
-            <Link href="/dashboard">{t("goToDashboard")}</Link>
-          </Button>
-        </>
-      )}
-    </div>
+    <>
+      <PublicTitle role={done ? "status" : "alert"} title={done ? t("checkin.doneTitle") : t("checkin.failedTitle")}>
+        {done ? t("checkin.doneText") : t("checkin.failedText", { error: errorMsg || t("checkin.incomplete") })}
+      </PublicTitle>
+      <Button asChild size="lg" variant={done ? "default" : "outline"} className="mt-8 w-full">
+        <Link href="/dashboard">{t("goToDashboard")}</Link>
+      </Button>
+    </>
   );
 }

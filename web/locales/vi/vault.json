@@ -119,7 +119,8 @@
     "favorite": "Thêm vào mục yêu thích",
     "unfavorite": "Bỏ khỏi mục yêu thích",
     "confirmDelete": "Xóa mục này? Bạn sẽ không thể hoàn tác.",
-    "couldNotDecrypt": "Không giải mã được"
+    "couldNotDecrypt": "Không giải mã được",
+    "menu": "Thao tác khác: {title}"
   },
   "history": {
     "title": "Lịch sử phiên bản",

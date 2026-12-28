@@ -5,41 +5,20 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  Users,
-  ShieldAlert,
-  HardDrive,
-  Mail,
-  Settings2,
-  Palette,
-  TicketCheck,
-  ScrollText,
-  LayoutDashboard,
-  Database,
-  FileStack,
-  Loader2,
-  LogOut,
-  Ban,
-  CheckCircle2,
-  Trash2,
-  RefreshCw,
-  Copy,
-  Check,
-  Download,
-  ShieldPlus,
-  ShieldMinus,
-} from "lucide-react";
+import { Ban, Check, CheckCircle2, Copy, Download, Loader2, LogOut, Mail, RefreshCw, ShieldMinus, ShieldPlus, Trash2 } from "lucide-react";
 import { api, APIError } from "@/lib/api";
 import { applyAccentColor } from "@/lib/branding";
 import { Button } from "@/components/ui/button";
-import { Input, NumberInput } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Input, NumberInput, Select } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
+import { Detail, DetailList, listClass, PageHeader, SectionHeading } from "@/components/ui/page";
 import { toast } from "@/components/ui/toaster";
 import { LanguageSelect } from "@/components/language-switcher";
 import type { Language } from "@/i18n/config";
 import { useFormat } from "@/i18n/use-format";
 import { useAuthStore } from "@/store/auth";
-import { formatBytes } from "@/lib/utils";
+import { cn, formatBytes } from "@/lib/utils";
 
 export default function AdminPage() {
   const t = useTranslations("admin");
@@ -55,13 +34,8 @@ export default function AdminPage() {
   if (!user || user.role !== "admin") return null;
 
   return (
-    <div className="space-y-10">
-      <div>
-        <h1 className="text-2xl font-semibold text-text-primary">{t("title")}</h1>
-        <p className="text-sm text-text-secondary mt-1">
-          {t("subtitle")}
-        </p>
-      </div>
+    <div className="space-y-12">
+      <PageHeader title={t("title")} subtitle={t("subtitle")} />
 
       <DashboardSection />
       <UsersSection />
@@ -91,44 +65,38 @@ function DashboardSection() {
 
   return (
     <section>
-      <SectionHeader icon={<LayoutDashboard className="h-4 w-4" />} title={t("dashboard.title")} />
+      <SectionHeading title={t("dashboard.title")} />
       {isLoading ? (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {[...Array(4)].map((_, i) => <div key={i} className="h-20 rounded-xl skeleton" />)}
-        </div>
+        <div className="skeleton h-28 rounded-lg" />
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <StatCard label={t("users.title")} value={data?.total_users ?? 0} icon={<Users className="h-4 w-4" />} />
-          <StatCard label={t("dashboard.vaults")} value={data?.total_vaults ?? 0} icon={<Database className="h-4 w-4" />} />
-          <StatCard label={t("dashboard.entries")} value={data?.total_entries ?? 0} icon={<FileStack className="h-4 w-4" />} />
-          <StatCard
-            label={t("dashboard.storageUsed")}
-            value={formatBytes(data?.storage_used_bytes ?? 0)}
-            icon={<HardDrive className="h-4 w-4" />}
-          />
-        </div>
-      )}
-      {data?.switch_status && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {Object.entries(data.switch_status).map(([status, count]) => (
-            <span key={status} className="text-xs px-2 py-1 rounded-full bg-surface border border-border text-text-secondary">
-              {status}: <strong>{count}</strong>
-            </span>
-          ))}
+        <div className="rounded-lg border border-border bg-surface px-4 py-5 sm:px-6">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-5 md:grid-cols-4">
+            <Stat label={t("users.title")} value={data?.total_users ?? 0} />
+            <Stat label={t("dashboard.vaults")} value={data?.total_vaults ?? 0} />
+            <Stat label={t("dashboard.entries")} value={data?.total_entries ?? 0} />
+            <Stat label={t("dashboard.storageUsed")} value={formatBytes(data?.storage_used_bytes ?? 0)} />
+          </dl>
+          {data?.switch_status && Object.keys(data.switch_status).length > 0 && (
+            <div className="mt-5 flex flex-wrap gap-2 border-t border-border pt-5">
+              {Object.entries(data.switch_status).map(([status, count]) => (
+                <Badge key={status} tone={status === "triggered" ? "danger" : status === "active" ? "success" : "neutral"}>
+                  {status}: {count}
+                </Badge>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </section>
   );
 }
 
-function StatCard({ label, value, icon }: { label: string; value: number | string; icon: React.ReactNode }) {
+function Stat({ label, value }: { label: string; value: number | string }) {
   return (
-    <Card>
-      <CardContent className="pt-4 pb-4">
-        <div className="flex items-center gap-2 mb-1 text-text-muted">{icon}<span className="text-xs">{label}</span></div>
-        <p className="text-2xl font-semibold text-text-primary">{value}</p>
-      </CardContent>
-    </Card>
+    <div>
+      <dt className="text-sm text-text-muted">{label}</dt>
+      <dd className="text-xl font-bold tabular-nums text-text-primary">{value}</dd>
+    </div>
   );
 }
 
@@ -196,67 +164,64 @@ function UsersSection() {
 
   return (
     <section>
-      <SectionHeader icon={<Users className="h-4 w-4" />} title={total > 0 ? t("users.titleCount", { total }) : t("users.title")} />
-      <Card>
-        <CardContent className="pt-0 px-0 overflow-x-auto">
+      <SectionHeading title={total > 0 ? t("users.titleCount", { total }) : t("users.title")} />
+      <TableFrame>
           {isLoading ? (
-            <div className="h-40 skeleton m-4 rounded-lg" />
+            <div className="skeleton m-4 h-40 rounded-lg" />
           ) : users.length === 0 ? (
-            <p className="text-sm text-text-muted text-center py-8">{t("users.empty")}</p>
+            <p className="px-5 py-6 text-sm text-text-secondary">{t("users.empty")}</p>
           ) : (
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[44rem] text-sm">
               <thead>
-                <tr className="border-b border-border text-xs text-text-muted">
-                  <th className="px-4 py-3 text-left font-medium">{t("users.columns.user")}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t("users.columns.role")}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t("users.columns.vaults")}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t("users.columns.storage")}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t("users.columns.lastLogin")}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t("columns.status")}</th>
-                  <th className="px-4 py-3 text-right font-medium">{t("columns.actions")}</th>
+                <tr className="border-b border-border text-text-muted">
+                  <th className="px-4 py-3.5 text-left font-medium">{t("users.columns.user")}</th>
+                  <th className="px-4 py-3.5 text-left font-medium">{t("users.columns.role")}</th>
+                  <th className="px-4 py-3.5 text-left font-medium">{t("users.columns.vaults")}</th>
+                  <th className="px-4 py-3.5 text-left font-medium">{t("users.columns.storage")}</th>
+                  <th className="px-4 py-3.5 text-left font-medium">{t("users.columns.lastLogin")}</th>
+                  <th className="px-4 py-3.5 text-left font-medium">{t("columns.status")}</th>
+                  <th className="px-4 py-3.5 text-right font-medium">{t("columns.actions")}</th>
                 </tr>
               </thead>
               <tbody>
                 {users.map((u) => (
-                  <tr key={u.id} className="border-b border-border last:border-0 hover:bg-surface-muted/40">
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-text-primary">{u.display_name}</p>
-                      <p className="text-xs text-text-muted">{u.email}</p>
+                  <tr key={u.id} className="border-b border-border last:border-0 hover:bg-surface-muted">
+                    <td className="px-4 py-3.5">
+                      <p className="font-semibold text-text-primary">{u.display_name}</p>
+                      <p className="text-text-muted">{u.email}</p>
                     </td>
-                    <td className="px-4 py-3">
-                      <span className={`text-xs px-2 py-0.5 rounded-full ${u.role === "admin" ? "bg-primary-50 text-primary-700" : "bg-surface border border-border text-text-secondary"}`}>
-                        {u.role}
-                      </span>
+                    <td className="px-4 py-3.5">
+                      <Badge tone={u.role === "admin" ? "primary" : "neutral"}>{u.role}</Badge>
                     </td>
-                    <td className="px-4 py-3 text-text-secondary">{u.vault_count}</td>
-                    <td className="px-4 py-3 text-text-secondary text-xs">{formatBytes(u.storage_used_bytes ?? 0)}</td>
-                    <td className="px-4 py-3 text-text-secondary text-xs">
+                    <td className="px-4 py-3.5 text-text-secondary">{u.vault_count}</td>
+                    <td className="px-4 py-3.5 whitespace-nowrap text-text-secondary">{formatBytes(u.storage_used_bytes ?? 0)}</td>
+                    <td className="px-4 py-3.5 whitespace-nowrap text-text-secondary">
                       {u.last_login_at ? formatDate(u.last_login_at) : tc("time.never")}
                     </td>
-                    <td className="px-4 py-3">
-                      <span className={`text-xs px-2 py-0.5 rounded-full ${u.is_active ? "bg-success-50 text-success-700" : "bg-rose-50 text-rose-700"}`}>
+                    <td className="px-4 py-3.5">
+                      <Badge tone={u.is_active ? "success" : "danger"}>
                         {u.is_active ? t("users.active") : t("users.disabled")}
-                      </span>
+                      </Badge>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3.5 text-right">
                       <div className="flex items-center justify-end gap-1">
                         {u.is_active ? (
                           <ActionButton
-                            icon={<Ban className="h-3.5 w-3.5" />}
+                            icon={<Ban className="h-4 w-4" />}
                             label={t("users.disable")}
                             onClick={() => disableMutation.mutate(u.id)}
                             loading={disableMutation.isPending}
                           />
                         ) : (
                           <ActionButton
-                            icon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                            icon={<CheckCircle2 className="h-4 w-4" />}
                             label={t("users.enable")}
                             onClick={() => enableMutation.mutate(u.id)}
                             loading={enableMutation.isPending}
                           />
                         )}
                         <ActionButton
-                          icon={<LogOut className="h-3.5 w-3.5" />}
+                          icon={<LogOut className="h-4 w-4" />}
                           label={t("users.forceLogout")}
                           onClick={() => logoutMutation.mutate(u.id)}
                           loading={logoutMutation.isPending}
@@ -264,7 +229,7 @@ function UsersSection() {
                         {u.id !== currentUser?.id && (
                           u.role === "admin" ? (
                             <ActionButton
-                              icon={<ShieldMinus className="h-3.5 w-3.5" />}
+                              icon={<ShieldMinus className="h-4 w-4" />}
                               label={t("users.removeAdmin")}
                               onClick={() => {
                                 if (confirm(t("users.confirmRemoveAdmin", { email: u.email }))) {
@@ -275,7 +240,7 @@ function UsersSection() {
                             />
                           ) : (
                             <ActionButton
-                              icon={<ShieldPlus className="h-3.5 w-3.5" />}
+                              icon={<ShieldPlus className="h-4 w-4" />}
                               label={t("users.makeAdmin")}
                               onClick={() => {
                                 if (confirm(t("users.confirmMakeAdmin", { email: u.email }))) {
@@ -288,7 +253,7 @@ function UsersSection() {
                         )}
                         {u.role !== "admin" && (
                           <ActionButton
-                            icon={<Trash2 className="h-3.5 w-3.5" />}
+                            icon={<Trash2 className="h-4 w-4" />}
                             label={tc("delete")}
                             onClick={() => {
                               if (confirm(t("users.confirmDelete", { email: u.email }))) {
@@ -306,14 +271,13 @@ function UsersSection() {
               </tbody>
             </table>
           )}
-        </CardContent>
-      </Card>
+      </TableFrame>
       {total > limit && (
-        <div className="flex items-center justify-between mt-2 text-sm text-text-secondary">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-text-secondary">
           <span>{t("showing", { from: page * limit + 1, to: Math.min((page + 1) * limit, total), total })}</span>
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" disabled={page === 0} onClick={() => setPage(p => p - 1)}>{t("previous")}</Button>
-            <Button size="sm" variant="outline" disabled={(page + 1) * limit >= total} onClick={() => setPage(p => p + 1)}>{t("next")}</Button>
+            <Button variant="outline" disabled={page === 0} onClick={() => setPage(p => p - 1)}>{t("previous")}</Button>
+            <Button variant="outline" disabled={(page + 1) * limit >= total} onClick={() => setPage(p => p + 1)}>{t("next")}</Button>
           </div>
         </div>
       )}
@@ -381,26 +345,21 @@ function InvitesSection() {
 
   return (
     <section>
-      <div className="flex items-center justify-between mb-3">
-        <SectionHeader icon={<TicketCheck className="h-4 w-4" />} title={t("invites.title")} noMargin />
-        <Button size="sm" loading={createMutation.isPending} onClick={() => createMutation.mutate()}>
-          {t("invites.generate")}
-        </Button>
-      </div>
-      <Card>
-        <CardContent className="pt-4">
-          {isLoading ? (
-            <div className="h-20 skeleton rounded-lg" />
-          ) : invites.length === 0 ? (
-            <p className="text-sm text-text-muted text-center py-4">{t("invites.empty")}</p>
-          ) : (
-            <div className="space-y-1">
+      <SectionHeading title={t("invites.title")}>
+        <Button loading={createMutation.isPending} onClick={() => createMutation.mutate()}>{t("invites.generate")}</Button>
+      </SectionHeading>
+      {isLoading ? (
+        <div className="skeleton h-20 rounded-lg" />
+      ) : invites.length === 0 ? (
+        <p className="text-base text-text-secondary">{t("invites.empty")}</p>
+      ) : (
+            <ul className={listClass}>
               {invites.map((ic) => (
-                <div key={ic.id} className="border-b border-border last:border-0 py-2">
+                <li key={ic.id} className="px-4 py-3 sm:px-5">
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0 overflow-hidden">
-                      <code className="text-sm font-mono text-text-primary block truncate">{ic.code}</code>
-                      <p className="text-xs text-text-muted mt-0.5">
+                      <code className="block truncate font-mono text-base text-text-primary">{ic.code}</code>
+                      <p className="text-sm text-text-muted">
                         {ic.used_at
                           ? t("invites.used", { date: formatDate(ic.used_at) })
                           : t("invites.expires", { date: formatDate(ic.expires_at) })}
@@ -408,18 +367,20 @@ function InvitesSection() {
                     </div>
                     {!ic.used_at && (
                       <div className="flex items-center gap-1 flex-shrink-0">
-                        <Button size="sm" variant="ghost" onClick={() => copyCode(ic.code)}>
-                          {copied === ic.code ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                        <Button size="icon" variant="ghost" title={tc("copy")} aria-label={tc("copy")} onClick={() => copyCode(ic.code)}>
+                          {copied === ic.code ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
                         </Button>
                         <Button
-                          size="sm"
+                          size="icon"
                           variant="ghost"
+                          title={t("invites.send")}
+                          aria-label={t("invites.send")}
                           onClick={() => { setSendingId(sendingId === ic.id ? null : ic.id); setSendEmail(""); setSendLanguage(locale); }}
                         >
-                          <Mail className="h-3.5 w-3.5" />
+                          <Mail className="h-4 w-4" />
                         </Button>
                         <ActionButton
-                          icon={<Trash2 className="h-3.5 w-3.5" />}
+                          icon={<Trash2 className="h-4 w-4" />}
                           label={t("invites.revoke")}
                           onClick={() => {
                             if (confirm(t("invites.confirmRevoke"))) {
@@ -433,31 +394,32 @@ function InvitesSection() {
                     )}
                   </div>
                   {sendingId === ic.id && (
-                    <div className="flex flex-wrap items-end gap-2 mt-2">
-                      <Input
-                        type="email"
-                        placeholder="recipient@example.com"
-                        value={sendEmail}
-                        onChange={(e) => setSendEmail(e.target.value)}
-                        className="flex-1 text-sm"
-                      />
+                    <div className="mt-3 flex flex-wrap items-end gap-3 border-t border-border pb-1 pt-4">
+                      <div className="min-w-0 flex-1 basis-60">
+                        <Input
+                          id={`invite-email-${ic.id}`}
+                          label={tc("emailAddress")}
+                          type="email"
+                          placeholder="recipient@example.com"
+                          value={sendEmail}
+                          onChange={(e) => setSendEmail(e.target.value)}
+                        />
+                      </div>
                       <LanguageSelect label={tc("emailLanguage")} value={sendLanguage} onChange={setSendLanguage} />
                       <Button
-                        size="sm"
+                        className="h-11"
                         loading={sendMutation.isPending}
                         onClick={() => sendMutation.mutate({ id: ic.id, email: sendEmail, language: sendLanguage })}
                       >
                         {t("invites.send")}
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => setSendingId(null)}>{tc("cancel")}</Button>
+                      <Button className="h-11" variant="ghost" onClick={() => setSendingId(null)}>{tc("cancel")}</Button>
                     </div>
                   )}
-                </div>
+                </li>
               ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            </ul>
+      )}
     </section>
   );
 }
@@ -483,7 +445,7 @@ function SecretInput({ label, saved, value, onChange, onRemove }: {
         onChange={(e) => onChange(e.target.value)}
       />
       {saved && (
-        <button type="button" onClick={onRemove} className="mt-1 text-xs text-text-muted underline hover:text-destructive">
+        <button type="button" onClick={onRemove} className="mt-1 py-1 text-sm font-semibold text-destructive hover:underline">
           {t("config.removeSaved")}
         </button>
       )}
@@ -577,44 +539,40 @@ function ConfigSection() {
 
   return (
     <section>
-      <SectionHeader icon={<Settings2 className="h-4 w-4" />} title={t("config.title")} />
+      <SectionHeading title={t("config.title")}>
+        {!isLoading && !editing && <Button variant="outline" onClick={handleEdit}>{tc("edit")}</Button>}
+      </SectionHeading>
       <Card>
-        <CardContent className="pt-5">
+        <CardContent className="px-4 sm:px-6">
           {isLoading ? (
             <div className="h-24 skeleton rounded-lg" />
           ) : editing ? (
-            <div className="space-y-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-6">
+              <div className="grid gap-5 sm:grid-cols-2">
                 <NumberInput
                   label={t("config.maxFileSize")}
                   value={form.max_file_size_mb}
                   onChange={(e) => setForm(f => ({ ...f, max_file_size_mb: e.target.value }))}
                   suggestions={[50, 100, 200, 500, 1000]}
                 />
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-text-secondary">{t("config.registrationMode")}</label>
-                  <select
-                    value={form.registration_mode}
-                    onChange={(e) => setForm(f => ({ ...f, registration_mode: e.target.value }))}
-                    className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
-                  >
-                    <option value="open">{t("config.registrationOpenOption")}</option>
-                    <option value="invite">{t("config.inviteOnly")}</option>
-                    <option value="closed">{t("config.registrationClosedOption")}</option>
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-text-secondary">{t("config.loginCheckin")}</label>
-                  <select
-                    value={form.login_counts_as_checkin}
-                    onChange={(e) => setForm(f => ({ ...f, login_counts_as_checkin: e.target.value }))}
-                    className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
-                  >
-                    <option value="true">{t("config.loginYesOption")}</option>
-                    <option value="false">{t("config.loginNoOption")}</option>
-                  </select>
-                </div>
-                <div className="space-y-1 sm:col-span-2">
+                <Select
+                  label={t("config.registrationMode")}
+                  value={form.registration_mode}
+                  onChange={(e) => setForm(f => ({ ...f, registration_mode: e.target.value }))}
+                >
+                  <option value="open">{t("config.registrationOpenOption")}</option>
+                  <option value="invite">{t("config.inviteOnly")}</option>
+                  <option value="closed">{t("config.registrationClosedOption")}</option>
+                </Select>
+                <Select
+                  label={t("config.loginCheckin")}
+                  value={form.login_counts_as_checkin}
+                  onChange={(e) => setForm(f => ({ ...f, login_counts_as_checkin: e.target.value }))}
+                >
+                  <option value="true">{t("config.loginYesOption")}</option>
+                  <option value="false">{t("config.loginNoOption")}</option>
+                </Select>
+                <div className="sm:col-span-2">
                   <NumberInput
                     label={t("config.graceHours")}
                     hint={t("config.graceHint")}
@@ -623,7 +581,7 @@ function ConfigSection() {
                     suggestions={[1, 2, 4, 6, 12, 24]}
                   />
                 </div>
-                <div className="space-y-1 sm:col-span-2">
+                <div className="sm:col-span-2">
                   <NumberInput
                     label={t("config.cascadeDays")}
                     hint={t("config.cascadeHint")}
@@ -635,20 +593,17 @@ function ConfigSection() {
               </div>
 
               <hr className="border-border" />
-              <p className="text-xs font-semibold text-text-secondary uppercase tracking-wide">{t("config.storageHeading")}</p>
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-text-secondary">{t("config.backend")}</label>
-                <select
-                  value={form.storage_backend}
-                  onChange={(e) => setForm(f => ({ ...f, storage_backend: e.target.value }))}
-                  className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
-                >
-                  <option value="local">{t("config.localDisk")}</option>
-                  <option value="s3">{t("config.s3Option")}</option>
-                </select>
-              </div>
+              <h3 className="text-base font-bold text-text-primary">{t("config.storageHeading")}</h3>
+              <Select
+                label={t("config.backend")}
+                value={form.storage_backend}
+                onChange={(e) => setForm(f => ({ ...f, storage_backend: e.target.value }))}
+              >
+                <option value="local">{t("config.localDisk")}</option>
+                <option value="s3">{t("config.s3Option")}</option>
+              </Select>
               {isS3 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid gap-5 sm:grid-cols-2">
                   <Input label={t("config.s3Endpoint")} placeholder="s3.amazonaws.com" value={form.s3_endpoint} onChange={(e) => setForm(f => ({ ...f, s3_endpoint: e.target.value }))} />
                   <Input label={t("config.bucket")} placeholder="my-vault-files" value={form.s3_bucket} onChange={(e) => setForm(f => ({ ...f, s3_bucket: e.target.value }))} />
                   <Input label={t("config.region")} placeholder="us-east-1" value={form.s3_region} onChange={(e) => setForm(f => ({ ...f, s3_region: e.target.value }))} />
@@ -658,108 +613,86 @@ function ConfigSection() {
               )}
 
               <hr className="border-border" />
-              <p className="text-xs font-semibold text-text-secondary uppercase tracking-wide">{t("config.smtpHeading")}</p>
-              <p className="text-xs text-text-muted -mt-3">{t("config.smtpNote")}</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <h3 className="text-base font-bold text-text-primary">{t("config.smtpHeading")}</h3>
+              <p className="!mt-1 max-w-prose text-sm text-text-secondary">{t("config.smtpNote")}</p>
+              <div className="grid gap-5 sm:grid-cols-2">
                 <Input label={t("config.smtpHost")} placeholder="smtp.example.com" value={form.smtp_host_override} onChange={(e) => setForm(f => ({ ...f, smtp_host_override: e.target.value }))} />
                 <Input label={t("config.smtpPort")} placeholder="587" value={form.smtp_port_override} onChange={(e) => setForm(f => ({ ...f, smtp_port_override: e.target.value }))} />
                 <Input label={t("config.smtpUsername")} placeholder="user@example.com" value={form.smtp_user_override} onChange={(e) => setForm(f => ({ ...f, smtp_user_override: e.target.value }))} />
                 <SecretInput label={t("config.smtpPassword")} saved={config.smtp_pass_override_saved === "true"} value={form.smtp_pass_override} onChange={(v) => setForm(f => ({ ...f, smtp_pass_override: v }))} onRemove={() => mutation.mutate({ smtp_pass_override: "" })} />
                 <Input label={t("config.fromAddress")} placeholder="noreply@example.com" value={form.smtp_from_override} onChange={(e) => setForm(f => ({ ...f, smtp_from_override: e.target.value }))} />
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-text-secondary">{t("config.tlsMode")}</label>
-                  <select
-                    value={form.smtp_tls_override}
-                    onChange={(e) => setForm(f => ({ ...f, smtp_tls_override: e.target.value }))}
-                    className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
-                  >
-                    <option value="tls">{t("config.tlsImplicit")}</option>
-                    <option value="starttls">{t("config.starttls")}</option>
-                    <option value="none">{t("config.tlsNone")}</option>
-                  </select>
-                </div>
+                <Select
+                  label={t("config.tlsMode")}
+                  value={form.smtp_tls_override}
+                  onChange={(e) => setForm(f => ({ ...f, smtp_tls_override: e.target.value }))}
+                >
+                  <option value="tls">{t("config.tlsImplicit")}</option>
+                  <option value="starttls">{t("config.starttls")}</option>
+                  <option value="none">{t("config.tlsNone")}</option>
+                </Select>
               </div>
 
               <div className="flex justify-end gap-2">
-                <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>{tc("cancel")}</Button>
-                <Button size="sm" loading={mutation.isPending} onClick={handleSave}>{tc("save")}</Button>
+                <Button variant="ghost" onClick={() => setEditing(false)}>{tc("cancel")}</Button>
+                <Button loading={mutation.isPending} onClick={handleSave}>{tc("save")}</Button>
               </div>
             </div>
           ) : (
-            <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                <div className="space-y-1.5 flex-1 min-w-0">
-                  <InfoRow label={t("config.maxUpload")} value={`${config.max_file_size_mb ?? "—"} MB`} />
-                  <InfoRow label={t("config.registration")} value={
-                    config.registration_mode === "open" ? t("config.open")
+            <div className="space-y-6">
+              <DetailList>
+                <Detail label={t("config.maxUpload")}>{config.max_file_size_mb ?? "—"} MB</Detail>
+                <Detail label={t("config.registration")}>
+                  {config.registration_mode === "open" ? t("config.open")
                     : config.registration_mode === "closed" ? t("config.closed")
-                    : t("config.inviteOnly")
-                  } />
-                  <InfoRow
-                    label={t("config.loginCheckin")}
-                    value={(config.login_counts_as_checkin ?? "true") === "false" ? t("config.loginNo") : t("config.loginYes")}
-                  />
-                  <InfoRow
-                    label={t("config.graceThreshold")}
-                    value={t("config.graceValue", { count: Number(config.downtime_grace_threshold_hours ?? "1") })}
-                  />
-                  <InfoRow
-                    label={t("config.cascadeWindow")}
-                    value={t("config.cascadeValue", { count: Number(config.cascade_window_default ?? "14") })}
-                  />
-                  <InfoRow label={t("config.storageBackend")} value={config.storage_backend === "s3" ? t("config.s3Compatible") : t("config.localDisk")} />
+                    : t("config.inviteOnly")}
+                </Detail>
+                <Detail label={t("config.loginCheckin")}>
+                  {(config.login_counts_as_checkin ?? "true") === "false" ? t("config.loginNo") : t("config.loginYes")}
+                </Detail>
+                <Detail label={t("config.graceThreshold")}>
+                  {t("config.graceValue", { count: Number(config.downtime_grace_threshold_hours ?? "1") })}
+                </Detail>
+                <Detail label={t("config.cascadeWindow")}>
+                  {t("config.cascadeValue", { count: Number(config.cascade_window_default ?? "14") })}
+                </Detail>
+              </DetailList>
+              <hr className="border-border" />
+              <div className="space-y-4">
+                <h3 className="text-base font-bold text-text-primary">{t("config.storageHeading")}</h3>
+                <DetailList>
+                  <Detail label={t("config.storageBackend")}>{config.storage_backend === "s3" ? t("config.s3Compatible") : t("config.localDisk")}</Detail>
                   {config.storage_backend === "s3" && config.s3_bucket && (
-                    <InfoRow label={t("config.s3Bucket")} value={config.s3_bucket} />
+                    <Detail label={t("config.s3Bucket")}>{config.s3_bucket}</Detail>
                   )}
-                </div>
-                <Button size="sm" variant="outline" onClick={handleEdit} className="self-start">{tc("edit")}</Button>
+                </DetailList>
+                <Button variant="outline" loading={testingStorage} onClick={handleTestStorage}>{t("config.testStorage")}</Button>
               </div>
               <hr className="border-border" />
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-text-secondary">{t("config.testConnection")}</p>
-                  <p className="text-xs text-text-muted mt-0.5">
-                    {config.storage_backend === "s3"
-                      ? config.s3_bucket ? t("config.s3WithBucket", { bucket: config.s3_bucket }) : t("config.s3Compatible")
-                      : t("config.localDisk")}
-                  </p>
-                </div>
-                <Button size="sm" variant="outline" loading={testingStorage} onClick={handleTestStorage}>
-                  {t("config.testStorage")}
-                </Button>
-              </div>
-              <hr className="border-border" />
-              <div className="space-y-1.5">
-                <p className="text-xs font-semibold text-text-secondary uppercase tracking-wide">SMTP</p>
+              <div className="space-y-4">
+                <h3 className="text-base font-bold text-text-primary">SMTP</h3>
                 {config.smtp_host_override ? (
-                  <>
-                    <InfoRow label={t("config.host")} value={`${config.smtp_host_override}${config.smtp_port_override ? `:${config.smtp_port_override}` : ""}`} />
-                    <InfoRow label={t("config.from")} value={config.smtp_from_override || "—"} />
-                    <InfoRow label={t("config.tlsMode")} value={config.smtp_tls_override || "starttls"} />
-                  </>
+                  <DetailList>
+                    <Detail label={t("config.host")}>{`${config.smtp_host_override}${config.smtp_port_override ? `:${config.smtp_port_override}` : ""}`}</Detail>
+                    <Detail label={t("config.from")}>{config.smtp_from_override || "—"}</Detail>
+                    <Detail label={t("config.tlsMode")}>{config.smtp_tls_override || "starttls"}</Detail>
+                  </DetailList>
                 ) : (
-                  <p className="text-xs text-text-muted">{t("config.noOverrides")}</p>
+                  <p className="text-sm text-text-secondary">{t("config.noOverrides")}</p>
                 )}
-              </div>
-              <div className="flex items-end gap-2">
-                <div className="flex-1">
-                  <Input
-                    label={t("config.testSmtpLabel")}
-                    type="email"
-                    placeholder="you@example.com"
-                    value={smtpTestEmail}
-                    onChange={(e) => setSmtpTestEmail(e.target.value)}
-                  />
+                <div className="flex flex-wrap items-end gap-3">
+                  <div className="min-w-0 max-w-md flex-1 basis-60">
+                    <Input
+                      label={t("config.testSmtpLabel")}
+                      type="email"
+                      placeholder="you@example.com"
+                      value={smtpTestEmail}
+                      onChange={(e) => setSmtpTestEmail(e.target.value)}
+                    />
+                  </div>
+                  <Button variant="outline" className="h-11" loading={testingSmtp} onClick={handleTestSMTP}>
+                    {t("config.sendTest")}
+                  </Button>
                 </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  loading={testingSmtp}
-                  onClick={handleTestSMTP}
-                  className="mb-0.5"
-                >
-                  {t("config.sendTest")}
-                </Button>
               </div>
             </div>
           )}
@@ -809,12 +742,14 @@ function BrandingSection() {
 
   return (
     <section>
-      <SectionHeader icon={<Palette className="h-4 w-4" />} title={t("branding.title")} />
+      <SectionHeading title={t("branding.title")}>
+        {!isLoading && !editing && <Button variant="outline" onClick={handleEdit}>{tc("edit")}</Button>}
+      </SectionHeading>
       <Card>
-        <CardContent className="pt-5">
+        <CardContent className="px-4 sm:px-6">
           {isLoading ? <div className="h-16 skeleton rounded-lg" /> : editing ? (
             <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid gap-5 sm:grid-cols-2">
                 <Input
                   label={t("branding.appNameOverride")}
                   placeholder={DEFAULT_APP_NAME}
@@ -822,44 +757,41 @@ function BrandingSection() {
                   value={appName}
                   onChange={(e) => setAppName(e.target.value)}
                 />
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-text-secondary">{t("branding.accentColor")}</label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="color"
-                      value={accentColor || DEFAULT_ACCENT_COLOR}
-                      onChange={(e) => setAccentColor(e.target.value)}
-                      className="h-9 w-12 rounded border border-border cursor-pointer"
-                    />
+                <div className="flex items-end gap-3 self-start">
+                  <div className="min-w-0 flex-1">
                     <Input
+                      label={t("branding.accentColor")}
                       placeholder={DEFAULT_ACCENT_COLOR}
                       value={accentColor}
                       onChange={(e) => setAccentColor(e.target.value)}
                     />
                   </div>
+                  <input
+                    type="color"
+                    aria-label={t("branding.accentColor")}
+                    value={accentColor || DEFAULT_ACCENT_COLOR}
+                    onChange={(e) => setAccentColor(e.target.value)}
+                    className="h-11 w-14 cursor-pointer rounded-md border border-border bg-surface p-1"
+                  />
                 </div>
               </div>
               <div className="flex justify-end gap-2">
-                <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>{tc("cancel")}</Button>
-                <Button size="sm" loading={mutation.isPending} onClick={() => mutation.mutate({ app_name_override: appName, app_accent_color: accentColor })}>
+                <Button variant="ghost" onClick={() => setEditing(false)}>{tc("cancel")}</Button>
+                <Button loading={mutation.isPending} onClick={() => mutation.mutate({ app_name_override: appName, app_accent_color: accentColor })}>
                   {tc("save")}
                 </Button>
               </div>
             </div>
           ) : (
-            <div className="flex items-center justify-between">
-              <div className="space-y-1">
-                <InfoRow label={t("branding.appName")} value={config.app_name_override || t("branding.defaultValue", { value: DEFAULT_APP_NAME })} />
-                <div className="flex items-center gap-4 py-0.5">
-                  <span className="text-xs text-text-muted whitespace-nowrap w-44 flex-shrink-0">{t("branding.accentColor")}</span>
-                  <div className="flex items-center gap-2">
-                    <span className="inline-block w-4 h-4 rounded border border-border flex-shrink-0" style={{ background: config.app_accent_color || DEFAULT_ACCENT_COLOR }} />
-                    <span className="text-sm text-text-primary font-mono">{config.app_accent_color || t("branding.defaultValue", { value: DEFAULT_ACCENT_COLOR })}</span>
-                  </div>
-                </div>
-              </div>
-              <Button size="sm" variant="outline" onClick={handleEdit}>{tc("edit")}</Button>
-            </div>
+            <DetailList>
+              <Detail label={t("branding.appName")}>{config.app_name_override || t("branding.defaultValue", { value: DEFAULT_APP_NAME })}</Detail>
+              <Detail label={t("branding.accentColor")}>
+                <span className="flex items-center gap-2 font-mono">
+                  <span className="h-5 w-5 flex-shrink-0 rounded border border-border" style={{ background: config.app_accent_color || DEFAULT_ACCENT_COLOR }} />
+                  {config.app_accent_color || t("branding.defaultValue", { value: DEFAULT_ACCENT_COLOR })}
+                </span>
+              </Detail>
+            </DetailList>
           )}
         </CardContent>
       </Card>
@@ -901,49 +833,43 @@ function EmailQueueSection() {
 
   return (
     <section>
-      <div className="flex items-center justify-between mb-3">
-        <SectionHeader icon={<Mail className="h-4 w-4" />} title={t("queue.title")} noMargin />
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="text-sm rounded-md border border-border bg-surface px-2 py-1 text-text-secondary focus:outline-none focus:ring-1 focus:ring-primary/50"
-        >
+      <SectionHeading title={t("queue.title")}>
+        <Select aria-label={t("columns.status")} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
           <option value="">{t("queue.filter.all")}</option>
           <option value="pending">{t("queue.filter.pending")}</option>
           <option value="sent">{t("queue.filter.sent")}</option>
           <option value="failed">{t("queue.filter.failed")}</option>
-        </select>
-      </div>
-      <Card>
-        <CardContent className="pt-0 px-0 overflow-x-auto">
-          {isLoading ? <div className="h-32 skeleton m-4 rounded-lg" /> : entries.length === 0 ? (
-            <p className="text-sm text-text-muted text-center py-8">{t("queue.empty")}</p>
+        </Select>
+      </SectionHeading>
+      <TableFrame>
+          {isLoading ? <div className="skeleton m-4 h-32 rounded-lg" /> : entries.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-text-secondary">{t("queue.empty")}</p>
           ) : (
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[44rem] text-sm">
               <thead>
-                <tr className="border-b border-border text-xs text-text-muted">
-                  <th className="px-4 py-3 text-left font-medium">{t("queue.columns.to")}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t("queue.columns.template")}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t("columns.status")}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t("queue.columns.attempts")}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t("queue.columns.sent")}</th>
-                  <th className="px-4 py-3 text-right font-medium">{t("columns.actions")}</th>
+                <tr className="border-b border-border text-text-muted">
+                  <th className="px-4 py-3.5 text-left font-medium">{t("queue.columns.to")}</th>
+                  <th className="px-4 py-3.5 text-left font-medium">{t("queue.columns.template")}</th>
+                  <th className="px-4 py-3.5 text-left font-medium">{t("columns.status")}</th>
+                  <th className="px-4 py-3.5 text-left font-medium">{t("queue.columns.attempts")}</th>
+                  <th className="px-4 py-3.5 text-left font-medium">{t("queue.columns.sent")}</th>
+                  <th className="px-4 py-3.5 text-right font-medium">{t("columns.actions")}</th>
                 </tr>
               </thead>
               <tbody>
                 {entries.map((e) => (
-                  <tr key={e.id} className="border-b border-border last:border-0 hover:bg-surface-muted/40">
-                    <td className="px-4 py-3 text-text-primary">{e.to_email}</td>
-                    <td className="px-4 py-3 text-text-secondary font-mono text-xs">{e.template_name}</td>
-                    <td className="px-4 py-3">
+                  <tr key={e.id} className="border-b border-border last:border-0 hover:bg-surface-muted">
+                    <td className="px-4 py-3.5 text-text-primary">{e.to_email}</td>
+                    <td className="px-4 py-3.5 font-mono text-text-secondary">{e.template_name}</td>
+                    <td className="px-4 py-3.5">
                       <StatusBadge status={e.status} />
                     </td>
-                    <td className="px-4 py-3 text-text-secondary">{e.attempts}</td>
-                    <td className="px-4 py-3 text-text-muted text-xs">{formatDate(e.created_at)}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3.5 text-text-secondary">{e.attempts}</td>
+                    <td className="px-4 py-3.5 whitespace-nowrap text-text-muted">{formatDate(e.created_at)}</td>
+                    <td className="px-4 py-3.5 text-right">
                       {e.status === "failed" && (
                         <ActionButton
-                          icon={<RefreshCw className="h-3.5 w-3.5" />}
+                          icon={<RefreshCw className="h-4 w-4" />}
                           label={t("queue.retry")}
                           onClick={() => retryMutation.mutate(e.id)}
                           loading={retryMutation.isPending}
@@ -955,8 +881,7 @@ function EmailQueueSection() {
               </tbody>
             </table>
           )}
-        </CardContent>
-      </Card>
+      </TableFrame>
     </section>
   );
 }
@@ -1007,55 +932,52 @@ function AuditLogSection() {
 
   return (
     <section>
-      <div className="flex items-center justify-between mb-3">
-        <SectionHeader icon={<ScrollText className="h-4 w-4" />} title={t("audit.title")} noMargin />
-        <div className="flex items-center gap-2">
+      <SectionHeading title={t("audit.title")}>
+        <div className="flex flex-wrap items-center gap-2">
           <Input
+            aria-label={t("audit.filterPlaceholder")}
             placeholder={t("audit.filterPlaceholder")}
             value={eventFilter}
             onChange={(e) => { setEventFilter(e.target.value); setPage(0); }}
-            className="w-48 text-sm"
+            className="w-60"
           />
-          <Button size="sm" variant="outline" loading={exporting} onClick={handleExport}>
-            <Download className="h-3.5 w-3.5 mr-1" />
-            {t("audit.exportCsv")}
+          <Button variant="outline" className="h-11" loading={exporting} onClick={handleExport}>
+            <Download className="h-4 w-4" aria-hidden /> {t("audit.exportCsv")}
           </Button>
         </div>
-      </div>
-      <Card>
-        <CardContent className="pt-0 px-0 overflow-x-auto">
-          {isLoading ? <div className="h-32 skeleton m-4 rounded-lg" /> : entries.length === 0 ? (
-            <p className="text-sm text-text-muted text-center py-8">{t("audit.empty")}</p>
+      </SectionHeading>
+      <TableFrame>
+          {isLoading ? <div className="skeleton m-4 h-32 rounded-lg" /> : entries.length === 0 ? (
+            <p className="px-5 py-6 text-sm text-text-secondary">{t("audit.empty")}</p>
           ) : (
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[44rem] text-sm">
               <thead>
-                <tr className="border-b border-border text-xs text-text-muted">
-                  <th className="px-4 py-3 text-left font-medium">{t("audit.columns.event")}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t("audit.columns.userId")}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t("audit.columns.ip")}</th>
-                  <th className="px-4 py-3 text-left font-medium">{t("audit.columns.time")}</th>
+                <tr className="border-b border-border text-text-muted">
+                  <th className="px-4 py-3.5 text-left font-medium">{t("audit.columns.event")}</th>
+                  <th className="px-4 py-3.5 text-left font-medium">{t("audit.columns.userId")}</th>
+                  <th className="px-4 py-3.5 text-left font-medium">{t("audit.columns.ip")}</th>
+                  <th className="px-4 py-3.5 text-left font-medium">{t("audit.columns.time")}</th>
                 </tr>
               </thead>
               <tbody>
                 {entries.map((e) => (
-                  <tr key={e.id} className="border-b border-border last:border-0 hover:bg-surface-muted/40">
-                    <td className="px-4 py-3 font-mono text-xs text-text-primary">{e.event_type}</td>
-                    <td className="px-4 py-3 text-text-muted font-mono text-xs">{e.user_id?.slice(0, 8)}…</td>
-                    <td className="px-4 py-3 text-text-muted text-xs">{e.ip_address}</td>
-                    <td className="px-4 py-3 text-text-muted text-xs whitespace-nowrap">{formatDate(e.created_at)}</td>
+                  <tr key={e.id} className="border-b border-border last:border-0 hover:bg-surface-muted">
+                    <td className="px-4 py-3.5 font-mono text-text-primary">{e.event_type}</td>
+                    <td className="px-4 py-3.5 font-mono text-text-muted">{e.user_id?.slice(0, 8)}…</td>
+                    <td className="px-4 py-3.5 whitespace-nowrap text-text-muted">{e.ip_address}</td>
+                    <td className="px-4 py-3.5 whitespace-nowrap text-text-muted">{formatDate(e.created_at)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
-        </CardContent>
-      </Card>
+      </TableFrame>
       {total > limit && (
-        <div className="flex items-center justify-between mt-2 text-sm text-text-secondary">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-text-secondary">
           <span>{t("showing", { from: page * limit + 1, to: Math.min((page + 1) * limit, total), total })}</span>
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" disabled={page === 0} onClick={() => setPage(p => p - 1)}>{t("previous")}</Button>
-            <Button size="sm" variant="outline" disabled={(page + 1) * limit >= total} onClick={() => setPage(p => p + 1)}>{t("next")}</Button>
+            <Button variant="outline" disabled={page === 0} onClick={() => setPage(p => p - 1)}>{t("previous")}</Button>
+            <Button variant="outline" disabled={(page + 1) * limit >= total} onClick={() => setPage(p => p + 1)}>{t("next")}</Button>
           </div>
         </div>
       )}
@@ -1065,29 +987,12 @@ function AuditLogSection() {
 
 // ── Shared components ─────────────────────────────────────────────────────
 
-function SectionHeader({ icon, title, noMargin }: { icon: React.ReactNode; title: string; noMargin?: boolean }) {
-  return (
-    <h2 className={`text-base font-semibold text-text-primary flex items-center gap-2 ${noMargin ? "" : "mb-3"}`}>
-      {icon}{title}
-    </h2>
-  );
-}
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col sm:flex-row sm:items-center sm:gap-4 py-0.5 gap-0.5">
-      <span className="text-xs text-text-muted sm:whitespace-nowrap sm:w-44 sm:flex-shrink-0">{label}</span>
-      <span className="text-sm text-text-primary">{value}</span>
-    </div>
-  );
+function TableFrame({ children }: { children: React.ReactNode }) {
+  return <div className="overflow-x-auto rounded-lg border border-border bg-surface">{children}</div>;
 }
 
 function StatusBadge({ status }: { status: string }) {
-  const cls =
-    status === "sent" ? "bg-success-50 text-success-700"
-    : status === "failed" ? "bg-rose-50 text-rose-700"
-    : "bg-amber-50 text-amber-700";
-  return <span className={`text-xs px-2 py-0.5 rounded-full ${cls}`}>{status}</span>;
+  return <Badge tone={status === "sent" ? "success" : status === "failed" ? "danger" : "warning"}>{status}</Badge>;
 }
 
 function ActionButton({
@@ -1100,17 +1005,16 @@ function ActionButton({
   destructive?: boolean;
 }) {
   return (
-    <button
+    <Button
+      size="icon"
+      variant="ghost"
       onClick={onClick}
       disabled={loading}
       title={label}
-      className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium transition-colors disabled:opacity-50
-        ${destructive
-          ? "text-rose-600 hover:bg-rose-50"
-          : "text-text-secondary hover:bg-surface-muted hover:text-text-primary"
-        }`}
+      aria-label={label}
+      className={cn(destructive && "hover:bg-destructive-50 hover:text-destructive")}
     >
-      {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : icon}
-    </button>
+      {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : icon}
+    </Button>
   );
 }

@@ -2,8 +2,8 @@
 
 import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Lock } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { PublicTitle } from "@/components/public-frame";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
@@ -57,47 +57,38 @@ function UnlockForm() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="text-center space-y-1">
-        <div className="flex justify-center mb-3">
-          <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
-            <Lock className="h-6 w-6 text-primary" />
-          </div>
-        </div>
-        <h1 className="text-xl font-semibold text-text-primary">{t("unlock.title")}</h1>
-        <p className="text-sm text-text-secondary">
-          {user?.display_name
-            ? t("unlock.promptNamed", { name: user.display_name })
-            : t("unlock.prompt")}
-        </p>
-      </div>
+    <>
+      <PublicTitle title={t("unlock.title")}>
+        {user?.display_name
+          ? t("unlock.promptNamed", { name: user.display_name })
+          : t("unlock.prompt")}
+      </PublicTitle>
 
-      <form onSubmit={handleUnlock} className="space-y-4">
+      <form onSubmit={handleUnlock} className="mt-8 space-y-5">
         <PasswordInput
-          placeholder={tc("password")}
+          label={tc("password")}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoFocus
           autoComplete="current-password"
         />
 
-        <Button type="submit" className="w-full" disabled={isLoading || !password}>
+        <Button type="submit" size="lg" className="w-full" disabled={isLoading || !password}>
           {isLoading ? t("unlock.unlocking") : t("unlock.submit")}
         </Button>
       </form>
 
-      <div className="text-center">
-        <button
-          type="button"
-          className="text-sm text-text-muted hover:text-text-secondary transition-colors"
-          onClick={() => {
-            logout();
-            router.replace("/login");
-          }}
-        >
-          {t("unlock.otherUser")}
-        </button>
-      </div>
-    </div>
+      <Button
+        type="button"
+        variant="ghost"
+        className="mt-3 h-11 w-full"
+        onClick={() => {
+          logout();
+          router.replace("/login");
+        }}
+      >
+        {t("unlock.otherUser")}
+      </Button>
+    </>
   );
 }

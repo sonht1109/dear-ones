@@ -8,7 +8,7 @@
   "photo": {
     "zoom": "Zoom",
     "use": "Use Photo",
-    "alt": "Contact"
+    "choose": "Choose a photo"
   },
   "form": {
     "fullName": "Full name",

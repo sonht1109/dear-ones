@@ -85,7 +85,8 @@
     "body": "Two-factor authentication adds a second layer of protection. Even if your password is compromised, your account stays safe.",
     "recommend": "We strongly recommend this.",
     "recommendBody": "Your vault protects everything important — a strong password alone isn't always enough.",
-    "setUp": "Set up two-factor auth"
+    "setUp": "Set up two-factor auth",
+    "codeLabel": "6-digit code"
   },
   "recovery": {
     "title": "Save your recovery key",
@@ -109,5 +110,6 @@
     "shareKey": "Share your vault access key with your beneficiary privately — without it, they can't unlock your vault.",
     "checkIn": "Check in regularly to keep your switch active.",
     "onlyOnTrigger": "Your beneficiaries only receive access if the switch triggers."
-  }
+  },
+  "step": "Step {number} of {total}"
 }

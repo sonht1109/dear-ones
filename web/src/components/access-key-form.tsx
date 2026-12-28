@@ -81,7 +81,7 @@ export function AccessKeyForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3" autoComplete="off">
+    <form onSubmit={handleSubmit} className="space-y-5" autoComplete="off">
       <div>
         <Input
           id={`${id}-key`}
@@ -95,12 +95,12 @@ export function AccessKeyForm({
           error={errors.key}
           hint={t("help")}
         />
-        <div className="flex gap-2 mt-1">
-          <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={copy} disabled={!accessKey}>
-            <Copy className="h-3.5 w-3.5" /> {tc("copy")}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={copy} disabled={!accessKey}>
+            <Copy className="h-4 w-4" aria-hidden /> {tc("copy")}
           </Button>
-          <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={suggest}>
-            <RefreshCw className="h-3.5 w-3.5" /> {t("suggest")}
+          <Button type="button" variant="outline" size="sm" onClick={suggest}>
+            <RefreshCw className="h-4 w-4" aria-hidden /> {t("suggest")}
           </Button>
         </div>
       </div>
@@ -127,10 +127,10 @@ export function AccessKeyForm({
         error={errors.hint}
         hint={t("hintHelp")}
       />
-      {errors.form && <p className="text-xs text-destructive" role="alert">{errors.form}</p>}
-      <div className="flex gap-2 justify-end pt-1">
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>{cancelLabel ?? tc("cancel")}</Button>
-        <Button type="submit" size="sm" loading={saving} disabled={disabled || !accessKey.trim() || !repeat.trim()}>
+      {errors.form && <p className="text-sm text-destructive-700" role="alert">{errors.form}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="ghost" onClick={onCancel}>{cancelLabel ?? tc("cancel")}</Button>
+        <Button type="submit" loading={saving} disabled={disabled || !accessKey.trim() || !repeat.trim()}>
           {submitLabel}
         </Button>
       </div>

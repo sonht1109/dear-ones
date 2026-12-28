@@ -119,7 +119,8 @@
     "favorite": "Add to favorites",
     "unfavorite": "Remove from favorites",
     "confirmDelete": "Delete this entry? This cannot be undone.",
-    "couldNotDecrypt": "Could not decrypt"
+    "couldNotDecrypt": "Could not decrypt",
+    "menu": "More actions: {title}"
   },
   "history": {
     "title": "Version history",

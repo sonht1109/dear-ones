@@ -7,6 +7,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLocale, useTranslations } from "next-intl";
 import { z } from "zod";
+import { PublicTitle } from "@/components/public-frame";
 import { Button } from "@/components/ui/button";
 import { Input, PasswordInput, PasswordStrengthMeter } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
@@ -101,14 +102,9 @@ function RegisterForm() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold text-text-primary mb-1">
-        {t("register.title")}
-      </h1>
-      <p className="text-sm text-text-secondary mb-6">
-        {t("register.subtitle")}
-      </p>
+      <PublicTitle title={t("register.title")}>{t("register.subtitle")}</PublicTitle>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+      <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5" noValidate>
         <Input
           label={t("yourName")}
           type="text"
@@ -142,18 +138,16 @@ function RegisterForm() {
           {...register("invite_code")}
         />
 
-        <Button type="submit" loading={isLoading} className="w-full mt-2">
+        <Button type="submit" loading={isLoading} size="lg" className="w-full">
           {t("register.submit")}
         </Button>
       </form>
 
-      <p className="mt-4 text-center text-xs text-text-muted leading-relaxed">
-        {t("register.disclaimer")}
-      </p>
+      <p className="mt-4 text-sm text-text-muted">{t("register.disclaimer")}</p>
 
-      <p className="mt-4 text-center text-sm text-text-secondary">
+      <p className="mt-10 border-t border-border pt-8 text-base text-text-secondary">
         {t.rich("register.haveAccount", {
-          link: (c) => <Link href="/login" className="text-primary font-medium hover:underline">{c}</Link>,
+          link: (c) => <Link href="/login" className="font-semibold text-primary hover:underline">{c}</Link>,
         })}
       </p>
     </>

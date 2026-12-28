@@ -75,7 +75,7 @@ export function AttachmentsField({ vaultId, cek, value, onChange, onBusyChange }
 
   return (
     <div className="space-y-2">
-      <p className="text-xs font-medium text-text-secondary">{t("title")}</p>
+      <p className="text-sm font-medium text-text-primary">{t("title")}</p>
       {value.map((a) => (
         <div key={a.id} className="flex items-center gap-2 rounded-md border border-border bg-surface px-3 py-2">
           <FileIcon className="h-4 w-4 text-primary flex-shrink-0" />
@@ -96,7 +96,7 @@ export function AttachmentsField({ vaultId, cek, value, onChange, onBusyChange }
             />
           </div>
           {u.error ? (
-            <p className="text-xs text-destructive" role="alert">{t("removeToSave", { error: u.error })}</p>
+            <p className="text-sm text-destructive-700" role="alert">{t("removeToSave", { error: u.error })}</p>
           ) : (
             <div className="h-1 rounded-full bg-surface-muted overflow-hidden">
               <div className="h-full bg-primary transition-all duration-300" style={{ width: `${u.progress}%` }} />
@@ -107,8 +107,8 @@ export function AttachmentsField({ vaultId, cek, value, onChange, onBusyChange }
       <button
         type="button"
         className={cn(
-          "w-full border border-dashed rounded-md px-3 py-3 text-sm text-text-secondary transition-colors flex items-center justify-center gap-2",
-          dragging ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"
+          "flex w-full items-center justify-center gap-2 rounded-md border border-dashed px-3 py-4 text-sm font-medium text-text-secondary transition-colors",
+          dragging ? "border-primary bg-primary-50" : "border-text-muted hover:border-primary hover:text-text-primary"
         )}
         onClick={() => inputRef.current?.click()}
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
@@ -125,15 +125,15 @@ export function AttachmentsField({ vaultId, cek, value, onChange, onBusyChange }
         aria-label={t("add")}
         onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }}
       />
-      <p className="text-xs text-text-muted">{t("encrypted")}</p>
+      <p className="text-sm text-text-muted">{t("encrypted")}</p>
     </div>
   );
 }
 
 function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" aria-label={label} title={label} className="text-text-muted hover:text-destructive flex-shrink-0" onClick={onClick}>
-      <X className="h-4 w-4" />
+    <button type="button" aria-label={label} title={label} className="-my-1.5 -mr-2 flex h-10 w-10 flex-shrink-0 items-center justify-center text-text-muted hover:text-destructive" onClick={onClick}>
+      <X className="h-4 w-4" aria-hidden />
     </button>
   );
 }
@@ -148,7 +148,7 @@ export function AttachmentList({ attachments, cek, readPart }: AttachmentListPro
   const t = useTranslations("common.files");
   return (
     <div className="space-y-2">
-      <p className="text-xs font-medium text-text-muted">{t("title")}</p>
+      <p className="text-sm text-text-muted">{t("title")}</p>
       {attachments.map((a) => <AttachmentRow key={a.id} attachment={a} cek={cek} readPart={readPart} />)}
     </div>
   );

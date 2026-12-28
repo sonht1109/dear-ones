@@ -17,8 +17,8 @@ export function useAppName() {
 }
 
 /** The emails have the same band at the top, so that a recipient knows the page. */
-export function RecipientHeader({ label, className, children }: {
-  label?: string;
+export function PublicHeader({ label, className, children }: {
+  label?: ReactNode;
   className?: string;
   children?: ReactNode;
 }) {
@@ -46,20 +46,34 @@ export function RecipientHeader({ label, className, children }: {
   );
 }
 
-export function RecipientFrame({ label, footer, children }: {
-  label?: string;
+export function PublicFrame({ label, footer, children }: {
+  label?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="flex min-h-screen flex-col bg-background">
-      <RecipientHeader label={label} />
+      <PublicHeader label={label} />
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10 sm:py-14">{children}</main>
       <footer className="space-y-3 px-4 pb-8 text-center text-xs text-text-muted">
         <LanguageSwitcher className="print:hidden" />
-        {footer && <p>{footer}</p>}
+        {footer && <p className="mx-auto max-w-md">{footer}</p>}
         <SourceNotice />
       </footer>
+    </div>
+  );
+}
+
+/** The title and the first text of a page in the PublicFrame. */
+export function PublicTitle({ title, children, role }: {
+  title: string;
+  children?: ReactNode;
+  role?: "status" | "alert";
+}) {
+  return (
+    <div role={role}>
+      <h1 className="text-balance text-2xl font-bold text-text-primary [overflow-wrap:anywhere] sm:text-3xl">{title}</h1>
+      {children && <p className="mt-3 text-base text-text-secondary">{children}</p>}
     </div>
   );
 }

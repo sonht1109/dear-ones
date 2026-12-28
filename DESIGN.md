@@ -131,10 +131,22 @@ Corners are 0.625rem on surfaces and 0.5rem on controls. Dotted holes separate t
 `web/src/components/ui/button.tsx`. Primary is solid green. Outline is for a second action. Destructive is a red tint that becomes solid on hover. The large size is for the one main action on a page.
 
 ### Lists
-One bordered surface with dividers. Do not put each row in its own card.
+One bordered surface with dividers (`listClass` in `web/src/components/ui/page.tsx`). Do not put each row in its own card. The actions of a row are always visible, and an icon button has an `aria-label`.
 
-### Recipient pages
-`web/src/components/recipient-frame.tsx` and `web/src/components/delivered-vault.tsx`. A Binding Green band with a dotted edge is at the top. The page has one column and no sidebar. The message from the owner comes first, then the save panel, then the entries. The owner's preview uses the same view. A print always uses the light colors.
+### Page parts
+`web/src/components/ui/page.tsx` has the page title, the section heading, the label and value list, and the empty state. Section headings have no icons.
+
+### Fields
+`web/src/components/ui/input.tsx`. Use `Input`, `PasswordInput`, `NumberInput`, `Select` and `Textarea`. They show the label, the help text and the error, and connect them to the field for screen readers.
+
+### Notices, badges and avatars
+`web/src/components/ui/notice.tsx` is for a message that the reader must see before the next step. `web/src/components/ui/badge.tsx` is for a short state. `web/src/components/ui/avatar.tsx` shows a photo or the first letter of the name.
+
+### Pages without the sidebar
+`web/src/components/public-frame.tsx` is for sign-in, onboarding and recipient pages. A Binding Green band with a dotted edge is at the top. The page has one column.
+
+### Delivered vault
+`web/src/components/delivered-vault.tsx`. The message from the owner comes first, then the save panel, then the entries. The owner's preview uses the same view. A print always uses the light colors.
 
 ### Emails
 `api/internal/services/email_layout.go`. The band at the top shows the state: calm (green), soon (yellow), alarm (red). The button is always Leaf Green. Use hex values and system fonts, because an email cannot use the tokens or our font files.

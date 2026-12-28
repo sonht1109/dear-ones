@@ -1,6 +1,6 @@
 "use client";
 
-import { RecipientFrame } from "@/components/recipient-frame";
+import { PublicFrame } from "@/components/public-frame";
 import { useTranslations } from "next-intl";
 import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -40,7 +40,7 @@ function AbortContent() {
   }[state];
 
   return (
-    <RecipientFrame>
+    <PublicFrame>
       <div className="mx-auto max-w-md" aria-live="polite">
         <h1 className="text-2xl font-bold text-text-primary sm:text-3xl">{title}</h1>
 
@@ -63,7 +63,7 @@ function AbortContent() {
           </>
         )}
       </div>
-    </RecipientFrame>
+    </PublicFrame>
   );
 }
 

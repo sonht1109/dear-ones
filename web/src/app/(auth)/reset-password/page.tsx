@@ -7,12 +7,13 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { z } from "zod";
+import { PublicTitle } from "@/components/public-frame";
 import { Button } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import { PasswordInput, PasswordStrengthMeter } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { api, APIError } from "@/lib/api";
 import { derivePasswordKeys } from "@/lib/crypto";
-import { AlertTriangle } from "lucide-react";
 
 const makeSchema = (m: { shortSecret: string; mismatch: string }) => z.object({
   password: z.string().min(12, m.shortSecret),
@@ -47,14 +48,12 @@ function ResetPasswordForm() {
 
   if (!token) {
     return (
-      <div className="text-center space-y-4">
-        <p className="text-sm text-text-secondary">
-          {t("reset.invalidLink")}
-        </p>
-        <Link href="/forgot-password" className="text-sm text-primary hover:underline block">
-          {t("reset.requestNew")}
-        </Link>
-      </div>
+      <>
+        <PublicTitle role="alert" title={t("reset.title")}>{t("reset.invalidLink")}</PublicTitle>
+        <Button asChild size="lg" className="mt-8 w-full">
+          <Link href="/forgot-password">{t("reset.requestNew")}</Link>
+        </Button>
+      </>
     );
   }
 
@@ -76,19 +75,10 @@ function ResetPasswordForm() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold text-text-primary mb-1">{t("reset.title")}</h1>
-      <p className="text-sm text-text-secondary mb-4">
-        {t("reset.intro")}
-      </p>
+      <PublicTitle title={t("reset.title")}>{t("reset.intro")}</PublicTitle>
+      <Notice tone="warning" className="mt-6">{t("reset.warning")}</Notice>
 
-      <div className="flex items-start gap-2.5 rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-3 mb-5">
-        <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
-        <p className="text-xs text-amber-800 leading-relaxed">
-          {t("reset.warning")}
-        </p>
-      </div>
-
-      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+      <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5" noValidate>
         <div>
           <PasswordInput
             label={t("newPassword")}
@@ -104,7 +94,7 @@ function ResetPasswordForm() {
           error={errors.confirm?.message}
           {...register("confirm")}
         />
-        <Button type="submit" loading={isLoading} className="w-full mt-1">
+        <Button type="submit" loading={isLoading} size="lg" className="w-full">
           {t("reset.submit")}
         </Button>
       </form>

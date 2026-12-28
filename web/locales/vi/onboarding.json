@@ -85,7 +85,8 @@
     "body": "Xác thực hai bước thêm một lớp bảo vệ. Ngay cả khi mật khẩu bị lộ, tài khoản của bạn vẫn an toàn.",
     "recommend": "Chúng tôi rất khuyên bạn nên bật.",
     "recommendBody": "Két của bạn giữ mọi thứ quan trọng. Chỉ một mật khẩu mạnh đôi khi vẫn chưa đủ.",
-    "setUp": "Thiết lập xác thực hai bước"
+    "setUp": "Thiết lập xác thực hai bước",
+    "codeLabel": "Mã 6 chữ số"
   },
   "recovery": {
     "title": "Lưu khóa khôi phục",
@@ -109,5 +110,6 @@
     "shareKey": "Trao khóa truy cập cho người nhận một cách riêng tư. Không có khóa, họ không mở được két.",
     "checkIn": "Điểm danh đều đặn để chế độ tự động chuyển giao luôn hoạt động đúng.",
     "onlyOnTrigger": "Người nhận chỉ được mở két khi chế độ tự động chuyển giao được kích hoạt."
-  }
+  },
+  "step": "Bước {number}/{total}"
 }

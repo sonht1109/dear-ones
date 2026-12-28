@@ -14,9 +14,7 @@
   "card": {
     "deleted": "Vault deleted",
     "deleteFailed": "Failed to delete vault",
-    "deleteConfirm": "Delete \"{name}\"? This cannot be undone.",
-    "viewVault": "View vault",
-    "view": "View"
+    "deleteConfirm": "Delete \"{name}\"? This cannot be undone."
   },
   "empty": {
     "title": "No vaults yet",

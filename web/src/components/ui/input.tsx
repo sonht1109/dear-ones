@@ -3,6 +3,74 @@ import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
+const fieldClass = cn(
+  "w-full rounded-md border border-border bg-surface px-3 text-sm text-text-primary placeholder:text-text-muted",
+  "transition-colors duration-200",
+  "focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 focus:ring-offset-background",
+  "disabled:cursor-not-allowed disabled:opacity-50"
+);
+
+interface FieldProps {
+  id: string;
+  label?: string;
+  hint?: React.ReactNode;
+  error?: string;
+  children: React.ReactNode;
+}
+
+function Field({ id, label, hint, error, children }: FieldProps) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      {label && <label htmlFor={id} className="text-sm font-medium text-text-primary">{label}</label>}
+      {children}
+      {hint && !error && <p id={`${id}-note`} className="text-xs text-text-muted">{hint}</p>}
+      {error && <p id={`${id}-note`} className="text-xs text-destructive-700" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+type Extra = Pick<FieldProps, "label" | "hint" | "error">;
+
+const Select = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement> & Extra>(
+  ({ label, hint, error, id, className, ...props }, ref) => {
+    const ownId = React.useId();
+    const fieldId = id ?? ownId;
+    return (
+      <Field id={fieldId} label={label} hint={hint} error={error}>
+        <select
+          ref={ref}
+          id={fieldId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={hint || error ? `${fieldId}-note` : undefined}
+          className={cn(fieldClass, "h-11", error && "border-destructive focus:ring-destructive", className)}
+          {...props}
+        />
+      </Field>
+    );
+  }
+);
+Select.displayName = "Select";
+
+const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement> & Extra>(
+  ({ label, hint, error, id, className, ...props }, ref) => {
+    const ownId = React.useId();
+    const fieldId = id ?? ownId;
+    return (
+      <Field id={fieldId} label={label} hint={hint} error={error}>
+        <textarea
+          ref={ref}
+          id={fieldId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={hint || error ? `${fieldId}-note` : undefined}
+          className={cn(fieldClass, "min-h-24 resize-y py-2.5", error && "border-destructive focus:ring-destructive", className)}
+          {...props}
+        />
+      </Field>
+    );
+  }
+);
+Textarea.displayName = "Textarea";
+
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   hint?: string;
@@ -11,39 +79,20 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, type, label, hint, error, id, ...props }, ref) => {
-    const inputId = id ?? label?.toLowerCase().replace(/\s+/g, "-");
+    const ownId = React.useId();
+    const inputId = id ?? label?.toLowerCase().replace(/\s+/g, "-") ?? ownId;
     return (
-      <div className="flex flex-col gap-1.5">
-        {label && (
-          <label
-            htmlFor={inputId}
-            className="text-sm font-medium text-text-primary"
-          >
-            {label}
-          </label>
-        )}
+      <Field id={inputId} label={label} hint={hint} error={error}>
         <input
           type={type}
           id={inputId}
-          className={cn(
-            "flex h-11 w-full rounded-md border border-border bg-surface px-3 py-2",
-            "text-sm text-text-primary placeholder:text-text-muted",
-            "transition-colors duration-200",
-            "focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 focus:ring-offset-background focus:border-primary",
-            "disabled:cursor-not-allowed disabled:opacity-50",
-            error && "border-destructive focus:ring-destructive",
-            className
-          )}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={hint || error ? `${inputId}-note` : undefined}
+          className={cn(fieldClass, "h-11", error && "border-destructive focus:ring-destructive", className)}
           ref={ref}
           {...props}
         />
-        {hint && !error && (
-          <p className="text-xs text-text-muted">{hint}</p>
-        )}
-        {error && (
-          <p className="text-xs text-destructive-700" role="alert">{error}</p>
-        )}
-      </div>
+      </Field>
     );
   }
 );
@@ -64,7 +113,7 @@ const PasswordInput = React.forwardRef<HTMLInputElement, InputProps>(
         />
         <button
           type="button"
-          className="absolute right-0 top-7 flex h-11 w-11 items-center justify-center text-text-muted hover:text-text-secondary transition-colors"
+          className={cn("absolute right-0 flex h-11 w-11 items-center justify-center text-text-muted hover:text-text-secondary transition-colors", props.label ? "top-7" : "top-0")}
           onClick={() => setShow(!show)}
           aria-label={show ? t("hidePassword") : t("showPassword")}
           tabIndex={-1}
@@ -132,7 +181,8 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
     const inputRef = React.useRef<HTMLInputElement>(null);
     // The parent can pass a function ref, which has no `current` value.
     React.useImperativeHandle(ref, () => inputRef.current as HTMLInputElement);
-    const inputId = id ?? label?.toLowerCase().replace(/\s+/g, "-");
+    const ownId = React.useId();
+    const inputId = id ?? label?.toLowerCase().replace(/\s+/g, "-") ?? ownId;
 
     React.useEffect(() => {
       if (!open) return;
@@ -156,12 +206,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
     };
 
     return (
-      <div className="flex flex-col gap-1.5">
-        {label && (
-          <label htmlFor={inputId} className="text-sm font-medium text-text-primary">
-            {label}
-          </label>
-        )}
+      <Field id={inputId} label={label} hint={hint} error={error}>
         <div ref={wrapperRef} className="relative">
           <input
             {...props}
@@ -170,14 +215,12 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
             pattern="[0-9]*"
             id={inputId}
             ref={inputRef}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={hint || error ? `${inputId}-note` : undefined}
             className={cn(
-              "flex h-11 w-full rounded-md border border-border bg-surface px-3 py-2",
-              suggestions.length > 0 && "pr-8",
-              "text-sm text-text-primary placeholder:text-text-muted",
-              "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-              "transition-colors duration-200",
-              "focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 focus:ring-offset-background focus:border-primary",
-              "disabled:cursor-not-allowed disabled:opacity-50",
+              fieldClass,
+              "h-11",
+              suggestions.length > 0 && "pr-11",
               error && "border-destructive focus:ring-destructive",
               className
             )}
@@ -187,9 +230,9 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
               type="button"
               tabIndex={-1}
               onClick={() => setOpen((o) => !o)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-secondary"
+              className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-text-muted hover:text-text-secondary"
             >
-              <ChevronDown className="h-4 w-4" />
+              <ChevronDown className="h-4 w-4" aria-hidden />
             </button>
           )}
           {open && (
@@ -198,7 +241,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
                 <button
                   key={v}
                   type="button"
-                  className="w-full px-3 py-1.5 text-left text-sm hover:bg-surface-muted text-text-primary"
+                  className="w-full px-3 py-2.5 text-left text-sm hover:bg-surface-muted text-text-primary"
                   onMouseDown={(e) => { e.preventDefault(); handleSelect(v); }}
                 >
                   {v}
@@ -207,12 +250,10 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
             </div>
           )}
         </div>
-        {hint && !error && <p className="text-xs text-text-muted">{hint}</p>}
-        {error && <p className="text-xs text-destructive-700" role="alert">{error}</p>}
-      </div>
+      </Field>
     );
   }
 );
 NumberInput.displayName = "NumberInput";
 
-export { Input, PasswordInput, PasswordStrengthMeter, NumberInput };
+export { Input, Select, Textarea, PasswordInput, PasswordStrengthMeter, NumberInput };

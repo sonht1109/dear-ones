@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { CalendarLeaf, type Leaf } from "@/components/calendar-leaf";
 import { Button } from "@/components/ui/button";
+import { listClass, SectionHeading } from "@/components/ui/page";
 import { toast } from "@/components/ui/toaster";
 import { useFormat } from "@/i18n/use-format";
 import { api, APIError } from "@/lib/api";
@@ -282,24 +283,14 @@ function SwitchPanel({
   );
 }
 
-function SectionHeading({ title, count, href }: { title: string; count?: number; href?: string }) {
+function ViewAllLink({ href }: { href: string }) {
   const t = useTranslations("dashboard");
   return (
-    <div className="mb-3 flex min-h-9 items-center justify-between gap-4">
-      <h2 className="text-lg font-bold text-text-primary">
-        {title}
-        {!!count && <span className="ml-2 font-medium tabular-nums text-text-muted">{count}</span>}
-      </h2>
-      {href && (
-        <Link href={href} className="inline-flex items-center gap-1 py-1.5 text-sm font-semibold text-primary hover:underline">
-          {t("recent.viewAll")} <ChevronRight className="h-4 w-4" aria-hidden />
-        </Link>
-      )}
-    </div>
+    <Link href={href} className="inline-flex items-center gap-1 py-1.5 text-sm font-semibold text-primary hover:underline">
+      {t("recent.viewAll")} <ChevronRight className="h-4 w-4" aria-hidden />
+    </Link>
   );
 }
-
-const listClass = "divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface";
 
 const SETUP_LINKS = { vault: "/vaults", beneficiary: "/beneficiaries", access: "/vaults", switch: "/settings" } as const;
 type SetupStep = keyof typeof SETUP_LINKS;
@@ -436,7 +427,9 @@ function VaultList({ vaults }: { vaults?: Vault[] }) {
   const t = useTranslations("dashboard");
   return (
     <section className="min-w-0">
-      <SectionHeading title={t("recent.title")} count={vaults?.length} href={vaults?.length ? "/vaults" : undefined} />
+      <SectionHeading title={t("recent.title")} count={vaults?.length}>
+        {!!vaults?.length && <ViewAllLink href="/vaults" />}
+      </SectionHeading>
       {!vaults && <ListSkeleton />}
       {vaults?.length === 0 && <EmptyList text={t("empty.body")} href="/vaults" cta={t("empty.cta")} />}
       {!!vaults?.length && (
@@ -463,7 +456,9 @@ function BeneficiaryList({ beneficiaries }: { beneficiaries?: Beneficiary[] }) {
   const t = useTranslations("dashboard");
   return (
     <section className="min-w-0">
-      <SectionHeading title={t("people.title")} count={beneficiaries?.length} href={beneficiaries?.length ? "/contacts" : undefined} />
+      <SectionHeading title={t("people.title")} count={beneficiaries?.length}>
+        {!!beneficiaries?.length && <ViewAllLink href="/contacts" />}
+      </SectionHeading>
       {!beneficiaries && <ListSkeleton />}
       {beneficiaries?.length === 0 && (
         <EmptyList text={t("people.empty")} href="/contacts" cta={t("steps.beneficiary.cta")} />

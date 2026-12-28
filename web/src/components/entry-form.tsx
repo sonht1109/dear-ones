@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { PlusCircle, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { AttachmentsField } from "@/components/attachments";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { api, APIError } from "@/lib/api";
 import { encryptObject } from "@/lib/crypto";
@@ -72,7 +72,7 @@ export function EntryForm({ vaultId, cek, type, entry, titlePlaceholder, onDone,
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
+    <form onSubmit={handleSubmit} className="space-y-5">
       <Input
         label={t("form.name")}
         placeholder={titlePlaceholder}
@@ -82,16 +82,14 @@ export function EntryForm({ vaultId, cek, type, entry, titlePlaceholder, onDone,
       />
       {fieldDefs.map((f) =>
         f.type === "textarea" ? (
-          <div key={f.key} className="flex flex-col gap-1">
-            <label htmlFor={`entry-${f.key}`} className="text-xs font-medium text-text-secondary">{f.label}</label>
-            <textarea
-              id={`entry-${f.key}`}
-              className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 min-h-[80px] resize-y"
-              placeholder={f.placeholder}
-              value={values[f.key] ?? ""}
-              onChange={(e) => setValue(f.key, e.target.value)}
-            />
-          </div>
+          <Textarea
+            key={f.key}
+            id={`entry-${f.key}`}
+            label={f.label}
+            placeholder={f.placeholder}
+            value={values[f.key] ?? ""}
+            onChange={(e) => setValue(f.key, e.target.value)}
+          />
         ) : (
           <Input
             key={f.key}
@@ -116,23 +114,26 @@ export function EntryForm({ vaultId, cek, type, entry, titlePlaceholder, onDone,
           <div className="flex-1">
             <Input label={t("form.value")} value={f.value} onChange={(e) => setCustomField(f.id, { value: e.target.value })} />
           </div>
-          <button
+          <Button
             type="button"
+            size="icon"
+            variant="ghost"
             aria-label={t("form.removeField")}
-            className="mb-1 text-text-muted hover:text-destructive"
+            className="h-11 flex-shrink-0 hover:bg-destructive-50 hover:text-destructive"
             onClick={() => setCustomFields((prev) => prev.filter((x) => x.id !== f.id))}
           >
-            <X className="w-4 h-4" />
-          </button>
+            <X className="h-4 w-4" aria-hidden />
+          </Button>
         </div>
       ))}
-      <button
+      <Button
         type="button"
-        className="flex items-center gap-1.5 text-xs text-primary hover:text-primary/80 font-medium"
+        variant="outline"
+        size="sm"
         onClick={() => setCustomFields((prev) => [...prev, { id: crypto.randomUUID(), label: "", value: "" }])}
       >
-        <PlusCircle className="w-3.5 h-3.5" /> {t("form.addField")}
-      </button>
+        <Plus className="h-4 w-4" aria-hidden /> {t("form.addField")}
+      </Button>
       <AttachmentsField
         vaultId={vaultId}
         cek={cek}
@@ -140,9 +141,9 @@ export function EntryForm({ vaultId, cek, type, entry, titlePlaceholder, onDone,
         onChange={setAttachments}
         onBusyChange={setUploading}
       />
-      <div className="flex gap-2 justify-end pt-1">
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>{tc("cancel")}</Button>
-        <Button type="submit" size="sm" loading={isLoading} disabled={uploading}>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="ghost" onClick={onCancel}>{tc("cancel")}</Button>
+        <Button type="submit" loading={isLoading} disabled={uploading}>
           {entry ? tc("saveChanges") : t("form.save")}
         </Button>
       </div>

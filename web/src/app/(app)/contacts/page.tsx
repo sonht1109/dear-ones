@@ -6,33 +6,17 @@ import { useSearchParams, useRouter } from "next/navigation";
 import Cropper from "react-easy-crop";
 import type { Point, Area } from "react-easy-crop";
 import "react-easy-crop/react-easy-crop.css";
-import {
-  LockKeyhole,
-  Plus,
-  Users,
-  Mail,
-  Trash2,
-  RefreshCw,
-  MailCheck,
-  Pencil,
-  Info,
-  Camera,
-  Lock,
-  X,
-  ChevronDown,
-  Key,
-  ShieldCheck,
-  Phone,
-  Bell,
-  Ban,
-  CheckCircle2,
-} from "lucide-react";
+import { Camera, Check, ChevronDown, Key, LockKeyhole, Pencil, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { api, APIError } from "@/lib/api";
 import { getMEK, unwrapCEK, wrapCEKForBeneficiary } from "@/lib/crypto";
 import { AccessKeyForm } from "@/components/access-key-form";
+import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
+import { Notice } from "@/components/ui/notice";
+import { EmptyState, listClass, PageHeader } from "@/components/ui/page";
 import { toast } from "@/components/ui/toaster";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -49,25 +33,25 @@ type Tab = "beneficiaries" | "trusted-contacts";
 
 function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => void }) {
   const t = useTranslations("contacts");
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "beneficiaries", label: t("tabs.beneficiaries") },
+    { id: "trusted-contacts", label: t("tabs.trusted") },
+  ];
   return (
-    <div className="flex gap-1 rounded-lg border border-border bg-surface-muted p-1 w-fit">
-      {(
-        [
-          { id: "beneficiaries", label: t("tabs.beneficiaries"), icon: Users },
-          { id: "trusted-contacts", label: t("tabs.trusted"), icon: ShieldCheck },
-        ] as { id: Tab; label: string; icon: React.ElementType }[]
-      ).map(({ id, label, icon: Icon }) => (
+    <div className="flex gap-1 rounded-lg border border-border bg-surface-muted p-1">
+      {tabs.map(({ id, label }) => (
         <button
           key={id}
+          type="button"
+          aria-pressed={active === id}
           onClick={() => onChange(id)}
           className={cn(
-            "flex items-center gap-2 px-4 py-1.5 rounded-md text-sm font-medium transition-colors",
+            "min-h-10 rounded-md px-4 text-sm transition-colors",
             active === id
-              ? "bg-surface text-text-primary shadow-sm"
-              : "text-text-muted hover:text-text-secondary"
+              ? "bg-surface font-bold text-text-primary"
+              : "font-medium text-text-secondary hover:text-text-primary"
           )}
         >
-          <Icon className="h-3.5 w-3.5" />
           {label}
         </button>
       ))}
@@ -111,31 +95,72 @@ function PhotoCropDialog({ imageSrc, onCancel, onCrop }: {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black">
+    <div role="dialog" aria-modal aria-label={t("photo.choose")} className="fixed inset-0 z-[80] flex flex-col bg-black">
       <div className="relative flex-1">
         <Cropper image={imageSrc} crop={crop} zoom={zoom} aspect={1} cropShape="round"
           showGrid={false} onCropChange={setCrop} onZoomChange={setZoom} onCropComplete={onCropComplete} />
       </div>
-      <div className="flex flex-col gap-3 px-6 py-5 bg-black/80 backdrop-blur-sm">
-        <div className="flex items-center gap-3">
-          <span className="text-white/60 text-xs w-10">{t("photo.zoom")}</span>
+      <div className="flex flex-col gap-4 bg-black px-6 py-5 text-white">
+        <label className="flex items-center gap-4 text-sm">
+          {t("photo.zoom")}
           <input type="range" min={1} max={3} step={0.01} value={zoom}
             onChange={(e) => setZoom(Number(e.target.value))} className="flex-1 accent-white" />
-        </div>
+        </label>
         <div className="flex gap-3">
-          <button onClick={onCancel}
-            className="flex-1 rounded-lg border border-white/20 py-2.5 text-sm text-white/80 hover:bg-white/10 transition-colors">
+          <Button type="button" variant="ghost" className="h-11 flex-1 text-white hover:bg-white/15 hover:text-white" onClick={onCancel}>
             {tc("cancel")}
-          </button>
-          <button onClick={handleConfirm}
-            className="flex-1 rounded-lg bg-white py-2.5 text-sm font-semibold text-black hover:bg-white/90 transition-colors">
+          </Button>
+          <Button type="button" className="h-11 flex-1 bg-white text-black hover:bg-white/90" onClick={handleConfirm}>
             {t("photo.use")}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
   );
 }
+
+function PhotoField({ name, photo, onChange }: { name: string; photo: string | null; onChange: (photo: string) => void }) {
+  const t = useTranslations("contacts");
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  function openFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (file) setCropSrc(URL.createObjectURL(file));
+    e.target.value = "";
+  }
+
+  function closeCrop() {
+    if (cropSrc) URL.revokeObjectURL(cropSrc);
+    setCropSrc(null);
+  }
+
+  return (
+    <>
+      {cropSrc && (
+        <PhotoCropDialog imageSrc={cropSrc} onCancel={closeCrop} onCrop={(dataUrl) => { closeCrop(); onChange(dataUrl); }} />
+      )}
+      <button type="button" className="group flex items-center gap-4 rounded-md text-sm font-semibold text-primary" onClick={() => inputRef.current?.click()}>
+        <Avatar name={name} photo={photo} className="h-16 w-16 text-xl" />
+        <span className="inline-flex items-center gap-2 group-hover:underline">
+          <Camera className="h-4 w-4" aria-hidden /> {t("photo.choose")}
+        </span>
+      </button>
+      <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={openFile} />
+    </>
+  );
+}
+
+function Explainer({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="max-w-prose space-y-2 text-sm text-text-secondary">
+      <h2 className="text-base font-bold text-text-primary">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+const strong = (c: React.ReactNode) => <span className="font-semibold text-text-primary">{c}</span>;
 
 // ─── Beneficiaries tab ─────────────────────────────────────────────────────
 
@@ -146,7 +171,7 @@ const makeAddBeneficiarySchema = (messages: { name: string; email: string }) => 
 });
 type AddBeneficiaryForm = z.infer<ReturnType<typeof makeAddBeneficiarySchema>>;
 
-function BeneficiariesTab() {
+function BeneficiariesTab({ tabs }: { tabs: React.ReactNode }) {
   const t = useTranslations("contacts");
   const [showAdd, setShowAdd] = useState(false);
   const queryClient = useQueryClient();
@@ -158,22 +183,14 @@ function BeneficiariesTab() {
   const beneficiaries = data ?? [];
 
   return (
-    <div className="space-y-4">
-      {/* Persistent explainer */}
-      <div className="rounded-lg border border-border bg-surface-muted/60 px-4 py-3.5 space-y-2.5">
-        <p className="text-xs font-semibold text-text-primary uppercase tracking-wide">{t("beneficiaries.whatIs")}</p>
-        <p className="text-xs text-text-secondary leading-relaxed">
-          {t.rich("beneficiaries.explainer", { b: (c) => <span className="font-medium text-text-primary">{c}</span> })}
-        </p>
-        <p className="text-xs text-text-muted">
-          {t("beneficiaries.alsoTrusted")}
-        </p>
-      </div>
-
-      <div className="flex items-center justify-end">
-        <Button onClick={() => setShowAdd(true)} className="gap-2" size="sm">
-          <Plus className="h-4 w-4" /> {t("beneficiaries.add")}
-        </Button>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {tabs}
+        {!showAdd && beneficiaries.length > 0 && (
+          <Button onClick={() => setShowAdd(true)}>
+            <Plus className="h-4 w-4" aria-hidden /> {t("beneficiaries.add")}
+          </Button>
+        )}
       </div>
 
       {showAdd && (
@@ -188,22 +205,25 @@ function BeneficiariesTab() {
 
       {isLoading ? (
         <ListSkeleton />
-      ) : beneficiaries.length === 0 && !showAdd ? (
-        <EmptyBeneficiaries onAddClick={() => setShowAdd(true)} />
-      ) : (
-        <div className="space-y-3">
-          {beneficiaries.map((b) => <BeneficiaryCard key={b.id} beneficiary={b} />)}
-        </div>
+      ) : beneficiaries.length > 0 ? (
+        <ul className={listClass}>
+          {beneficiaries.map((b) => <BeneficiaryRow key={b.id} beneficiary={b} />)}
+        </ul>
+      ) : !showAdd && (
+        <EmptyState
+          title={t("beneficiaries.emptyTitle")}
+          action={<Button onClick={() => setShowAdd(true)}>{t("beneficiaries.addFirst")}</Button>}
+        >
+          {t("beneficiaries.emptyBody")}
+        </EmptyState>
       )}
 
-      {beneficiaries.length > 0 && (
-        <div className="flex items-start gap-3 rounded-lg border border-border bg-surface-muted px-4 py-3">
-          <Info className="h-4 w-4 text-text-muted flex-shrink-0 mt-0.5" />
-          <p className="text-xs text-text-secondary leading-relaxed">
-            {t.rich("beneficiaries.nextStep", { b: (c) => <span className="font-semibold">{c}</span> })}
-          </p>
-        </div>
-      )}
+      {beneficiaries.length > 0 && <Notice>{t.rich("beneficiaries.nextStep", { b: strong })}</Notice>}
+
+      <Explainer title={t("beneficiaries.whatIs")}>
+        <p>{t.rich("beneficiaries.explainer", { b: strong })}</p>
+        <p>{t("beneficiaries.alsoTrusted")}</p>
+      </Explainer>
     </div>
   );
 }
@@ -215,8 +235,6 @@ function AddBeneficiaryForm({ onClose, onAdded }: { onClose: () => void; onAdded
   const queryClient = useQueryClient();
   const [language, setLanguage] = useState<Language>(locale);
   const [photoData, setPhotoData] = useState<string | null>(null);
-  const [cropSrc, setCropSrc] = useState<string | null>(null);
-  const photoInputRef = useRef<HTMLInputElement>(null);
 
   const { register, handleSubmit, formState: { errors }, watch } = useForm<AddBeneficiaryForm>({
     resolver: zodResolver(makeAddBeneficiarySchema({ name: tc("nameRequired"), email: tc("invalidEmail") })),
@@ -242,63 +260,31 @@ function AddBeneficiaryForm({ onClose, onAdded }: { onClose: () => void; onAdded
     },
   });
 
-  function handlePhotoFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setCropSrc(URL.createObjectURL(file));
-    e.target.value = "";
-  }
-
   return (
-    <>
-      {cropSrc && (
-        <PhotoCropDialog imageSrc={cropSrc}
-          onCancel={() => { URL.revokeObjectURL(cropSrc); setCropSrc(null); }}
-          onCrop={(dataUrl) => { URL.revokeObjectURL(cropSrc); setCropSrc(null); setPhotoData(dataUrl); }} />
-      )}
-      <Card>
-        <CardContent className="pt-5">
-          <h2 className="text-base font-medium text-text-primary mb-1">{t("beneficiaries.addTitle")}</h2>
-          <p className="text-xs text-text-muted mb-4">{t("beneficiaries.addSubtitle")}</p>
-          <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-4">
-            <div className="flex items-center gap-4">
-              <button type="button" onClick={() => photoInputRef.current?.click()}
-                className="relative h-14 w-14 rounded-full bg-primary-50 flex items-center justify-center flex-shrink-0 group overflow-hidden">
-                {photoData
-                  ? <img src={photoData} alt={t("photo.alt")} className="h-full w-full object-cover" /> // eslint-disable-line @next/next/no-img-element
-                  : <span className="text-lg font-semibold text-primary">{nameValue.charAt(0).toUpperCase() || "?"}</span>}
-                <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                  <Camera className="h-5 w-5 text-white" />
-                </div>
-              </button>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
-                <Input label={t("form.fullName")} placeholder={t("form.fullNamePlaceholder")} error={errors.name?.message} {...register("name")} />
-                <Input label={tc("emailAddress")} type="email" placeholder={t("form.emailPlaceholder")} error={errors.email?.message} {...register("email")} />
-              </div>
-            </div>
-            <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoFile} />
-            <Input label={t("form.relationship")} placeholder={t("form.relationshipPlaceholder")} error={errors.relationship?.message} {...register("relationship")} />
-            <LanguageSelect label={tc("emailLanguage")} hint={t("form.emailLanguageHint")} value={language} onChange={setLanguage} />
-            {alreadyTrustedContact && (
-              <div className="flex items-start gap-2.5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5">
-                <Info className="h-3.5 w-3.5 text-amber-600 flex-shrink-0 mt-0.5" />
-                <p className="text-xs text-amber-800 leading-relaxed">
-                  {t("beneficiaries.alreadyTrusted")}
-                </p>
-              </div>
-            )}
-            <div className="flex gap-2 justify-end">
-              <Button type="button" variant="ghost" onClick={onClose}>{tc("cancel")}</Button>
-              <Button type="submit" loading={mutation.isPending}>{t("beneficiaries.add")}</Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-    </>
+    <Card>
+      <CardContent>
+        <h2 className="text-lg font-bold text-text-primary">{t("beneficiaries.addTitle")}</h2>
+        <p className="mt-1 text-sm text-text-secondary">{t("beneficiaries.addSubtitle")}</p>
+        <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="mt-5 space-y-5">
+          <PhotoField name={nameValue} photo={photoData} onChange={setPhotoData} />
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Input label={t("form.fullName")} placeholder={t("form.fullNamePlaceholder")} error={errors.name?.message} {...register("name")} />
+            <Input label={tc("emailAddress")} type="email" placeholder={t("form.emailPlaceholder")} error={errors.email?.message} {...register("email")} />
+          </div>
+          <Input label={t("form.relationship")} placeholder={t("form.relationshipPlaceholder")} error={errors.relationship?.message} {...register("relationship")} />
+          <LanguageSelect label={tc("emailLanguage")} hint={t("form.emailLanguageHint")} value={language} onChange={setLanguage} />
+          {alreadyTrustedContact && <Notice>{t("beneficiaries.alreadyTrusted")}</Notice>}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={onClose}>{tc("cancel")}</Button>
+            <Button type="submit" loading={mutation.isPending}>{t("beneficiaries.add")}</Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 
-function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
+function BeneficiaryRow({ beneficiary: b }: { beneficiary: Beneficiary }) {
   const t = useTranslations("contacts");
   const tc = useTranslations("common");
   const queryClient = useQueryClient();
@@ -308,8 +294,6 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
   const [relationship, setRelationship] = useState(b.relationship ?? "");
   const [language, setLanguage] = useState<Language>(b.language);
   const [photoData, setPhotoData] = useState<string | null>(b.photo_data ?? null);
-  const [cropSrc, setCropSrc] = useState<string | null>(null);
-  const photoInputRef = useRef<HTMLInputElement>(null);
 
   const [showVaultAccess, setShowVaultAccess] = useState(false);
   const [showGrantForm, setShowGrantForm] = useState(false);
@@ -376,136 +360,100 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
     onError: (err) => toast({ title: err instanceof APIError ? err.message : t("errors.update"), variant: "destructive" }),
   });
 
-  function handlePhotoFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setCropSrc(URL.createObjectURL(file));
-    e.target.value = "";
-  }
-
   if (editing) {
     return (
-      <>
-        {cropSrc && (
-          <PhotoCropDialog imageSrc={cropSrc}
-            onCancel={() => { URL.revokeObjectURL(cropSrc); setCropSrc(null); }}
-            onCrop={(dataUrl) => { URL.revokeObjectURL(cropSrc); setCropSrc(null); setPhotoData(dataUrl); }} />
-        )}
-        <div className="rounded-lg border border-border bg-surface px-4 py-4 space-y-3">
-          <div className="flex items-center gap-4">
-            <button type="button" onClick={() => photoInputRef.current?.click()}
-              className="relative h-14 w-14 rounded-full bg-primary-50 flex items-center justify-center flex-shrink-0 group overflow-hidden">
-              {photoData
-                ? <img src={photoData} alt={t("photo.alt")} className="h-full w-full object-cover" /> // eslint-disable-line @next/next/no-img-element
-                : <span className="text-lg font-semibold text-primary">{name.charAt(0).toUpperCase()}</span>}
-              <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                <Camera className="h-5 w-5 text-white" />
-              </div>
-            </button>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
-              <Input label={t("form.fullName")} value={name} onChange={(e) => setName(e.target.value)} />
-              <Input label={tc("emailAddress")} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            </div>
-          </div>
-          <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoFile} />
-          <Input label={t("form.relationship")} value={relationship} onChange={(e) => setRelationship(e.target.value)} placeholder={t("form.relationshipPlaceholderShort")} />
-          <LanguageSelect label={tc("emailLanguage")} hint={t("form.emailLanguageHint")} value={language} onChange={setLanguage} />
-          <div className="flex gap-2 justify-end">
-            <Button variant="ghost" onClick={() => setEditing(false)}>{tc("cancel")}</Button>
-            <Button loading={updateMutation.isPending} onClick={() => updateMutation.mutate()}>{tc("saveChanges")}</Button>
-          </div>
+      <li className="space-y-5 px-4 py-5 sm:px-5">
+        <PhotoField name={name} photo={photoData} onChange={setPhotoData} />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Input label={t("form.fullName")} value={name} onChange={(e) => setName(e.target.value)} />
+          <Input label={tc("emailAddress")} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
-      </>
+        <Input label={t("form.relationship")} value={relationship} onChange={(e) => setRelationship(e.target.value)} placeholder={t("form.relationshipPlaceholderShort")} />
+        <LanguageSelect label={tc("emailLanguage")} hint={t("form.emailLanguageHint")} value={language} onChange={setLanguage} />
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="ghost" onClick={() => setEditing(false)}>{tc("cancel")}</Button>
+          <Button loading={updateMutation.isPending} onClick={() => updateMutation.mutate()}>{tc("saveChanges")}</Button>
+        </div>
+      </li>
     );
   }
 
   return (
-    <div className="rounded-lg border border-border bg-surface">
-      <div className="flex items-center justify-between px-4 py-3.5">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="h-9 w-9 rounded-full bg-primary-50 flex items-center justify-center flex-shrink-0 overflow-hidden">
-            {photoData
-              ? <img src={photoData} alt={b.name} className="h-full w-full object-cover" /> // eslint-disable-line @next/next/no-img-element
-              : <span className="text-sm font-semibold text-primary">{b.name.charAt(0).toUpperCase()}</span>}
-          </div>
+    <li>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-4 sm:px-5">
+        <div className="flex min-w-0 flex-1 basis-64 items-center gap-4">
+          <Avatar name={b.name} photo={photoData} className="h-11 w-11" />
           <div className="min-w-0">
-            <p className="text-sm font-medium text-text-primary truncate">{b.name}</p>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <Mail className="h-3 w-3 text-text-muted flex-shrink-0" />
-              <span className="text-xs text-text-muted truncate">{b.email}</span>
-            </div>
-            {b.relationship && <span className="text-xs text-text-muted">{b.relationship}</span>}
-            <button
-              className="flex items-center gap-1 mt-1 text-xs text-text-secondary hover:text-text-primary transition-colors"
-              onClick={() => { setShowVaultAccess((v) => !v); if (showVaultAccess) setShowGrantForm(false); }}
-            >
-              <Lock className="h-3 w-3 flex-shrink-0" />
-              <span>{t("access.title")}</span>
-              <ChevronDown className={`h-3 w-3 transition-transform ${showVaultAccess ? "rotate-180" : ""}`} />
-            </button>
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold text-text-primary">
+              <span className="[overflow-wrap:anywhere]">{b.name}</span>
+              <Badge tone={b.email_confirmed ? "success" : "warning"}>
+                {b.email_confirmed ? t("beneficiaries.confirmed") : t("beneficiaries.invited")}
+              </Badge>
+            </p>
+            <p className="text-sm text-text-muted [overflow-wrap:anywhere]">
+              {b.email}{b.relationship && <> · {b.relationship}</>}
+            </p>
           </div>
         </div>
-        <div className="flex items-center gap-2 flex-shrink-0 ml-3">
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-surface-muted text-text-muted">
-            {b.email_confirmed
-              ? <><CheckCircle2 className="h-3 w-3 text-success-600" /> {t("beneficiaries.confirmed")}</>
-              : <><MailCheck className="h-3 w-3" /> {t("beneficiaries.invited")}</>}
-          </span>
-          <Button size="icon" variant="ghost" className="h-8 w-8" title={tc("edit")} onClick={() => setEditing(true)}>
-            <Pencil className="h-3.5 w-3.5" />
+        <div className="ml-auto flex flex-shrink-0 items-center gap-1">
+          <Button
+            variant="ghost"
+            className="px-3"
+            aria-expanded={showVaultAccess}
+            onClick={() => { setShowVaultAccess((v) => !v); if (showVaultAccess) setShowGrantForm(false); }}
+          >
+            {t("access.title")}
+            <ChevronDown className={cn("h-4 w-4 transition-transform", showVaultAccess && "rotate-180")} aria-hidden />
           </Button>
-          <Button size="icon" variant="ghost" className="h-8 w-8" title={t("beneficiaries.resend")}
-            loading={resendMutation.isPending} onClick={() => resendMutation.mutate()}>
-            <RefreshCw className="h-3.5 w-3.5" />
+          <Button size="icon" variant="ghost" title={t("beneficiaries.resend")} aria-label={`${t("beneficiaries.resend")}: ${b.name}`}
+            disabled={resendMutation.isPending} onClick={() => resendMutation.mutate()}>
+            <RefreshCw className={cn("h-4 w-4", resendMutation.isPending && "animate-spin")} aria-hidden />
           </Button>
-          <Button size="icon" variant="ghost"
-            className="h-8 w-8 text-text-muted hover:text-destructive hover:bg-destructive-50"
-            title={t("beneficiaries.remove")} loading={deleteMutation.isPending}
+          <Button size="icon" variant="ghost" title={tc("edit")} aria-label={`${tc("edit")}: ${b.name}`} onClick={() => setEditing(true)}>
+            <Pencil className="h-4 w-4" aria-hidden />
+          </Button>
+          <Button size="icon" variant="ghost" className="hover:bg-destructive-50 hover:text-destructive"
+            title={t("beneficiaries.remove")} aria-label={`${t("beneficiaries.remove")}: ${b.name}`} disabled={deleteMutation.isPending}
             onClick={() => { if (confirm(t("beneficiaries.removeConfirm", { name: b.name }))) deleteMutation.mutate(); }}>
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 className="h-4 w-4" aria-hidden />
           </Button>
         </div>
       </div>
 
       {showVaultAccess && (
-        <div className="border-t border-border px-4 py-3 space-y-2">
-          <p className="text-xs font-medium text-text-muted uppercase tracking-wide">{t("access.title")}</p>
+        <div className="space-y-4 border-t border-border bg-surface-muted/50 px-4 py-4 sm:px-5">
           {assignedVaults.length === 0
-            ? <p className="text-xs text-text-muted">{t("access.none")}</p>
+            ? <p className="text-sm text-text-secondary">{t("access.none")}</p>
             : (
-              <div className="space-y-2">
+              <ul className="space-y-3">
                 {assignedVaults.map((vault) => (
-                  <div key={vault.id}>
+                  <li key={vault.id}>
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <LockKeyhole className="h-4 w-4 flex-shrink-0 text-text-muted" />
-                        <span className="text-sm text-text-primary truncate">{vault.name}</span>
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                        <LockKeyhole className="h-4 w-4 flex-shrink-0 text-primary" aria-hidden />
+                        <span className="min-w-0 text-sm font-medium text-text-primary [overflow-wrap:anywhere]">{vault.name}</span>
                         {vault.tier && (
-                          <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full flex-shrink-0 ${
-                            vault.tier === "primary"   ? "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400" :
-                            vault.tier === "secondary" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400" :
-                                                         "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400"
-                          }`}>
+                          <Badge tone="primary">
                             {vault.tier === "primary" ? t("tier.primary") : vault.tier === "secondary" ? t("tier.secondary") : t("tier.tertiary")}
-                          </span>
+                          </Badge>
                         )}
                       </div>
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        <Button size="icon" variant="ghost" className="h-7 w-7 text-text-muted hover:text-text-primary"
-                          title={t("access.changeKey", { vault: vault.name })}
+                      <div className="flex flex-shrink-0 items-center gap-1">
+                        <Button size="icon" variant="ghost"
+                          title={t("access.changeKey", { vault: vault.name })} aria-label={t("access.changeKey", { vault: vault.name })}
                           onClick={() => setChangeKeyVaultId(changeKeyVaultId === vault.id ? null : vault.id)}>
-                          <Key className="h-3.5 w-3.5" />
+                          <Key className="h-4 w-4" aria-hidden />
                         </Button>
-                        <Button size="icon" variant="ghost" className="h-7 w-7 text-text-muted hover:text-destructive"
-                          title={t("access.removeTitle", { name: b.name, vault: vault.name })}
-                          loading={removeAccessMutation.isPending}
+                        <Button size="icon" variant="ghost" className="hover:bg-destructive-50 hover:text-destructive"
+                          title={t("access.removeTitle", { name: b.name, vault: vault.name })} aria-label={t("access.removeTitle", { name: b.name, vault: vault.name })}
+                          disabled={removeAccessMutation.isPending}
                           onClick={() => { if (confirm(t("access.removeConfirm", { name: b.name, vault: vault.name }))) removeAccessMutation.mutate(vault.id); }}>
-                          <X className="h-3.5 w-3.5" />
+                          <X className="h-4 w-4" aria-hidden />
                         </Button>
                       </div>
                     </div>
                     {changeKeyVaultId === vault.id && (
-                      <div className="mt-2 pl-6">
+                      <div className="mt-3 rounded-lg border border-border bg-surface p-4">
                         <AccessKeyForm
                           submitLabel={t("access.updateKey")}
                           initialHint={vault.hint}
@@ -519,29 +467,25 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
                         />
                       </div>
                     )}
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
 
           {!showGrantForm && (
-            <Button variant="ghost" className="h-8 text-xs gap-1.5 px-2 -ml-2 mt-1" onClick={() => setShowGrantForm(true)}>
-              <Plus className="h-3.5 w-3.5" /> {t("access.grantVault")}
+            <Button variant="outline" onClick={() => setShowGrantForm(true)}>
+              <Plus className="h-4 w-4" aria-hidden /> {t("access.grantVault")}
             </Button>
           )}
 
           {showGrantForm && (
-            <div className="border border-border rounded-lg px-3 py-3 space-y-3 mt-2">
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-text-secondary">{t("access.vault")}</label>
-                <select className="w-full text-sm rounded-md border border-border bg-surface px-3 py-1.5 text-text-primary"
-                  value={grantVaultId} onChange={(e) => setGrantVaultId(e.target.value)}>
-                  <option value="">{t("access.selectVault")}</option>
-                  {availableVaults.map((vault) => (
-                    <option key={vault.id} value={vault.id}>{vault.name}</option>
-                  ))}
-                </select>
-              </div>
+            <div className="space-y-5 rounded-lg border border-border bg-surface p-4">
+              <Select label={t("access.vault")} value={grantVaultId} onChange={(e) => setGrantVaultId(e.target.value)}>
+                <option value="">{t("access.selectVault")}</option>
+                {availableVaults.map((vault) => (
+                  <option key={vault.id} value={vault.id}>{vault.name}</option>
+                ))}
+              </Select>
               <AccessKeyForm
                 submitLabel={t("access.grant")}
                 about={[b.name, b.email, availableVaults.find((v) => v.id === grantVaultId)?.name ?? ""]}
@@ -558,56 +502,41 @@ function BeneficiaryCard({ beneficiary: b }: { beneficiary: Beneficiary }) {
           )}
         </div>
       )}
-    </div>
-  );
-}
-
-function EmptyBeneficiaries({ onAddClick }: { onAddClick: () => void }) {
-  const t = useTranslations("contacts");
-  return (
-    <Card className="border-dashed">
-      <CardContent className="flex flex-col items-center justify-center py-14 gap-4">
-        <div className="h-12 w-12 rounded-full bg-primary-50 flex items-center justify-center">
-          <Users className="h-6 w-6 text-primary" />
-        </div>
-        <div className="text-center">
-          <p className="text-sm font-medium text-text-primary">{t("beneficiaries.emptyTitle")}</p>
-          <p className="text-xs text-text-muted mt-1 max-w-xs">
-            {t("beneficiaries.emptyBody")}
-          </p>
-        </div>
-        <Button onClick={onAddClick} className="gap-2">
-          <Plus className="h-4 w-4" /> {t("beneficiaries.addFirst")}
-        </Button>
-      </CardContent>
-    </Card>
+    </li>
   );
 }
 
 // ─── Trusted contacts tab ──────────────────────────────────────────────────
 
-function PermissionToggle({ checked, onChange, icon: Icon, label, description }: {
+function PermissionToggle({ checked, onChange, label, description }: {
   checked: boolean;
   onChange: (v: boolean) => void;
-  icon: React.ElementType;
   label: string;
   description: string;
 }) {
   return (
-    <button type="button" onClick={() => onChange(!checked)}
-      className={`flex items-start gap-3 w-full rounded-lg border px-3 py-2.5 text-left transition-colors ${
-        checked ? "border-primary bg-primary-50 text-primary-700" : "border-border bg-surface text-text-secondary hover:bg-surface-muted"
-      }`}>
-      <Icon className={`h-4 w-4 mt-0.5 flex-shrink-0 ${checked ? "text-primary" : "text-text-muted"}`} />
-      <div className="min-w-0">
-        <p className={`text-xs font-medium ${checked ? "text-primary-700" : "text-text-primary"}`}>{label}</p>
-        <p className="text-xs text-text-muted mt-0.5 leading-relaxed">{description}</p>
-      </div>
-      <div className={`ml-auto flex-shrink-0 h-4 w-4 rounded-sm border mt-0.5 flex items-center justify-center transition-colors ${
-        checked ? "bg-primary border-primary" : "border-border"
-      }`}>
-        {checked && <X className="h-2.5 w-2.5 text-white" strokeWidth={3} />}
-      </div>
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className={cn(
+        "flex w-full items-start gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-colors",
+        checked ? "border-primary bg-primary-50" : "border-border bg-surface hover:bg-surface-muted"
+      )}
+    >
+      <span
+        className={cn(
+          "mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded border-2",
+          checked ? "border-primary bg-primary text-primary-foreground" : "border-text-muted"
+        )}
+      >
+        {checked && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />}
+      </span>
+      <span>
+        <span className="block font-semibold text-text-primary">{label}</span>
+        <span className="block text-text-secondary">{description}</span>
+      </span>
     </button>
   );
 }
@@ -642,8 +571,6 @@ function TCForm({ initial, submitLabel, onSubmit, onCancel, loading, onEmailChan
   const [values, setValues] = useState<TCFormValues>(defaultTCValues(locale, initial));
   const [errors, setErrors] = useState<Partial<Record<keyof TCFormValues, string>>>({});
   const [photoData, setPhotoData] = useState<string | null>(initial?.photo_data ?? null);
-  const [cropSrc, setCropSrc] = useState<string | null>(null);
-  const photoInputRef = useRef<HTMLInputElement>(null);
 
   function set<K extends keyof TCFormValues>(key: K, value: TCFormValues[K]) {
     setValues((v) => ({ ...v, [key]: value }));
@@ -660,65 +587,38 @@ function TCForm({ initial, submitLabel, onSubmit, onCancel, loading, onEmailChan
     return Object.keys(errs).length === 0;
   }
 
-  function handlePhotoFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setCropSrc(URL.createObjectURL(file));
-    e.target.value = "";
-  }
-
   return (
-    <>
-      {cropSrc && (
-        <PhotoCropDialog imageSrc={cropSrc}
-          onCancel={() => { URL.revokeObjectURL(cropSrc); setCropSrc(null); }}
-          onCrop={(dataUrl) => { URL.revokeObjectURL(cropSrc); setCropSrc(null); setPhotoData(dataUrl); }} />
-      )}
-      <form onSubmit={(e) => { e.preventDefault(); if (validate()) onSubmit(values, photoData); }} className="space-y-4">
-        <div className="flex items-center gap-4">
-          <button type="button" onClick={() => photoInputRef.current?.click()}
-            className="relative h-14 w-14 rounded-full bg-primary-50 flex items-center justify-center flex-shrink-0 group overflow-hidden">
-            {photoData
-              ? <img src={photoData} alt={t("photo.alt")} className="h-full w-full object-cover" /> // eslint-disable-line @next/next/no-img-element
-              : <span className="text-lg font-semibold text-primary">{values.name.charAt(0).toUpperCase() || "?"}</span>}
-            <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-              <Camera className="h-5 w-5 text-white" />
-            </div>
-          </button>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1">
-            <Input label={t("form.fullName")} placeholder={t("form.fullNamePlaceholder")} value={values.name}
-              onChange={(e) => set("name", e.target.value)} error={errors.name} />
-            <Input label={tc("emailAddress")} type="email" placeholder={t("form.emailPlaceholder")} value={values.email}
-              onChange={(e) => set("email", e.target.value)} error={errors.email} />
-          </div>
+    <form onSubmit={(e) => { e.preventDefault(); if (validate()) onSubmit(values, photoData); }} className="space-y-5">
+      <PhotoField name={values.name} photo={photoData} onChange={setPhotoData} />
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Input label={t("form.fullName")} placeholder={t("form.fullNamePlaceholder")} value={values.name}
+          onChange={(e) => set("name", e.target.value)} error={errors.name} />
+        <Input label={tc("emailAddress")} type="email" placeholder={t("form.emailPlaceholder")} value={values.email}
+          onChange={(e) => set("email", e.target.value)} error={errors.email} />
+      </div>
+      <Input label={t("form.phone")} type="tel" placeholder={t("form.phonePlaceholder")}
+        value={values.phone} onChange={(e) => set("phone", e.target.value)} />
+      <LanguageSelect label={tc("emailLanguage")} hint={t("trusted.emailLanguageHint")} value={values.language}
+        onChange={(v) => set("language", v)} />
+      <fieldset>
+        <legend className="mb-1.5 text-sm font-medium text-text-primary">{t("trusted.permissions")}</legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <PermissionToggle checked={values.notify_on_final_warning} onChange={(v) => set("notify_on_final_warning", v)}
+            label={t("trusted.notifyLabel")} description={t("trusted.notifyDescription")} />
+          <PermissionToggle checked={values.can_abort} onChange={(v) => set("can_abort", v)}
+            label={t("trusted.abortLabel")} description={t("trusted.abortDescription")} />
         </div>
-        <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoFile} />
-        <Input label={t("form.phone")} type="tel" placeholder={t("form.phonePlaceholder")}
-          value={values.phone} onChange={(e) => set("phone", e.target.value)} />
-        <LanguageSelect label={tc("emailLanguage")} hint={t("trusted.emailLanguageHint")} value={values.language}
-          onChange={(v) => set("language", v)} />
-        <div>
-          <p className="text-xs font-medium text-text-secondary mb-2">{t("trusted.permissions")}</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <PermissionToggle checked={values.notify_on_final_warning} onChange={(v) => set("notify_on_final_warning", v)}
-              icon={Bell} label={t("trusted.notifyLabel")}
-              description={t("trusted.notifyDescription")} />
-            <PermissionToggle checked={values.can_abort} onChange={(v) => set("can_abort", v)}
-              icon={Ban} label={t("trusted.abortLabel")}
-              description={t("trusted.abortDescription")} />
-          </div>
-        </div>
-        {crossLinkNotice}
-        <div className="flex gap-2 justify-end pt-1">
-          <Button type="button" variant="ghost" onClick={onCancel}>{tc("cancel")}</Button>
-          <Button type="submit" loading={loading}>{submitLabel}</Button>
-        </div>
-      </form>
-    </>
+      </fieldset>
+      {crossLinkNotice}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="ghost" onClick={onCancel}>{tc("cancel")}</Button>
+        <Button type="submit" loading={loading}>{submitLabel}</Button>
+      </div>
+    </form>
   );
 }
 
-function TrustedContactCard({ contact }: { contact: TrustedContact }) {
+function TrustedContactRow({ contact }: { contact: TrustedContact }) {
   const t = useTranslations("contacts");
   const tc = useTranslations("common");
   const queryClient = useQueryClient();
@@ -749,72 +649,54 @@ function TrustedContactCard({ contact }: { contact: TrustedContact }) {
   });
 
   const activePerms = [
-    contact.notify_on_final_warning && { icon: Bell, label: t("trusted.notified") },
-    contact.can_abort && { icon: Ban, label: t("trusted.canAbort") },
-  ].filter(Boolean) as { icon: React.ElementType; label: string }[];
+    contact.notify_on_final_warning && t("trusted.notified"),
+    contact.can_abort && t("trusted.canAbort"),
+  ].filter(Boolean) as string[];
 
   if (editing) {
     return (
-      <div className="rounded-lg border border-border bg-surface px-4 py-4">
-        <h3 className="text-sm font-medium text-text-primary mb-4">{t("trusted.editTitle")}</h3>
+      <li className="px-4 py-5 sm:px-5">
+        <h2 className="mb-5 text-lg font-bold text-text-primary">{t("trusted.editTitle")}</h2>
         <TCForm initial={contact} submitLabel={tc("saveChanges")}
           onSubmit={(values, photoData) => updateMutation.mutate({ values, photoData })}
           onCancel={() => setEditing(false)} loading={updateMutation.isPending} />
-      </div>
+      </li>
     );
   }
 
   return (
-    <div className="rounded-lg border border-border bg-surface">
-      <div className="flex items-start justify-between px-4 py-3.5 gap-3">
-        <div className="flex items-start gap-3 min-w-0">
-          <div className="h-9 w-9 rounded-full bg-primary-50 flex items-center justify-center flex-shrink-0 overflow-hidden">
-            {contact.photo_data
-              ? <img src={contact.photo_data} alt={contact.name} className="h-full w-full object-cover" /> // eslint-disable-line @next/next/no-img-element
-              : <span className="text-sm font-semibold text-primary">{contact.name.charAt(0).toUpperCase()}</span>}
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-text-primary">{contact.name}</p>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <Mail className="h-3 w-3 text-text-muted flex-shrink-0" />
-              <span className="text-xs text-text-muted truncate">{contact.email}</span>
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-4 sm:px-5">
+      <div className="flex min-w-0 flex-1 basis-64 items-start gap-4">
+        <Avatar name={contact.name} photo={contact.photo_data} className="h-11 w-11" />
+        <div className="min-w-0">
+          <p className="text-base font-semibold text-text-primary [overflow-wrap:anywhere]">{contact.name}</p>
+          <p className="text-sm text-text-muted [overflow-wrap:anywhere]">
+            {contact.email}{contact.phone && <> · {contact.phone}</>}
+          </p>
+          {activePerms.length > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {activePerms.map((label) => <Badge key={label} tone="primary">{label}</Badge>)}
             </div>
-            {contact.phone && (
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <Phone className="h-3 w-3 text-text-muted flex-shrink-0" />
-                <span className="text-xs text-text-muted">{contact.phone}</span>
-              </div>
-            )}
-            {activePerms.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5 mt-2">
-                {activePerms.map(({ icon: Icon, label }) => (
-                  <span key={label} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-primary-50 text-primary-700">
-                    <Icon className="h-3 w-3" />{label}
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-text-muted mt-1">{t("trusted.noPermissions")}</p>
-            )}
-          </div>
-        </div>
-        <div className="flex items-center gap-1 flex-shrink-0">
-          <Button size="icon" variant="ghost" className="h-8 w-8" title={tc("edit")} onClick={() => setEditing(true)}>
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
-          <Button size="icon" variant="ghost"
-            className="h-8 w-8 text-text-muted hover:text-destructive hover:bg-destructive-50"
-            title={t("trusted.remove")} loading={deleteMutation.isPending}
-            onClick={() => { if (confirm(t("trusted.removeConfirm", { name: contact.name }))) deleteMutation.mutate(); }}>
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
+          ) : (
+            <p className="mt-1 text-sm text-warning-700">{t("trusted.noPermissions")}</p>
+          )}
         </div>
       </div>
-    </div>
+      <div className="ml-auto flex flex-shrink-0 items-center gap-1">
+        <Button size="icon" variant="ghost" title={tc("edit")} aria-label={`${tc("edit")}: ${contact.name}`} onClick={() => setEditing(true)}>
+          <Pencil className="h-4 w-4" aria-hidden />
+        </Button>
+        <Button size="icon" variant="ghost" className="hover:bg-destructive-50 hover:text-destructive"
+          title={t("trusted.remove")} aria-label={`${t("trusted.remove")}: ${contact.name}`} disabled={deleteMutation.isPending}
+          onClick={() => { if (confirm(t("trusted.removeConfirm", { name: contact.name }))) deleteMutation.mutate(); }}>
+          <Trash2 className="h-4 w-4" aria-hidden />
+        </Button>
+      </div>
+    </li>
   );
 }
 
-function TrustedContactsTab() {
+function TrustedContactsTab({ tabs }: { tabs: React.ReactNode }) {
   const t = useTranslations("contacts");
   const [showAdd, setShowAdd] = useState(false);
   const [pendingEmail, setPendingEmail] = useState("");
@@ -852,82 +734,51 @@ function TrustedContactsTab() {
   });
 
   return (
-    <div className="space-y-4">
-      {/* Persistent explainer */}
-      <div className="rounded-lg border border-border bg-surface-muted/60 px-4 py-3.5 space-y-2.5">
-        <p className="text-xs font-semibold text-text-primary uppercase tracking-wide">{t("trusted.whatIs")}</p>
-        <p className="text-xs text-text-secondary leading-relaxed">
-          {t.rich("trusted.explainer", { b: (c) => <span className="font-medium text-text-primary">{c}</span> })}
-        </p>
-        <p className="text-xs text-text-muted">
-          {t("trusted.both")}
-        </p>
-      </div>
-
-      <div className="flex items-center justify-end">
-        {!showAdd && (
-          <Button onClick={() => setShowAdd(true)} className="gap-2" size="sm">
-            <Plus className="h-4 w-4" /> {t("trusted.add")}
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {tabs}
+        {!showAdd && contacts.length > 0 && (
+          <Button onClick={() => setShowAdd(true)}>
+            <Plus className="h-4 w-4" aria-hidden /> {t("trusted.add")}
           </Button>
         )}
       </div>
 
       {showAdd && (
         <Card>
-          <CardContent className="pt-5">
-            <h2 className="text-base font-medium text-text-primary mb-1">{t("trusted.addTitle")}</h2>
-            <p className="text-xs text-text-muted mb-4">
-              {t("trusted.addSubtitle")}
-            </p>
+          <CardContent>
+            <h2 className="text-lg font-bold text-text-primary">{t("trusted.addTitle")}</h2>
+            <p className="mb-5 mt-1 text-sm text-text-secondary">{t("trusted.addSubtitle")}</p>
             <TCForm submitLabel={t("trusted.add")}
               onSubmit={(values, photoData) => createMutation.mutate({ values, photoData })}
               onCancel={() => { setShowAdd(false); setPendingEmail(""); }}
               loading={createMutation.isPending}
               onEmailChange={setPendingEmail}
-              crossLinkNotice={alreadyBeneficiary && (
-                <div className="flex items-start gap-2.5 rounded-md border border-amber-200 bg-amber-50 px-3 py-2.5">
-                  <Info className="h-3.5 w-3.5 text-amber-600 flex-shrink-0 mt-0.5" />
-                  <p className="text-xs text-amber-800 leading-relaxed">
-                    {t("trusted.alreadyBeneficiary")}
-                  </p>
-                </div>
-              )} />
+              crossLinkNotice={alreadyBeneficiary && <Notice>{t("trusted.alreadyBeneficiary")}</Notice>} />
           </CardContent>
         </Card>
       )}
 
       {isLoading ? (
         <ListSkeleton />
-      ) : contacts.length === 0 && !showAdd ? (
-        <EmptyTrustedContacts onAddClick={() => setShowAdd(true)} />
-      ) : (
-        <div className="space-y-3">
-          {contacts.map((contact) => <TrustedContactCard key={contact.id} contact={contact} />)}
-        </div>
+      ) : contacts.length > 0 ? (
+        <ul className={listClass}>
+          {contacts.map((contact) => <TrustedContactRow key={contact.id} contact={contact} />)}
+        </ul>
+      ) : !showAdd && (
+        <EmptyState
+          title={t("trusted.emptyTitle")}
+          action={<Button onClick={() => setShowAdd(true)}>{t("trusted.addTitle")}</Button>}
+        >
+          {t("trusted.emptyBody")}
+        </EmptyState>
       )}
-    </div>
-  );
-}
 
-function EmptyTrustedContacts({ onAddClick }: { onAddClick: () => void }) {
-  const t = useTranslations("contacts");
-  return (
-    <Card className="border-dashed">
-      <CardContent className="flex flex-col items-center justify-center py-12 gap-4">
-        <div className="h-12 w-12 rounded-full bg-primary-50 flex items-center justify-center">
-          <ShieldCheck className="h-6 w-6 text-primary" />
-        </div>
-        <div className="text-center">
-          <p className="text-sm font-medium text-text-primary">{t("trusted.emptyTitle")}</p>
-          <p className="text-xs text-text-muted mt-1 max-w-sm">
-            {t("trusted.emptyBody")}
-          </p>
-        </div>
-        <Button onClick={onAddClick} className="gap-2">
-          <Plus className="h-4 w-4" /> {t("trusted.addTitle")}
-        </Button>
-      </CardContent>
-    </Card>
+      <Explainer title={t("trusted.whatIs")}>
+        <p>{t.rich("trusted.explainer", { b: strong })}</p>
+        <p>{t("trusted.both")}</p>
+      </Explainer>
+    </div>
   );
 }
 
@@ -936,7 +787,7 @@ function EmptyTrustedContacts({ onAddClick }: { onAddClick: () => void }) {
 function ListSkeleton() {
   return (
     <div className="space-y-3">
-      {[1, 2].map((i) => <div key={i} className="h-16 rounded-lg skeleton" />)}
+      {[1, 2].map((i) => <div key={i} className="skeleton h-20 rounded-lg" />)}
     </div>
   );
 }
@@ -957,18 +808,12 @@ export default function ContactsPage() {
     router.replace(`/contacts?${params.toString()}`, { scroll: false });
   }
 
+  const tabs = <TabBar active={activeTab} onChange={handleTabChange} />;
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-text-primary">{t("title")}</h1>
-        <p className="text-sm text-text-secondary mt-1">
-          {t("subtitle")}
-        </p>
-      </div>
-
-      <TabBar active={activeTab} onChange={handleTabChange} />
-
-      {activeTab === "beneficiaries" ? <BeneficiariesTab /> : <TrustedContactsTab />}
+    <div className="space-y-8">
+      <PageHeader title={t("title")} subtitle={t("subtitle")} />
+      {activeTab === "beneficiaries" ? <BeneficiariesTab tabs={tabs} /> : <TrustedContactsTab tabs={tabs} />}
     </div>
   );
 }

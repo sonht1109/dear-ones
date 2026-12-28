@@ -171,7 +171,8 @@
     "rename": "Rename",
     "empty": "No passkeys registered yet.",
     "namePlaceholder": "Passkey name (e.g. MacBook)",
-    "add": "Add passkey"
+    "add": "Add passkey",
+    "nameLabel": "Passkey name"
   },
   "recovery": {
     "title": "Recovery key",
@@ -202,6 +203,7 @@
     "revokeFailed": "Failed to revoke session",
     "allRevoked": "All other sessions revoked",
     "revokeAllFailed": "Failed to revoke sessions",
-    "revokeAll": "Revoke all other sessions"
+    "revokeAll": "Revoke all other sessions",
+    "revoke": "Sign out this device"
   }
 }

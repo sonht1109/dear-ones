@@ -6,10 +6,10 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { z } from "zod";
+import { PublicTitle } from "@/components/public-frame";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, APIError } from "@/lib/api";
-import { CheckCircle2 } from "lucide-react";
 
 const makeSchema = (badEmail: string) => z.object({
   email: z.string().email(badEmail),
@@ -43,31 +43,20 @@ export default function ForgotPasswordPage() {
 
   if (sent) {
     return (
-      <div className="text-center space-y-4">
-        <div className="h-12 w-12 rounded-full bg-success-50 flex items-center justify-center mx-auto">
-          <CheckCircle2 className="h-6 w-6 text-success-700" />
-        </div>
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">{t("checkEmail")}</h1>
-          <p className="text-sm text-text-secondary mt-2">
-            {t("forgot.sentText")}
-          </p>
-        </div>
-        <Link href="/login" className="text-sm text-primary hover:underline block">
-          {tc("backToSignIn")}
-        </Link>
-      </div>
+      <>
+        <PublicTitle role="status" title={t("checkEmail")}>{t("forgot.sentText")}</PublicTitle>
+        <Button asChild variant="outline" className="mt-8 h-11 w-full">
+          <Link href="/login">{tc("backToSignIn")}</Link>
+        </Button>
+      </>
     );
   }
 
   return (
     <>
-      <h1 className="text-xl font-semibold text-text-primary mb-1">{t("forgot.title")}</h1>
-      <p className="text-sm text-text-secondary mb-6">
-        {t("forgot.intro")}
-      </p>
+      <PublicTitle title={t("forgot.title")}>{t("forgot.intro")}</PublicTitle>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+      <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5" noValidate>
         <Input
           label={tc("emailAddress")}
           type="email"
@@ -75,27 +64,21 @@ export default function ForgotPasswordPage() {
           error={errors.email?.message}
           {...register("email")}
         />
-        <Button type="submit" loading={isLoading} className="w-full">
+        <Button type="submit" size="lg" loading={isLoading} className="w-full">
           {t("forgot.send")}
         </Button>
       </form>
 
-      <p className="mt-5 text-center text-sm text-text-secondary">
-        {t.rich("forgot.remember", {
-          link: (c) => <Link href="/login" className="text-primary font-medium hover:underline">{c}</Link>,
-        })}
-      </p>
-
-      <div className="mt-6 pt-5 border-t border-border">
-        <p className="text-center text-sm text-text-secondary">
-          {t("forgot.haveKey")}
+      <div className="mt-10 space-y-5 border-t border-border pt-8 text-base text-text-secondary">
+        <p>
+          {t("forgot.haveKey")}{" "}
+          <Link href="/recover" className="font-semibold text-primary hover:underline">{t("forgot.recover")}</Link>
         </p>
-        <Link
-          href="/recover"
-          className="block w-full text-center text-sm text-primary font-medium hover:underline mt-1"
-        >
-          {t("forgot.recover")}
-        </Link>
+        <p>
+          {t.rich("forgot.remember", {
+            link: (c) => <Link href="/login" className="font-semibold text-primary hover:underline">{c}</Link>,
+          })}
+        </p>
       </div>
     </>
   );

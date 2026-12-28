@@ -7,11 +7,12 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { z } from "zod";
-import { CheckCircle2, Fingerprint, KeyRound, Mail } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { startAuthentication } from "@simplewebauthn/browser";
+import { PublicTitle } from "@/components/public-frame";
 import { Button } from "@/components/ui/button";
-import { Input, PasswordInput } from "@/components/ui/input";
+import { Input, PasswordInput, Textarea } from "@/components/ui/input";
+import { Notice } from "@/components/ui/notice";
 import { toast } from "@/components/ui/toaster";
 import { api, APIError } from "@/lib/api";
 import {
@@ -209,84 +210,57 @@ function LoginForm() {
 
   if (unverifiedEmail) {
     return (
-      <div className="space-y-4">
-        <div className="flex items-start gap-3 p-4 rounded-lg bg-amber-50 border border-amber-200">
-          <Mail className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
-          <div>
-            <p className="text-sm font-medium text-amber-900">{t("login.notVerifiedTitle")}</p>
-            <p className="text-sm text-amber-700 mt-0.5">
-              {t("login.notVerifiedText")}
-            </p>
-          </div>
-        </div>
-        {resendSent ? (
-          <p className="text-sm text-text-secondary text-center">
-            {t.rich("login.resent", { email: unverifiedEmail, b: (c) => <strong>{c}</strong> })}
-          </p>
-        ) : (
-          <Button variant="outline" className="w-full" onClick={handleResend}>
-            {t("login.resend")}
+      <>
+        <PublicTitle role="alert" title={t("login.notVerifiedTitle")}>{t("login.notVerifiedText")}</PublicTitle>
+        <div className="mt-8 space-y-3">
+          {resendSent ? (
+            <Notice tone="success" role="status">
+              <p className="[overflow-wrap:anywhere]">
+                {t.rich("login.resent", { email: unverifiedEmail, b: (c) => <strong>{c}</strong> })}
+              </p>
+            </Notice>
+          ) : (
+            <Button size="lg" className="w-full" onClick={handleResend}>
+              {t("login.resend")}
+            </Button>
+          )}
+          <Button variant="ghost" className="h-11 w-full" onClick={() => setUnverifiedEmail(null)}>
+            {tc("backToSignIn")}
           </Button>
-        )}
-        <button
-          className="w-full text-sm text-text-muted hover:text-text-secondary underline underline-offset-2"
-          onClick={() => setUnverifiedEmail(null)}
-        >
-          {tc("backToSignIn")}
-        </button>
-      </div>
+        </div>
+      </>
     );
   }
 
   return (
     <>
       {justVerified && (
-        <div className="flex items-center gap-2.5 p-3 rounded-lg bg-success-50 border border-success-200 mb-5">
-          <CheckCircle2 className="h-4 w-4 text-success-600 flex-shrink-0" />
-          <p className="text-sm text-success-700">{t("login.verified")}</p>
-        </div>
+        <Notice tone="success" className="mb-8">{t("login.verified")}</Notice>
       )}
       {searchParams.get("reason") === "inactivity" && (
-        <div className="flex items-center gap-2.5 p-3 rounded-lg bg-surface-muted border border-border mb-5">
-          <p className="text-sm text-text-secondary">{t("login.inactivity")}</p>
-        </div>
+        <Notice className="mb-8">{t("login.inactivity")}</Notice>
       )}
 
-      <h1 className="text-xl font-semibold text-text-primary mb-1">
-        {step === "passkey" ? t("login.passkeyTitle") : mfaRequired ? t("login.mfaTitle") : t("login.title")}
-      </h1>
-      <p className="text-sm text-text-secondary mb-6">
-        {step === "passkey"
-          ? t("login.passkeySubtitle")
-          : mfaRequired
-          ? t("login.mfaSubtitle")
-          : t("login.subtitle")}
-      </p>
+      <PublicTitle title={step === "passkey" ? t("login.passkeyTitle") : mfaRequired ? t("login.mfaTitle") : t("login.title")}>
+        {step === "passkey" ? t("login.passkeyText") : mfaRequired ? t("login.mfaSubtitle") : t("login.subtitle")}
+      </PublicTitle>
 
       {step === "passkey" ? (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col items-center gap-4 py-4">
-            <div className="rounded-full bg-primary/10 p-4">
-              <Fingerprint className="h-8 w-8 text-primary" />
-            </div>
-            <p className="text-sm text-text-secondary text-center">
-              {t("login.passkeyText")}
-            </p>
-          </div>
-          <Button onClick={handlePasskeyAssert} loading={passkeyLoading} className="w-full">
+        <div className="mt-8 space-y-3">
+          <Button size="lg" onClick={handlePasskeyAssert} loading={passkeyLoading} className="w-full">
             {t("login.usePasskey")}
           </Button>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            className="h-11 w-full"
             onClick={() => { setStep("totp"); setPasskeyChallenge(null); }}
-            className="flex items-center justify-center gap-1.5 text-sm text-text-secondary hover:text-text-primary"
           >
-            <KeyRound className="h-3.5 w-3.5" />
             {t("login.useCode")}
-          </button>
+          </Button>
         </div>
       ) : (
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5" noValidate>
           {!mfaRequired ? (
             <>
               <Input
@@ -302,14 +276,9 @@ function LoginForm() {
                 error={errors.password?.message}
                 {...register("password")}
               />
-              <div className="flex justify-end">
-                <Link
-                  href="/forgot-password"
-                  className="text-xs text-primary hover:underline"
-                >
-                  {t("login.forgot")}
-                </Link>
-              </div>
+              <Link href="/forgot-password" className="inline-block py-1 text-sm font-semibold text-primary hover:underline">
+                {t("login.forgot")}
+              </Link>
             </>
           ) : (
             <Input
@@ -324,33 +293,34 @@ function LoginForm() {
             />
           )}
 
-          <Button type="submit" loading={isLoading} className="w-full mt-2">
+          <Button type="submit" size="lg" loading={isLoading} className="w-full">
             {mfaRequired ? t("login.verify") : tc("signIn")}
           </Button>
         </form>
       )}
 
       {step === "credentials" && (
-        <>
+        <div className="mt-10 space-y-8 border-t border-border pt-8">
           {regMode !== "closed" && (
             <>
               {regMode === "open" ? (
-                <p className="mt-5 text-center text-sm text-text-secondary">
+                <p className="text-base text-text-secondary">
                   {t.rich("login.noAccountOpen", {
                     link: (c) => (
-                      <Link href="/register" className="text-primary font-medium hover:underline">{c}</Link>
+                      <Link href="/register" className="font-semibold text-primary hover:underline">{c}</Link>
                     ),
                   })}
                 </p>
               ) : (
                 /* invite mode */
-                <div className="mt-5">
+                <div>
                   {!showAccessRequest ? (
-                    <p className="text-center text-sm text-text-secondary">
+                    <p className="text-base text-text-secondary">
                       {t.rich("login.noAccountInvite", {
                         action: (c) => (
                           <button
-                            className="text-primary font-medium hover:underline"
+                            type="button"
+                            className="font-semibold text-primary hover:underline"
                             onClick={() => setShowAccessRequest(true)}
                           >
                             {c}
@@ -359,15 +329,12 @@ function LoginForm() {
                       })}
                     </p>
                   ) : accessReqSent ? (
-                    <div className="space-y-2 p-4 rounded-lg bg-green-50 border border-green-200 dark:bg-green-950/30 dark:border-green-700/50">
-                      <p className="text-sm font-medium text-green-800 dark:text-green-300">{t("login.requestSent")}</p>
-                      <p className="text-sm text-green-700 dark:text-green-400">
-                        {t("login.requestSentText")}
-                      </p>
-                    </div>
+                    <Notice tone="success" role="status" title={t("login.requestSent")}>
+                      <p>{t("login.requestSentText")}</p>
+                    </Notice>
                   ) : (
-                    <form onSubmit={handleAccessRequest} className="space-y-3">
-                      <p className="text-sm text-text-secondary">{t("login.requestIntro")}</p>
+                    <form onSubmit={handleAccessRequest} className="space-y-5">
+                      <p className="text-base text-text-secondary">{t("login.requestIntro")}</p>
                       <Input
                         label={t("yourName")}
                         value={accessReqName}
@@ -383,21 +350,17 @@ function LoginForm() {
                         placeholder={t("login.emailPlaceholder")}
                         required
                       />
-                      <div className="space-y-1.5">
-                        <label className="block text-sm font-medium text-text-primary">{t("login.message")}</label>
-                        <textarea
-                          value={accessReqMessage}
-                          onChange={(e) => setAccessReqMessage(e.target.value)}
-                          rows={2}
-                          placeholder={t("login.messagePlaceholder")}
-                          className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-primary resize-none"
-                        />
-                      </div>
+                      <Textarea
+                        label={t("login.message")}
+                        value={accessReqMessage}
+                        onChange={(e) => setAccessReqMessage(e.target.value)}
+                        placeholder={t("login.messagePlaceholder")}
+                      />
                       <div className="flex gap-2">
-                        <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => setShowAccessRequest(false)}>
+                        <Button type="button" variant="outline" className="h-11 flex-1" onClick={() => setShowAccessRequest(false)}>
                           {tc("cancel")}
                         </Button>
-                        <Button type="submit" size="sm" className="flex-1" loading={accessReqLoading}>
+                        <Button type="submit" className="h-11 flex-1" loading={accessReqLoading}>
                           {t("login.sendRequest")}
                         </Button>
                       </div>
@@ -407,18 +370,13 @@ function LoginForm() {
               )}
             </>
           )}
-          <div className="mt-4 flex items-center gap-3">
-            <div className="flex-1 h-px bg-border" />
-            <span className="text-xs text-text-muted">{t("login.or")}</span>
-            <div className="flex-1 h-px bg-border" />
-          </div>
-          <div className="mt-3 flex flex-col items-center gap-2">
-            <p className="text-sm text-text-secondary">{t("login.isBeneficiary")}</p>
-            <Button asChild size="sm" className="w-full bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 dark:bg-green-950/30 dark:hover:bg-green-950/50 dark:text-green-400 dark:border-green-700/50">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-base text-text-secondary">{t("login.isBeneficiary")}</p>
+            <Button asChild variant="outline" className="h-11">
               <Link href="/access">{t("login.checkAccess")}</Link>
             </Button>
           </div>
-        </>
+        </div>
       )}
     </>
   );

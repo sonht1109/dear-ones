@@ -4,19 +4,12 @@ import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import {
-  Plus,
-  LockKeyhole as Vault,
-  ChevronRight,
-  Trash2,
-  MoreHorizontal,
-  Eye,
-  Pencil,
-} from "lucide-react";
+import { LockKeyhole as Vault, Pencil, Plus, Trash2 } from "lucide-react";
 import { api, APIError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState, listClass, PageHeader } from "@/components/ui/page";
 import { toast } from "@/components/ui/toaster";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -46,19 +39,13 @@ export default function VaultsPage() {
   const vaults = data ?? [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-text-primary">{t("title")}</h1>
-          <p className="text-sm text-text-secondary mt-1">
-            {t("subtitle")}
-          </p>
-        </div>
-        <Button onClick={() => setShowCreate(true)} className="gap-2">
-          <Plus className="h-4 w-4" />
+    <div className="space-y-8">
+      <PageHeader title={t("title")} subtitle={t("subtitle")}>
+        <Button onClick={() => setShowCreate(true)}>
+          <Plus className="h-4 w-4" aria-hidden />
           {t("newVault")}
         </Button>
-      </div>
+      </PageHeader>
 
       {showCreate && (
         <CreateVaultForm
@@ -73,13 +60,18 @@ export default function VaultsPage() {
       {isLoading ? (
         <VaultListSkeleton />
       ) : vaults.length === 0 ? (
-        <EmptyVaults onCreateClick={() => setShowCreate(true)} />
+        !showCreate && (
+          <EmptyState
+            title={t("empty.title")}
+            action={<Button onClick={() => setShowCreate(true)}>{t("empty.cta")}</Button>}
+          >
+            {t("empty.body")}
+          </EmptyState>
+        )
       ) : (
-        <div className="space-y-3">
-          {vaults.map((vault) => (
-            <VaultCard key={vault.id} vault={vault} />
-          ))}
-        </div>
+        <ul className={listClass}>
+          {vaults.map((vault) => <VaultRow key={vault.id} vault={vault} />)}
+        </ul>
       )}
     </div>
   );
@@ -132,11 +124,11 @@ function CreateVaultForm({
 
   return (
     <Card>
-      <CardContent className="pt-5">
-        <h2 className="text-base font-medium text-text-primary mb-4">{t("newVault")}</h2>
+      <CardContent>
+        <h2 className="mb-5 text-lg font-bold text-text-primary">{t("newVault")}</h2>
         <form
           onSubmit={handleSubmit((d) => mutation.mutate(d))}
-          className="space-y-4"
+          className="space-y-5"
         >
           <Input
             label={tc("name")}
@@ -164,11 +156,10 @@ function CreateVaultForm({
   );
 }
 
-function VaultCard({ vault }: { vault: VaultType }) {
+function VaultRow({ vault }: { vault: VaultType }) {
   const t = useTranslations("vaults");
   const tc = useTranslations("common");
   const queryClient = useQueryClient();
-  const [menuOpen, setMenuOpen] = useState(false);
 
   const deleteMutation = useMutation({
     mutationFn: () => api.deleteVault(vault.id),
@@ -186,91 +177,36 @@ function VaultCard({ vault }: { vault: VaultType }) {
     if (confirm(t("card.deleteConfirm", { name: vault.name }))) {
       deleteMutation.mutate();
     }
-    setMenuOpen(false);
   };
 
   return (
-    <div className="relative group flex items-center justify-between px-4 py-3.5 rounded-lg border border-border bg-surface hover:border-primary/30 hover:shadow-card transition-all">
-      <Link href={`/vaults/${vault.id}`} className="flex items-center gap-3 min-w-0 flex-1">
-        <div className="h-8 w-8 rounded-md bg-primary-50 flex items-center justify-center flex-shrink-0">
-          <Vault className="h-4 w-4 text-primary" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-text-primary truncate">{vault.name}</p>
+    <li className="flex items-center gap-1 pr-2 transition-colors hover:bg-surface-muted sm:pr-3">
+      <Link href={`/vaults/${vault.id}`} className="flex min-w-0 flex-1 items-center gap-4 py-4 pl-4 sm:pl-5">
+        <Vault className="h-5 w-5 flex-shrink-0 text-primary" aria-hidden />
+        <span className="min-w-0">
+          <span className="block text-base font-semibold text-text-primary [overflow-wrap:anywhere]">{vault.name}</span>
           {vault.description && (
-            <p className="text-xs text-text-muted truncate mt-0.5">{vault.description}</p>
+            <span className="block text-sm text-text-muted [overflow-wrap:anywhere]">{vault.description}</span>
           )}
-        </div>
+        </span>
       </Link>
-
-      <div className="flex items-center gap-1 ml-3 flex-shrink-0">
-        <Button asChild size="icon" variant="ghost" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity">
-          <Link href={`/vaults/${vault.id}`} title={t("card.viewVault")}>
-            <ChevronRight className="h-4 w-4" />
-          </Link>
-        </Button>
-        <div className="relative">
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"
-            onClick={() => setMenuOpen((v) => !v)}
-          >
-            <MoreHorizontal className="h-4 w-4" />
-          </Button>
-          {menuOpen && (
-            <>
-              <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-              <div className="absolute right-0 top-8 z-20 w-40 rounded-lg border border-border bg-surface shadow-dialog py-1">
-                <Link
-                  href={`/vaults/${vault.id}`}
-                  className="flex items-center gap-2 px-3 py-2 text-sm text-text-primary hover:bg-surface-muted"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  <Eye className="h-3.5 w-3.5" /> {t("card.view")}
-                </Link>
-                <Link
-                  href={`/vaults/${vault.id}?edit=true`}
-                  className="flex items-center gap-2 px-3 py-2 text-sm text-text-primary hover:bg-surface-muted"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  <Pencil className="h-3.5 w-3.5" /> {tc("edit")}
-                </Link>
-                <button
-                  className="flex w-full items-center gap-2 px-3 py-2 text-sm text-destructive hover:bg-destructive-50"
-                  onClick={handleDelete}
-                >
-                  <Trash2 className="h-3.5 w-3.5" /> {tc("delete")}
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function EmptyVaults({ onCreateClick }: { onCreateClick: () => void }) {
-  const t = useTranslations("vaults");
-  return (
-    <Card className="border-dashed">
-      <CardContent className="flex flex-col items-center justify-center py-14 gap-4">
-        <div className="h-12 w-12 rounded-full bg-primary-50 flex items-center justify-center">
-          <Vault className="h-6 w-6 text-primary" />
-        </div>
-        <div className="text-center">
-          <p className="text-sm font-medium text-text-primary">{t("empty.title")}</p>
-          <p className="text-xs text-text-muted mt-1 max-w-xs">
-            {t("empty.body")}
-          </p>
-        </div>
-        <Button onClick={onCreateClick} className="gap-2">
-          <Plus className="h-4 w-4" />
-          {t("empty.cta")}
-        </Button>
-      </CardContent>
-    </Card>
+      <Button asChild size="icon" variant="ghost">
+        <Link href={`/vaults/${vault.id}?edit=true`} aria-label={`${tc("edit")}: ${vault.name}`} title={tc("edit")}>
+          <Pencil className="h-4 w-4" aria-hidden />
+        </Link>
+      </Button>
+      <Button
+        size="icon"
+        variant="ghost"
+        className="hover:bg-destructive-50 hover:text-destructive"
+        aria-label={`${tc("delete")}: ${vault.name}`}
+        title={tc("delete")}
+        disabled={deleteMutation.isPending}
+        onClick={handleDelete}
+      >
+        <Trash2 className="h-4 w-4" aria-hidden />
+      </Button>
+    </li>
   );
 }
 
@@ -278,7 +214,7 @@ function VaultListSkeleton() {
   return (
     <div className="space-y-3">
       {[1, 2, 3].map((i) => (
-        <div key={i} className="h-16 rounded-lg skeleton" />
+        <div key={i} className="skeleton h-20 rounded-lg" />
       ))}
     </div>
   );

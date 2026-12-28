@@ -39,7 +39,7 @@ export function RichTextEditor({ content, onChange, className }: RichTextEditorP
     },
     editorProps: {
       attributes: {
-        class: "min-h-[140px] px-3 py-2.5 text-sm text-text-primary focus:outline-none prose-sm",
+        class: "prose-sm min-h-40 px-4 py-3 text-base text-text-primary focus:outline-none",
       },
     },
   });
@@ -47,47 +47,47 @@ export function RichTextEditor({ content, onChange, className }: RichTextEditorP
   if (!editor) return null;
 
   return (
-    <div className={cn("rounded-md border border-border bg-surface focus-within:ring-2 focus-within:ring-primary/50 overflow-hidden", className)}>
+    <div className={cn("rounded-md border border-border bg-surface focus-within:border-primary focus-within:ring-2 focus-within:ring-primary overflow-hidden", className)}>
       {/* Toolbar */}
       <div className="flex items-center gap-0.5 px-2 py-1.5 border-b border-border bg-surface-muted/40 flex-wrap">
         <ToolbarButton onClick={() => editor.chain().focus().toggleBold().run()} active={editor.isActive("bold")} title={t("bold")}>
-          <Bold className="h-3.5 w-3.5" />
+          <Bold className="h-4 w-4" aria-hidden />
         </ToolbarButton>
         <ToolbarButton onClick={() => editor.chain().focus().toggleItalic().run()} active={editor.isActive("italic")} title={t("italic")}>
-          <Italic className="h-3.5 w-3.5" />
+          <Italic className="h-4 w-4" aria-hidden />
         </ToolbarButton>
         <ToolbarButton onClick={() => editor.chain().focus().toggleUnderline().run()} active={editor.isActive("underline")} title={t("underline")}>
-          <UnderlineIcon className="h-3.5 w-3.5" />
+          <UnderlineIcon className="h-4 w-4" aria-hidden />
         </ToolbarButton>
 
         <div className="w-px h-4 bg-border mx-1" />
 
         <ToolbarButton onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} active={editor.isActive("heading", { level: 1 })} title={t("heading1")}>
-          <Heading1 className="h-3.5 w-3.5" />
+          <Heading1 className="h-4 w-4" aria-hidden />
         </ToolbarButton>
         <ToolbarButton onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} active={editor.isActive("heading", { level: 2 })} title={t("heading2")}>
-          <Heading2 className="h-3.5 w-3.5" />
+          <Heading2 className="h-4 w-4" aria-hidden />
         </ToolbarButton>
 
         <div className="w-px h-4 bg-border mx-1" />
 
         <ToolbarButton onClick={() => editor.chain().focus().toggleBulletList().run()} active={editor.isActive("bulletList")} title={t("bulletList")}>
-          <List className="h-3.5 w-3.5" />
+          <List className="h-4 w-4" aria-hidden />
         </ToolbarButton>
         <ToolbarButton onClick={() => editor.chain().focus().toggleOrderedList().run()} active={editor.isActive("orderedList")} title={t("numberedList")}>
-          <ListOrdered className="h-3.5 w-3.5" />
+          <ListOrdered className="h-4 w-4" aria-hidden />
         </ToolbarButton>
 
         <div className="w-px h-4 bg-border mx-1" />
 
         <ToolbarButton onClick={() => editor.chain().focus().setTextAlign("left").run()} active={editor.isActive({ textAlign: "left" })} title={t("alignLeft")}>
-          <AlignLeft className="h-3.5 w-3.5" />
+          <AlignLeft className="h-4 w-4" aria-hidden />
         </ToolbarButton>
         <ToolbarButton onClick={() => editor.chain().focus().setTextAlign("center").run()} active={editor.isActive({ textAlign: "center" })} title={t("alignCenter")}>
-          <AlignCenter className="h-3.5 w-3.5" />
+          <AlignCenter className="h-4 w-4" aria-hidden />
         </ToolbarButton>
         <ToolbarButton onClick={() => editor.chain().focus().setTextAlign("right").run()} active={editor.isActive({ textAlign: "right" })} title={t("alignRight")}>
-          <AlignRight className="h-3.5 w-3.5" />
+          <AlignRight className="h-4 w-4" aria-hidden />
         </ToolbarButton>
       </div>
 
@@ -113,10 +113,12 @@ function ToolbarButton({
       type="button"
       onClick={onClick}
       title={title}
+      aria-label={title}
+      aria-pressed={active}
       className={cn(
-        "p-1.5 rounded transition-colors",
+        "flex h-9 w-9 items-center justify-center rounded transition-colors",
         active
-          ? "bg-primary text-white"
+          ? "bg-primary text-primary-foreground"
           : "text-text-secondary hover:bg-border hover:text-text-primary"
       )}
     >

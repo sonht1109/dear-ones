@@ -14,9 +14,7 @@
   "card": {
     "deleted": "Đã xóa két",
     "deleteFailed": "Không xóa được két",
-    "deleteConfirm": "Xóa \"{name}\"? Bạn sẽ không thể hoàn tác.",
-    "viewVault": "Xem két",
-    "view": "Xem"
+    "deleteConfirm": "Xóa \"{name}\"? Bạn sẽ không thể hoàn tác."
   },
   "empty": {
     "title": "Chưa có két nào",

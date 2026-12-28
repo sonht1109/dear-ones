@@ -112,8 +112,6 @@
     "storageBackend": "Storage backend",
     "s3Compatible": "S3-compatible",
     "s3Bucket": "S3 bucket",
-    "s3WithBucket": "S3-compatible — {bucket}",
-    "testConnection": "Test storage connection",
     "testStorage": "Test storage",
     "host": "Host",
     "from": "From",

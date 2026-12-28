@@ -66,7 +66,7 @@ export function EntryTypeIcon({ type, size = "md", selected = false }: EntryType
       className={cn(
         "inline-flex flex-shrink-0 items-center justify-center",
         size === "sm" ? "h-5 w-5 rounded" : "h-7 w-7 rounded-md",
-        selected ? "bg-white/20 text-white" : color
+        selected ? "text-primary-foreground" : color
       )}
     >
       <svg viewBox="0 0 24 24" fill="currentColor" className={size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4"}>

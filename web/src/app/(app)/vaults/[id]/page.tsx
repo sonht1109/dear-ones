@@ -9,51 +9,41 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import {
   ArrowLeft,
-  Plus,
-  Pencil,
-  Trash2,
-  Key,
-  FileText,
-  Globe,
-  CreditCard,
-  Landmark,
-  LockKeyhole,
-  StickyNote,
-  MoreHorizontal,
-  Save,
-  X,
-  ChevronDown,
-  ChevronUp,
-  UserPlus,
-  Mail,
+  ArrowRightLeft,
   CheckCircle2,
-  MailCheck,
+  CheckSquare,
+  ChevronDown,
+  Copy,
+  Download,
   Eye,
-  Shield,
-  Unlock,
-  Phone,
-  BadgeCheck,
-  Star,
   GripVertical,
   History,
+  Key,
+  LockKeyhole,
+  MoreHorizontal,
+  Pencil,
+  Plus,
   RotateCcw,
-  Download,
   Square,
-  CheckSquare,
-  Copy,
-  ArrowRightLeft,
+  Star,
+  Trash2,
+  UserPlus,
+  X,
 } from "lucide-react";
 import { api, APIError } from "@/lib/api";
 import { EntryContent, EntryFields } from "@/components/entry-content";
 import { DeliveredVault } from "@/components/delivered-vault";
-import { RecipientHeader, useAppName } from "@/components/recipient-frame";
+import { PublicHeader, useAppName } from "@/components/public-frame";
 import { EntryForm } from "@/components/entry-form";
 import { EntryTypeIcon } from "@/components/entry-type-icon";
 import { copyAttachments, parseAttachments, saveBlob } from "@/lib/files";
 import { AccessKeyForm, MAX_HINT_LENGTH } from "@/components/access-key-form";
 import { Button } from "@/components/ui/button";
-import { Input, PasswordInput } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Input, PasswordInput, Select } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState, listClass, PageHeader, SectionHeading } from "@/components/ui/page";
 import { toast } from "@/components/ui/toaster";
 import { getMEK, getCryptoSession, storeMEK, derivePasswordKeys, unwrapMEK, unwrapCEK, encryptObject, decryptObject, wrapCEKForBeneficiary } from "@/lib/crypto";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
@@ -68,6 +58,7 @@ import type { Vault, VaultEntry, EntryType, VaultEntryVersion } from "@/types";
 export default function VaultDetailPage() {
   const t = useTranslations("vault");
   const tc = useTranslations("common");
+  const tv = useTranslations("vaults");
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -286,57 +277,40 @@ export default function VaultDetailPage() {
       return null;
     }
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="w-full max-w-sm space-y-6 text-center">
-          <div className="flex justify-center">
-            <div className="h-14 w-14 rounded-full bg-surface border border-border flex items-center justify-center">
-              <Shield className="h-7 w-7 text-primary" />
-            </div>
-          </div>
-          <div className="space-y-1">
-            <h2 className="text-xl font-semibold text-text-primary">{t("locked.title")}</h2>
-            <p className="text-sm text-text-secondary">
-              {t.rich("locked.description", {
-                name: vault.name,
-                b: (chunks) => <span className="font-medium">{chunks}</span>,
-              })}
-            </p>
-          </div>
-          <form onSubmit={handleUnlock} className="space-y-3 text-left">
-            <PasswordInput
-              placeholder={tc("password")}
-              value={unlockPassword}
-              onChange={(e) => setUnlockPassword(e.target.value)}
-              autoFocus
-              autoComplete="current-password"
-            />
-            <Button type="submit" className="w-full" disabled={unlockLoading || !unlockPassword}>
-              {unlockLoading ? t("locked.unlocking") : t("locked.unlock")}
-            </Button>
-          </form>
-          <button
-            type="button"
-            className="text-sm text-text-muted hover:text-text-secondary transition-colors"
-            onClick={() => router.replace("/login")}
-          >
-            {t("locked.otherUser")}
-          </button>
-        </div>
+      <div className="mx-auto max-w-md py-6 sm:py-12">
+        <h1 className="text-2xl font-bold text-text-primary sm:text-3xl">{t("locked.title")}</h1>
+        <p className="mt-3 text-base text-text-secondary [overflow-wrap:anywhere]">
+          {t.rich("locked.description", {
+            name: vault.name,
+            b: (chunks) => <span className="font-semibold text-text-primary">{chunks}</span>,
+          })}
+        </p>
+        <form onSubmit={handleUnlock} className="mt-8 space-y-5">
+          <PasswordInput
+            label={tc("password")}
+            value={unlockPassword}
+            onChange={(e) => setUnlockPassword(e.target.value)}
+            autoFocus
+            autoComplete="current-password"
+          />
+          <Button type="submit" size="lg" className="w-full" disabled={unlockLoading || !unlockPassword}>
+            {unlockLoading ? t("locked.unlocking") : t("locked.unlock")}
+          </Button>
+        </form>
+        <Button type="button" variant="ghost" className="mt-3 h-11 w-full" onClick={() => router.replace("/login")}>
+          {t("locked.otherUser")}
+        </Button>
       </div>
     );
   }
 
   return (
     <>
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-start gap-3">
-        <Button asChild variant="ghost" size="icon" className="mt-0.5 flex-shrink-0">
-          <Link href="/vaults">
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-        </Button>
-        <div className="flex-1 min-w-0">
+    <div className="space-y-10">
+      <div>
+        <Link href="/vaults" className="mb-3 inline-flex items-center gap-1.5 py-1 text-sm font-semibold text-primary hover:underline">
+          <ArrowLeft className="h-4 w-4" aria-hidden /> {tv("title")}
+        </Link>
           {editingVault ? (
             <EditVaultForm
               vault={vault}
@@ -348,28 +322,14 @@ export default function VaultDetailPage() {
               onCancel={() => setEditingVault(false)}
             />
           ) : (
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h1 className="text-2xl font-semibold text-text-primary">{vault.name}</h1>
-                {vault.description && (
-                  <p className="text-sm text-text-secondary mt-1">{vault.description}</p>
-                )}
-              </div>
-              <div className="flex items-center gap-1 flex-shrink-0">
+            <PageHeader title={vault.name} subtitle={vault.description}>
                 {cek && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="gap-1.5"
-                    onClick={() => setShowPreview(true)}
-                  >
-                    <Eye className="h-3.5 w-3.5" /> {t("header.preview")}
+                  <Button variant="outline" onClick={() => setShowPreview(true)}>
+                    <Eye className="h-4 w-4" aria-hidden /> {t("header.preview")}
                   </Button>
                 )}
                 <Button
-                  size="sm"
-                  variant="ghost"
-                  className="gap-1.5"
+                  variant="outline"
                   loading={exporting}
                   onClick={async () => {
                     setExporting(true);
@@ -383,28 +343,25 @@ export default function VaultDetailPage() {
                     }
                   }}
                 >
-                  <Download className="h-3.5 w-3.5" /> {t("header.export")}
+                  <Download className="h-4 w-4" aria-hidden /> {t("header.export")}
                 </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="gap-1.5"
-                  onClick={() => setEditingVault(true)}
-                >
-                  <Pencil className="h-3.5 w-3.5" /> {tc("edit")}
+                <Button variant="outline" onClick={() => setEditingVault(true)}>
+                  <Pencil className="h-4 w-4" aria-hidden /> {tc("edit")}
                 </Button>
-              </div>
-            </div>
+            </PageHeader>
           )}
-        </div>
       </div>
 
       {/* Delivery message section */}
       {cek && (
-        <div>
-          <h2 className="text-sm font-medium text-text-secondary uppercase tracking-wide mb-3">
-            {t("message.heading")}
-          </h2>
+        <section>
+          <SectionHeading title={t("message.heading")}>
+            {deliveryMessage && !editingMessage && (
+              <Button variant="outline" onClick={() => setEditingMessage(true)}>
+                <Pencil className="h-4 w-4" aria-hidden /> {t("message.edit")}
+              </Button>
+            )}
+          </SectionHeading>
 
           {editingMessage ? (
             <DeliveryMessageForm
@@ -419,56 +376,44 @@ export default function VaultDetailPage() {
               onCancel={() => setEditingMessage(false)}
             />
           ) : deliveryMessage ? (
-            <div className="relative rounded-lg border border-border bg-surface-muted/50 px-4 py-3 pr-10 group">
-              <div className="text-sm text-text-primary prose-sm" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(deliveryMessage) }} />
-              <button
-                className="absolute top-2.5 right-2.5 p-1 rounded text-text-muted hover:text-text-primary hover:bg-border transition-colors opacity-0 group-hover:opacity-100"
-                onClick={() => setEditingMessage(true)}
-                title={t("message.edit")}
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-            </div>
+            <div
+              className="prose-sm rounded-lg border border-border bg-surface px-5 py-4 text-base text-text-primary [overflow-wrap:anywhere]"
+              dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(deliveryMessage) }}
+            />
           ) : (
             <button
-              className="w-full text-left rounded-lg border border-dashed border-border px-4 py-4 hover:border-primary/50 hover:bg-surface-muted/50 transition-colors group"
+              type="button"
+              className="w-full rounded-lg border border-dashed border-text-muted px-5 py-5 text-left text-base text-text-secondary transition-colors hover:border-primary hover:text-text-primary"
               onClick={() => setEditingMessage(true)}
             >
-              <p className="text-sm text-text-muted group-hover:text-text-secondary">
-                {t("message.addPrompt")}
-              </p>
+              {t("message.addPrompt")}
             </button>
           )}
-        </div>
+        </section>
       )}
 
       {/* Entries section */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-medium text-text-secondary uppercase tracking-wide">
-            {t("entries.heading", { count: entries?.length ?? 0 })}
-          </h2>
+      <section>
+        <SectionHeading title={t("entries.heading", { count: entries?.length ?? 0 })}>
           {!showAddEntry && (
             <div className="flex items-center gap-2">
               {cek && localEntries.length > 0 && (
                 selectMode ? (
-                  <Button size="sm" variant="ghost" onClick={exitSelectMode}>
-                    {tc("cancel")}
-                  </Button>
+                  <Button variant="outline" onClick={exitSelectMode}>{tc("cancel")}</Button>
                 ) : (
-                  <Button size="sm" variant="ghost" className="gap-1.5" onClick={() => setSelectMode(true)}>
-                    <CheckSquare className="h-3.5 w-3.5" /> {t("entries.select")}
+                  <Button variant="outline" onClick={() => setSelectMode(true)}>
+                    <CheckSquare className="h-4 w-4" aria-hidden /> {t("entries.select")}
                   </Button>
                 )
               )}
-              {!selectMode && (
-                <Button size="sm" className="gap-1.5" onClick={() => setShowAddEntry(true)}>
-                  <Plus className="h-3.5 w-3.5" /> {t("entries.add")}
+              {!selectMode && localEntries.length > 0 && (
+                <Button onClick={() => setShowAddEntry(true)}>
+                  <Plus className="h-4 w-4" aria-hidden /> {t("entries.add")}
                 </Button>
               )}
             </div>
           )}
-        </div>
+        </SectionHeading>
 
         {showAddEntry && cek && (
           <AddEntryForm
@@ -483,23 +428,13 @@ export default function VaultDetailPage() {
         )}
 
         {!cek && (
-          <div className="text-sm text-text-muted text-center py-6">
-            {t("entries.decrypting")}
-          </div>
+          <p role="status" className="py-4 text-base text-text-secondary">{t("entries.decrypting")}</p>
         )}
 
         {cek && entries?.length === 0 && !showAddEntry && (
-          <Card className="border-dashed">
-            <CardContent className="flex flex-col items-center justify-center py-10 gap-3">
-              <FileText className="h-8 w-8 text-text-muted" />
-              <p className="text-sm text-text-secondary text-center">
-                {t("entries.empty")}
-              </p>
-              <Button size="sm" className="gap-1.5" onClick={() => setShowAddEntry(true)}>
-                <Plus className="h-3.5 w-3.5" /> {t("entries.addFirst")}
-              </Button>
-            </CardContent>
-          </Card>
+          <EmptyState action={<Button onClick={() => setShowAddEntry(true)}>{t("entries.addFirst")}</Button>}>
+            {t("entries.empty")}
+          </EmptyState>
         )}
 
         {cek && localEntries.length > 0 && (() => {
@@ -511,7 +446,7 @@ export default function VaultDetailPage() {
           if (ungrouped.length > 0) grouped.push({ type: "_other", labelKey: "groups.custom", items: ungrouped });
 
           return (
-            <div className="space-y-2">
+            <div className="divide-y divide-border rounded-lg border border-border bg-surface [&>:first-child>button]:rounded-t-lg [&>:last-child>button:only-child]:rounded-b-lg">
               {grouped.map((group) => {
                 const isCollapsed = collapsedVaultGroups.has(group.type);
                 const sorted = [...group.items].sort((a, b) => {
@@ -519,35 +454,40 @@ export default function VaultDetailPage() {
                   return a.sort_order - b.sort_order;
                 });
                 return (
-                  <div key={group.type} className="rounded-lg border border-border bg-surface overflow-visible">
+                  <div key={group.type}>
                     <button
-                      className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-surface-muted/50 transition-colors"
+                      type="button"
+                      aria-expanded={!isCollapsed}
+                      className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-muted sm:px-5"
                       onClick={() => toggleVaultGroup(group.type)}
                     >
-                      <div className="flex items-center gap-2.5">
-                        <EntryTypeIcon type={group.type} />
-                        <span className="text-sm font-semibold text-text-primary">{t(group.labelKey)}</span>
-                        <span className="text-xs text-text-muted bg-surface-muted px-2 py-0.5 rounded-full font-medium">
-                          {group.items.length}
-                        </span>
-                      </div>
-                      {isCollapsed
-                        ? <ChevronDown className="h-4 w-4 text-text-muted flex-shrink-0" />
-                        : <ChevronUp className="h-4 w-4 text-text-muted flex-shrink-0" />}
+                      <EntryTypeIcon type={group.type} />
+                      <span className="text-base font-semibold text-text-primary">{t(group.labelKey)}</span>
+                      <span className="text-base tabular-nums text-text-muted">{group.items.length}</span>
+                      <ChevronDown className={cn("ml-auto h-5 w-5 flex-shrink-0 text-text-muted transition-transform", !isCollapsed && "rotate-180")} aria-hidden />
                     </button>
                     {!isCollapsed && (
-                      <div className="border-t border-border space-y-0">
+                      <div className="divide-y divide-border border-t border-border">
                         {sorted.map((entry) => (
                           <div
                             key={entry.id}
                             className={cn(
-                              "border-b border-border last:border-b-0 transition-colors flex items-stretch",
+                              "relative transition-colors",
                               selectMode
                                 ? selectedIds.has(entry.id)
-                                  ? "bg-primary/5 cursor-pointer"
-                                  : "cursor-pointer hover:bg-surface-muted/40"
-                                : dragOverId === entry.id && "bg-primary/5 border-t-2 border-t-primary/40"
+                                  ? "cursor-pointer bg-primary-50"
+                                  : "cursor-pointer hover:bg-surface-muted"
+                                : dragOverId === entry.id && "bg-primary-50"
                             )}
+                            role={selectMode ? "checkbox" : undefined}
+                            aria-checked={selectMode ? selectedIds.has(entry.id) : undefined}
+                            aria-label={selectMode ? (decryptedEntries[entry.id] as { title?: string } | undefined)?.title ?? entry.entry_type : undefined}
+                            tabIndex={selectMode ? 0 : undefined}
+                            onKeyDown={selectMode ? (e) => {
+                              if (e.key !== " " && e.key !== "Enter") return;
+                              e.preventDefault();
+                              toggleSelect(entry.id);
+                            } : undefined}
                             onClick={selectMode ? () => toggleSelect(entry.id) : undefined}
                             draggable={!selectMode}
                             onDragStart={!selectMode ? () => { dragItemId.current = entry.id; } : undefined}
@@ -557,13 +497,13 @@ export default function VaultDetailPage() {
                             onDragEnd={!selectMode ? () => { dragItemId.current = null; setDragOverId(null); } : undefined}
                           >
                             {selectMode && (
-                              <div className="flex items-center justify-center w-10 flex-shrink-0">
+                              <div className="absolute inset-y-0 left-0 flex w-14 items-center justify-center sm:w-[4.25rem]">
                                 {selectedIds.has(entry.id)
-                                  ? <CheckSquare className="h-4 w-4 text-primary" />
-                                  : <Square className="h-4 w-4 text-text-muted" />}
+                                  ? <CheckSquare className="h-5 w-5 text-primary" aria-hidden />
+                                  : <Square className="h-5 w-5 text-text-muted" aria-hidden />}
                               </div>
                             )}
-                            <div className={cn(selectMode ? "flex-1 min-w-0 pointer-events-none" : "w-full")}>
+                            <div className={cn(selectMode && "pointer-events-none [&_[data-grip]]:invisible")} inert={selectMode}>
                               <EntryCard
                                 entry={entry}
                                 decrypted={decryptedEntries[entry.id]}
@@ -596,20 +536,16 @@ export default function VaultDetailPage() {
             </div>
           );
         })()}
-      </div>
+      </section>
 
-      {/* Access section */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-medium text-text-secondary uppercase tracking-wide">
-            {t("access.heading", { count: vaultBeneficiaries?.length ?? 0 })}
-          </h2>
+      <section>
+        <SectionHeading title={t("access.heading", { count: vaultBeneficiaries?.length ?? 0 })}>
           {cek && !showAssignBeneficiary && (
-            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setShowAssignBeneficiary(true)}>
-              <UserPlus className="h-3.5 w-3.5" /> {t("access.grant")}
+            <Button variant="outline" onClick={() => setShowAssignBeneficiary(true)}>
+              <UserPlus className="h-4 w-4" aria-hidden /> {t("access.grant")}
             </Button>
           )}
-        </div>
+        </SectionHeading>
 
         {/* Access mode toggle — only shown when there are beneficiaries */}
         {vaultBeneficiaries && vaultBeneficiaries.length > 0 && vault && (
@@ -630,13 +566,11 @@ export default function VaultDetailPage() {
         )}
 
         {vaultBeneficiaries && vaultBeneficiaries.length === 0 && !showAssignBeneficiary && (
-          <p className="text-sm text-text-muted py-3">
-            {t("access.none")}
-          </p>
+          <p className="text-base text-text-secondary">{t("access.none")}</p>
         )}
 
         {vaultBeneficiaries && vaultBeneficiaries.length > 0 && (
-          <div className="space-y-2">
+          <ul className={listClass}>
             {vaultBeneficiaries.map((vb) => (
               <VaultBeneficiaryRow
                 key={vb.beneficiary_id}
@@ -649,13 +583,11 @@ export default function VaultDetailPage() {
                 onChanged={() => queryClient.invalidateQueries({ queryKey: ["vault-beneficiaries", params.id] })}
               />
             ))}
-          </div>
+          </ul>
         )}
 
-        <p className="text-xs text-text-muted mt-3">
-          {t("access.keyNote")}
-        </p>
-      </div>
+        <p className="mt-4 max-w-prose text-sm text-text-muted">{t("access.keyNote")}</p>
+      </section>
     </div>
 
     {showPreview && vault && cek && (
@@ -671,33 +603,26 @@ export default function VaultDetailPage() {
 
     {/* Floating bulk action bar */}
     {selectMode && selectedIds.size > 0 && cek && (
-      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 px-4 py-2.5 bg-surface border border-border rounded-full shadow-lg shadow-black/10 whitespace-nowrap">
-        <span className="text-sm font-medium text-text-primary pr-1">
+      <div
+        role="toolbar"
+        aria-label={t("bulk.selected", { count: selectedIds.size })}
+        className="fixed inset-x-4 bottom-24 z-50 mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1 rounded-lg border border-border bg-surface px-2 py-2 shadow-dialog sm:px-3 md:bottom-6 md:left-64"
+      >
+        <span className="px-2 text-sm font-semibold text-text-primary" role="status">
           {t("bulk.selected", { count: selectedIds.size })}
         </span>
-        <div className="h-4 w-px bg-border" />
-        <button
-          className="flex items-center gap-1.5 text-sm px-2.5 py-1.5 rounded-full text-destructive hover:bg-destructive/10 transition-colors"
-          onClick={handleBulkDelete}
-        >
-          <Trash2 className="h-3.5 w-3.5" /> {tc("delete")}
-        </button>
-        <button
-          className="flex items-center gap-1.5 text-sm px-2.5 py-1.5 rounded-full hover:bg-surface-muted/60 transition-colors"
-          onClick={() => setBulkAction("move")}
-        >
-          <ArrowRightLeft className="h-3.5 w-3.5" /> {t("bulk.move")}
-        </button>
-        <button
-          className="flex items-center gap-1.5 text-sm px-2.5 py-1.5 rounded-full hover:bg-surface-muted/60 transition-colors"
-          onClick={() => setBulkAction("copy")}
-        >
-          <Copy className="h-3.5 w-3.5" /> {t("bulk.copy")}
-        </button>
-        <div className="h-4 w-px bg-border" />
-        <button className="text-text-muted hover:text-text-secondary transition-colors" onClick={exitSelectMode}>
-          <X className="h-4 w-4" />
-        </button>
+        <Button variant="ghost" className="px-2.5 text-destructive hover:bg-destructive-50 hover:text-destructive-700 sm:px-3" onClick={handleBulkDelete}>
+          <Trash2 className="h-4 w-4 max-sm:hidden" aria-hidden /> {tc("delete")}
+        </Button>
+        <Button variant="ghost" className="px-2.5 sm:px-3" onClick={() => setBulkAction("move")}>
+          <ArrowRightLeft className="h-4 w-4 max-sm:hidden" aria-hidden /> {t("bulk.move")}
+        </Button>
+        <Button variant="ghost" className="px-2.5 sm:px-3" onClick={() => setBulkAction("copy")}>
+          <Copy className="h-4 w-4 max-sm:hidden" aria-hidden /> {t("bulk.copy")}
+        </Button>
+        <Button size="icon" variant="ghost" aria-label={tc("cancel")} onClick={exitSelectMode}>
+          <X className="h-4 w-4" aria-hidden />
+        </Button>
       </div>
     )}
 
@@ -792,43 +717,44 @@ function VaultPickerDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-4" onClick={onCancel}>
-      <div className="bg-surface rounded-xl border border-border shadow-xl w-full max-w-sm p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold">
-            {t(`picker.${action}.title`, { count: selectedEntries.length })}
-          </h3>
-          <button className="text-text-muted hover:text-text-secondary" onClick={onCancel}>
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/50 p-4 sm:items-center" onClick={onCancel}>
+      <div
+        role="dialog"
+        aria-modal
+        aria-labelledby="vault-picker-title"
+        className="w-full max-w-md space-y-5 rounded-lg border border-border bg-surface p-5 shadow-dialog sm:p-6"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 id="vault-picker-title" className="text-lg font-bold text-text-primary">
+          {t(`picker.${action}.title`, { count: selectedEntries.length })}
+        </h2>
 
         {otherVaults.length === 0 ? (
-          <p className="text-sm text-text-secondary py-2">{t(`picker.${action}.noVaults`)}</p>
+          <p className="text-base text-text-secondary">{t(`picker.${action}.noVaults`)}</p>
         ) : (
           <div className="space-y-1 max-h-64 overflow-y-auto">
             {otherVaults.map((v) => (
               <button
                 key={v.id}
                 className={cn(
-                  "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors",
-                  targetId === v.id ? "bg-primary/10 text-primary" : "hover:bg-surface-muted/50"
+                  "flex w-full items-center gap-3 rounded-md px-3 py-3 text-left text-base text-text-primary transition-colors",
+                  targetId === v.id ? "bg-primary-100 font-semibold" : "hover:bg-surface-muted"
                 )}
+                type="button"
+                aria-pressed={targetId === v.id}
                 onClick={() => setTargetId(v.id)}
               >
-                <LockKeyhole className="h-4 w-4 flex-shrink-0 text-text-muted" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate">{v.name}</p>
-                </div>
-                {targetId === v.id && <CheckCircle2 className="h-4 w-4 flex-shrink-0" />}
+                <LockKeyhole className="h-4 w-4 flex-shrink-0 text-primary" aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{v.name}</span>
+                {targetId === v.id && <CheckCircle2 className="h-5 w-5 flex-shrink-0 text-primary" aria-hidden />}
               </button>
             ))}
           </div>
         )}
 
-        <div className="flex gap-2 pt-1">
-          <Button variant="outline" className="flex-1" onClick={onCancel} disabled={loading}>{tc("cancel")}</Button>
-          <Button className="flex-1" disabled={!targetId || loading} loading={loading} onClick={run}>
+        <div className="flex gap-2">
+          <Button variant="outline" className="h-11 flex-1" onClick={onCancel} disabled={loading}>{tc("cancel")}</Button>
+          <Button className="h-11 flex-1" disabled={!targetId || loading} loading={loading} onClick={run}>
             {t(`picker.${action}.button`)}
           </Button>
         </div>
@@ -871,16 +797,12 @@ function EditVaultForm({
   });
 
   return (
-    <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-3">
+    <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="max-w-xl space-y-5">
       <Input label={tc("name")} error={errors.name?.message} {...register("name")} />
       <Input label={t("edit.description")} {...register("description")} />
       <div className="flex gap-2">
-        <Button type="submit" size="sm" loading={mutation.isPending} className="gap-1.5">
-          <Save className="h-3.5 w-3.5" /> {tc("save")}
-        </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
-          <X className="h-3.5 w-3.5" />
-        </Button>
+        <Button type="submit" loading={mutation.isPending}>{tc("save")}</Button>
+        <Button type="button" variant="ghost" onClick={onCancel}>{tc("cancel")}</Button>
       </div>
     </form>
   );
@@ -921,23 +843,24 @@ function AddEntryForm({
   const [type, setType] = useState<EntryType>("contact");
 
   return (
-    <Card className="mb-3">
-      <CardContent className="pt-5">
-        <h3 className="text-sm font-medium text-text-primary mb-4">{t("addEntry.title")}</h3>
+    <Card className="mb-4">
+      <CardContent>
+        <h3 className="mb-4 text-lg font-bold text-text-primary">{t("addEntry.title")}</h3>
 
         {/* Type selector */}
         <TooltipProvider>
-          <div className="flex flex-wrap gap-2 mb-4">
+          <div className="mb-6 flex flex-wrap gap-2">
             {ENTRY_TYPES.map((option) => (
               <Tooltip key={option} content={t(`addEntry.types.${option}.tooltip`)}>
                 <button
                   type="button"
+                  aria-pressed={type === option}
                   onClick={() => setType(option)}
                   className={cn(
-                    "flex items-center gap-1.5 pl-2 pr-3 py-1.5 rounded-full text-xs font-medium border transition-colors",
+                    "flex min-h-10 items-center gap-2 rounded-full border py-1.5 pl-2.5 pr-4 text-sm font-semibold transition-colors",
                     type === option
-                      ? "bg-primary text-white border-primary"
-                      : "border-border text-text-secondary hover:border-primary/50 hover:text-text-primary"
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border text-text-secondary hover:border-primary hover:text-text-primary"
                   )}
                 >
                   <EntryTypeIcon type={option} size="sm" selected={type === option} />
@@ -1001,9 +924,8 @@ function EntryCard({
 
   if (editing && d) {
     return (
-      <Card className="mb-3">
-        <CardContent className="pt-5">
-          <h3 className="text-sm font-medium text-text-primary mb-4">{t("entry.edit")}</h3>
+      <div className="px-4 py-5 sm:px-5">
+          <h3 className="mb-4 text-lg font-bold text-text-primary">{t("entry.edit")}</h3>
           <EntryForm
             vaultId={vaultId}
             cek={cek}
@@ -1012,86 +934,72 @@ function EntryCard({
             onDone={() => { setEditing(false); onUpdate(); }}
             onCancel={() => setEditing(false)}
           />
-        </CardContent>
-      </Card>
+      </div>
     );
   }
 
   return (
-    <div className="bg-surface">
-      <div
-        className="flex items-center justify-between px-4 py-3 cursor-pointer hover:bg-surface-muted transition-colors"
-        onClick={onToggle}
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <GripVertical
-            className="h-4 w-4 text-text-muted/40 hover:text-text-muted flex-shrink-0 cursor-grab active:cursor-grabbing"
-            onClick={(e) => e.stopPropagation()}
-          />
-          <EntryTypeIcon type={entry.entry_type} />
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-text-primary truncate">{d?.title ?? typeName}</p>
-            {title.toLowerCase() !== entry.entry_type.toLowerCase() && (
-              <p className="text-xs text-text-muted first-letter:uppercase">{typeName}</p>
-            )}
-          </div>
-        </div>
-        <div className="flex items-center gap-1 flex-shrink-0 ml-2">
+    <div>
+      <div className="flex items-center pr-2 transition-colors hover:bg-surface-muted sm:pr-3">
+        <GripVertical data-grip className="ml-6 h-5 w-5 flex-shrink-0 cursor-grab text-text-muted active:cursor-grabbing max-sm:hidden" aria-hidden />
+        <button type="button" aria-expanded={expanded} className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-14 text-left sm:pl-4" onClick={onToggle}>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-medium text-text-primary [overflow-wrap:anywhere]">{d?.title ?? typeName}</span>
+          </span>
+          <ChevronDown className={cn("h-5 w-5 flex-shrink-0 text-text-muted transition-transform", expanded && "rotate-180")} aria-hidden />
+        </button>
+        <div className="ml-1 flex flex-shrink-0 items-center">
           <Button
             size="icon"
             variant="ghost"
-            className="h-7 w-7"
-            onClick={(e) => { e.stopPropagation(); favMutation.mutate(!entry.is_favorite); }}
+            onClick={() => favMutation.mutate(!entry.is_favorite)}
             title={entry.is_favorite ? t("entry.unfavorite") : t("entry.favorite")}
+            aria-label={entry.is_favorite ? t("entry.unfavorite") : t("entry.favorite")}
           >
-            <Star className={cn("h-3.5 w-3.5", entry.is_favorite ? "fill-amber-400 text-amber-400" : "text-text-muted/50")} />
+            <Star className={cn("h-4 w-4", entry.is_favorite ? "fill-accent text-accent-500" : "text-text-muted")} aria-hidden />
           </Button>
           <div className="relative">
             <Button
               size="icon"
               variant="ghost"
-              className="h-7 w-7"
-              onClick={(e) => { e.stopPropagation(); setMenuOpen((v) => !v); }}
+              aria-expanded={menuOpen}
+              aria-label={t("entry.menu", { title })}
+              onClick={() => setMenuOpen((v) => !v)}
             >
-              <MoreHorizontal className="h-3.5 w-3.5" />
+              <MoreHorizontal className="h-4 w-4" aria-hidden />
             </Button>
             {menuOpen && (
               <>
                 <div className="fixed inset-0 z-10" onClick={(e) => { e.stopPropagation(); setMenuOpen(false); }} />
-                <div className="absolute right-0 top-7 z-20 w-36 rounded-lg border border-border bg-surface shadow-dialog py-1">
+                <div className="absolute right-0 top-10 z-20 w-44 rounded-lg border border-border bg-surface py-1 shadow-dialog">
                   <button
-                    className="flex w-full items-center gap-2 px-3 py-2 text-sm text-text-primary hover:bg-surface-muted disabled:opacity-50"
+                    className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-text-primary hover:bg-surface-muted disabled:opacity-50"
                     disabled={!d || !!d._error}
                     onClick={(e) => { e.stopPropagation(); setEditing(true); setMenuOpen(false); }}
                   >
-                    <Pencil className="h-3.5 w-3.5" /> {tc("edit")}
+                    <Pencil className="h-4 w-4" aria-hidden /> {tc("edit")}
                   </button>
                   <button
-                    className="flex w-full items-center gap-2 px-3 py-2 text-sm text-text-primary hover:bg-surface-muted"
+                    className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-text-primary hover:bg-surface-muted"
                     onClick={(e) => { e.stopPropagation(); setShowHistory(true); setMenuOpen(false); }}
                   >
-                    <History className="h-3.5 w-3.5" /> {t("entry.history")}
+                    <History className="h-4 w-4" aria-hidden /> {t("entry.history")}
                   </button>
                   <button
-                    className="flex w-full items-center gap-2 px-3 py-2 text-sm text-destructive hover:bg-destructive-50"
+                    className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-destructive hover:bg-destructive-50"
                     onClick={(e) => { e.stopPropagation(); onDelete(); setMenuOpen(false); }}
                   >
-                    <Trash2 className="h-3.5 w-3.5" /> {tc("delete")}
+                    <Trash2 className="h-4 w-4" aria-hidden /> {tc("delete")}
                   </button>
                 </div>
               </>
             )}
           </div>
-          {expanded ? (
-            <ChevronUp className="h-4 w-4 text-text-muted" />
-          ) : (
-            <ChevronDown className="h-4 w-4 text-text-muted" />
-          )}
         </div>
       </div>
 
       {expanded && d && (
-        <div className="border-t border-border px-4 py-3 space-y-2 bg-surface-muted/50 rounded-b-lg">
+        <div className="space-y-2 border-t border-border bg-surface-muted/50 px-4 py-4 sm:pl-[3.75rem] sm:pr-5">
           <EntryContent type={entry.entry_type} data={d} cek={cek} readPart={api.readFilePart} />
         </div>
       )}
@@ -1128,6 +1036,7 @@ function HistoryDrawer({
   onRestored: () => void;
 }) {
   const t = useTranslations("vault");
+  const tc = useTranslations("common");
   const { formatDateTime } = useFormat();
   const queryClient = useQueryClient();
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -1177,15 +1086,12 @@ function HistoryDrawer({
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="fixed inset-0 bg-black/30" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-sm bg-surface h-full shadow-xl flex flex-col">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-          <div className="flex items-center gap-2">
-            <History className="h-4 w-4 text-text-muted" />
-            <h2 className="text-sm font-semibold text-text-primary">{t("history.title")}</h2>
-          </div>
-          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={onClose}>
-            <X className="h-4 w-4" />
+      <div className="fixed inset-0 bg-black/50" onClick={onClose} />
+      <div role="dialog" aria-modal aria-labelledby="history-title" className="relative z-10 flex h-full w-full max-w-md flex-col bg-surface shadow-dialog">
+        <div className="flex items-center justify-between border-b border-border py-3 pl-5 pr-3">
+          <h2 id="history-title" className="text-lg font-bold text-text-primary">{t("history.title")}</h2>
+          <Button size="icon" variant="ghost" aria-label={tc("close")} onClick={onClose}>
+            <X className="h-5 w-5" aria-hidden />
           </Button>
         </div>
 
@@ -1199,10 +1105,9 @@ function HistoryDrawer({
           )}
 
           {!isLoading && versions.length === 0 && (
-            <div className="flex flex-col items-center justify-center h-48 gap-2 text-center px-6">
-              <History className="h-8 w-8 text-text-muted" />
-              <p className="text-sm text-text-secondary">{t("history.empty")}</p>
-              <p className="text-xs text-text-muted">{t("history.emptyHelp")}</p>
+            <div className="space-y-1 px-5 py-6">
+              <p className="text-base font-semibold text-text-primary">{t("history.empty")}</p>
+              <p className="text-base text-text-secondary">{t("history.emptyHelp")}</p>
             </div>
           )}
 
@@ -1214,31 +1119,32 @@ function HistoryDrawer({
                 return (
                   <div key={v.id}>
                     <button
-                      className="w-full flex items-center justify-between px-4 py-3 hover:bg-surface-muted text-left"
+                      type="button"
+                      aria-expanded={isOpen}
+                      className="flex w-full items-center justify-between px-5 py-4 text-left hover:bg-surface-muted"
                       onClick={() => decrypt(v)}
                     >
                       <div>
-                        <p className="text-sm font-medium text-text-primary">
+                        <p className="text-base font-semibold text-text-primary">
                           {i === 0 ? t("history.beforeLast") : t("history.version", { number: versions.length - i })}
                         </p>
-                        <p className="text-xs text-text-muted mt-0.5">
+                        <p className="text-sm text-text-muted">
                           {t("history.replacedOn", { date: formatDateTime(v.created_at) })}
                         </p>
                       </div>
-                      <ChevronDown className={cn("h-4 w-4 text-text-muted transition-transform", isOpen && "rotate-180")} />
+                      <ChevronDown className={cn("h-5 w-5 flex-shrink-0 text-text-muted transition-transform", isOpen && "rotate-180")} aria-hidden />
                     </button>
 
                     {isOpen && d && (
-                      <div className="px-4 pb-3 space-y-2 bg-surface-muted/40">
+                      <div className="space-y-2 bg-surface-muted/50 px-5 py-4">
                         <EntryFields type={entry.entry_type} data={d} />
                         <Button
-                          size="sm"
                           variant="outline"
-                          className="mt-2 gap-1.5"
+                          className="mt-2"
                           loading={restoreMutation.isPending}
                           onClick={() => restoreMutation.mutate(v)}
                         >
-                          <RotateCcw className="h-3.5 w-3.5" /> {t("history.restore")}
+                          <RotateCcw className="h-4 w-4" aria-hidden /> {t("history.restore")}
                         </Button>
                       </div>
                     )}
@@ -1292,22 +1198,20 @@ function DeliveryMessageForm({
   };
 
   return (
-    <Card className="mb-3">
-      <CardContent className="pt-5">
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-text-secondary">{t("message.label")}</label>
+    <Card>
+      <CardContent>
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="flex flex-col gap-1.5">
+            <p className="text-sm font-medium text-text-primary">{t("message.label")}</p>
             <RichTextEditor
               content={message}
               onChange={setMessage}
             />
           </div>
-          <p className="text-xs text-text-muted">
-            {t("message.encrypted")}
-          </p>
-          <div className="flex gap-2 justify-end">
-            <Button type="button" variant="ghost" size="sm" onClick={onCancel}>{tc("cancel")}</Button>
-            <Button type="submit" size="sm" loading={isLoading}>{t("message.save")}</Button>
+          <p className="text-sm text-text-muted">{t("message.encrypted")}</p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={onCancel}>{tc("cancel")}</Button>
+            <Button type="submit" loading={isLoading}>{t("message.save")}</Button>
           </div>
         </form>
       </CardContent>
@@ -1360,30 +1264,30 @@ function AccessModeControl({ vault, onUpdated }: { vault: Vault; onUpdated: () =
   }
 
   return (
-    <div className="rounded-lg border border-border bg-surface-muted/40 px-4 py-3 mb-3 space-y-3">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium text-text-primary">{t("mode.title")}</p>
-          <p className="text-xs text-text-muted mt-0.5">
-            {isCascading
-              ? t("mode.cascadingHelp")
-              : t("mode.simultaneousHelp")}
+    <div className="mb-6 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0 max-w-prose text-sm">
+          <p className="font-semibold text-text-primary">{t("mode.title")}</p>
+          <p className="text-text-secondary">
+            {isCascading ? t("mode.cascadingHelp") : t("mode.simultaneousHelp")}
           </p>
         </div>
-        <div className="flex rounded-md border border-border overflow-hidden flex-shrink-0">
+        <div role="group" aria-label={t("mode.title")} className="flex gap-1 rounded-lg border border-border bg-surface-muted p-1">
           {([
             { value: false, label: "mode.simultaneous" },
             { value: true, label: "mode.cascading" },
           ] as const).map(({ value, label }) => (
             <button
               key={String(value)}
+              type="button"
+              aria-pressed={isCascading === value}
               disabled={saving}
               onClick={() => handleModeToggle(value)}
               className={cn(
-                "px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50",
+                "min-h-10 rounded-md px-4 text-sm transition-colors disabled:opacity-50",
                 isCascading === value
-                  ? "bg-primary text-primary-foreground"
-                  : "text-text-muted hover:bg-surface-muted"
+                  ? "bg-surface font-bold text-text-primary"
+                  : "font-medium text-text-secondary hover:text-text-primary"
               )}
             >
               {t(label)}
@@ -1393,52 +1297,47 @@ function AccessModeControl({ vault, onUpdated }: { vault: Vault; onUpdated: () =
       </div>
       {isCascading && (
         <>
-          <div className="flex items-center gap-2">
-            <p className="text-xs text-text-secondary flex-1">
-              {t("mode.window")}
-            </p>
-            <div className="flex items-center gap-1.5">
-              <input
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <label htmlFor="cascade-days" className="min-w-0 flex-1 basis-64 text-sm text-text-primary">{t("mode.window")}</label>
+            <div className="flex items-center gap-2 text-sm text-text-secondary">
+              <Input
+                id="cascade-days"
                 type="number"
                 min={1}
                 max={365}
                 value={cascadeDays}
                 onChange={(e) => setCascadeDays(e.target.value)}
-                className="w-16 text-sm rounded-md border border-border bg-surface px-2 py-1 text-center text-text-primary outline-none focus:ring-2 focus:ring-primary/30"
+                className="w-20 text-center"
               />
-              <span className="text-xs text-text-muted">{t("mode.days")}</span>
-              <Button size="sm" variant="outline" loading={saving}
+              {t("mode.days")}
+              <Button variant="outline" className="h-11" loading={saving}
                 disabled={parseInt(cascadeDays, 10) === vault.cascade_window_days}
                 onClick={handleSaveDays}>
                 {tc("save")}
               </Button>
             </div>
           </div>
-          <div className="flex items-start gap-3 pt-0.5">
+          <div className="flex items-start gap-4">
             <button
+              type="button"
               role="switch"
               aria-checked={vault.notify_locked_tiers}
+              aria-label={t("mode.notifyTitle")}
               disabled={savingNotify}
               onClick={() => handleToggleNotify(!vault.notify_locked_tiers)}
               className={cn(
-                "mt-0.5 h-4 w-7 flex-shrink-0 rounded-full border transition-colors disabled:opacity-50",
-                vault.notify_locked_tiers
-                  ? "bg-primary border-primary"
-                  : "bg-surface-muted border-border"
+                "h-6 w-11 flex-shrink-0 rounded-full border p-0.5 transition-colors disabled:opacity-50",
+                vault.notify_locked_tiers ? "border-primary bg-primary" : "border-text-muted bg-surface-muted"
               )}
             >
               <span className={cn(
-                "block h-3 w-3 rounded-full bg-white shadow transition-transform mx-0.5",
-                vault.notify_locked_tiers ? "translate-x-3" : "translate-x-0"
+                "block h-[1.125rem] w-[1.125rem] rounded-full transition-transform",
+                vault.notify_locked_tiers ? "translate-x-5 bg-primary-foreground" : "bg-text-muted"
               )} />
             </button>
-            <div>
-              <p className="text-xs font-medium text-text-primary leading-tight">
-                {t("mode.notifyTitle")}
-              </p>
-              <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
-                {t("mode.notifyHelp")}
-              </p>
+            <div className="max-w-prose text-sm">
+              <p className="font-semibold text-text-primary">{t("mode.notifyTitle")}</p>
+              <p className="text-text-secondary">{t("mode.notifyHelp")}</p>
             </div>
           </div>
         </>
@@ -1490,36 +1389,25 @@ function AssignBeneficiaryForm({
   };
 
   return (
-    <Card className="mb-3">
-      <CardContent className="pt-5">
-        <h3 className="text-sm font-medium text-text-primary mb-1">{t("assign.title")}</h3>
-        <p className="text-xs text-text-muted mb-4">
-          {t("assign.description")}
-        </p>
-        <div className="space-y-3">
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-medium text-text-secondary">{t("assign.beneficiary")}</label>
-            <select
-              className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-              value={selectedId}
-              onChange={(e) => setSelectedId(e.target.value)}
-              required
-            >
-              <option value="">{t("assign.select")}</option>
-              {available.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} ({b.email})
-                </option>
-              ))}
-            </select>
-            {available.length === 0 && beneficiaries && (
-              <p className="text-xs text-text-muted mt-1">
-                {beneficiaries.length === 0
-                  ? t("assign.noneYet")
-                  : t("assign.allAssigned")}
-              </p>
-            )}
-          </div>
+    <Card className="mb-4">
+      <CardContent>
+        <h3 className="text-lg font-bold text-text-primary">{t("assign.title")}</h3>
+        <p className="mt-1 max-w-prose text-sm text-text-secondary">{t("assign.description")}</p>
+        <div className="mt-5 space-y-5">
+          <Select
+            label={t("assign.beneficiary")}
+            hint={available.length === 0 && beneficiaries && (beneficiaries.length === 0 ? t("assign.noneYet") : t("assign.allAssigned"))}
+            value={selectedId}
+            onChange={(e) => setSelectedId(e.target.value)}
+            required
+          >
+            <option value="">{t("assign.select")}</option>
+            {available.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name} ({b.email})
+              </option>
+            ))}
+          </Select>
           <AccessKeyForm
             submitLabel={t("access.grant")}
             about={[selected?.name ?? "", selected?.email ?? "", vaultName]}
@@ -1547,12 +1435,6 @@ type VaultBeneficiaryInfo = {
   beneficiary_photo_data: string | null;
   tier: "primary" | "secondary" | "tertiary" | null;
   tier_unlocked_at: string | null;
-};
-
-const TIER_COLORS: Record<string, string> = {
-  primary: "bg-amber-500 text-white border-amber-500",
-  secondary: "bg-sky-500 text-white border-sky-500",
-  tertiary: "bg-violet-500 text-white border-violet-500",
 };
 
 function VaultBeneficiaryRow({
@@ -1615,72 +1497,53 @@ function VaultBeneficiaryRow({
   };
 
   return (
-    <div className="rounded-lg border border-border bg-surface overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="h-8 w-8 rounded-full bg-primary-50 flex items-center justify-center flex-shrink-0 overflow-hidden">
-            {vb.beneficiary_photo_data ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={vb.beneficiary_photo_data} alt={vb.beneficiary_name} className="h-full w-full object-cover" />
-            ) : (
-              <span className="text-xs font-semibold text-primary">
-                {vb.beneficiary_name.charAt(0).toUpperCase()}
-              </span>
-            )}
-          </div>
+    <li className="space-y-3 px-4 py-4 sm:px-5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-1 basis-64 items-center gap-4">
+          <Avatar name={vb.beneficiary_name} photo={vb.beneficiary_photo_data} className="h-11 w-11" />
           <div className="min-w-0">
-            <p className="text-sm font-medium text-text-primary">{vb.beneficiary_name}</p>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <Mail className="h-3 w-3 text-text-muted flex-shrink-0" />
-              <span className="text-xs text-text-muted truncate">{vb.beneficiary_email}</span>
-            </div>
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold text-text-primary">
+              <span className="[overflow-wrap:anywhere]">{vb.beneficiary_name}</span>
+              <Badge tone={vb.email_confirmed ? "success" : "warning"}>
+                {vb.email_confirmed ? t("row.confirmed") : t("row.invited")}
+              </Badge>
+            </p>
+            <p className="text-sm text-text-muted [overflow-wrap:anywhere]">{vb.beneficiary_email}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 flex-shrink-0 ml-3">
-          <span className={cn(
-            "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium",
-            vb.email_confirmed ? "bg-success-50 text-success-700" : "bg-surface-muted text-text-muted"
-          )}>
-            {vb.email_confirmed ? <CheckCircle2 className="h-3 w-3" /> : <MailCheck className="h-3 w-3" />}
-            {vb.email_confirmed ? t("row.confirmed") : t("row.invited")}
-          </span>
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-8 w-8 text-text-muted hover:text-text-primary"
-            title={t("row.changeKey")}
-            onClick={() => { setRekey((v) => !v); setHintDraft(null); }}
-          >
-            <Key className="h-3.5 w-3.5" />
+        <div className="ml-auto flex flex-shrink-0 items-center gap-1">
+          <Button variant="ghost" className="px-3" aria-expanded={rekey} onClick={() => { setRekey((v) => !v); setHintDraft(null); }}>
+            <Key className="h-4 w-4" aria-hidden /> {t("row.changeKey")}
           </Button>
           <Button
             size="icon"
             variant="ghost"
-            className="h-8 w-8 text-text-muted hover:text-destructive hover:bg-destructive-50"
+            className="hover:bg-destructive-50 hover:text-destructive"
             title={t("row.revoke")}
-            loading={removeMutation.isPending}
+            aria-label={`${t("row.revoke")}: ${vb.beneficiary_name}`}
+            disabled={removeMutation.isPending}
             onClick={() => {
               if (confirm(t("row.confirmRevoke", { name: vb.beneficiary_name }))) {
                 removeMutation.mutate();
               }
             }}
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 className="h-4 w-4" aria-hidden />
           </Button>
         </div>
       </div>
       {!rekey && (
-        <div className="border-t border-border px-4 py-2.5 bg-surface-muted/30">
+        <div>
           {hintDraft === null ? (
-            <div className="flex items-center gap-2">
-              <p className="text-xs text-text-muted truncate">{vb.hint ? t("row.hint", { hint: vb.hint }) : t("row.noHint")}</p>
-              <button className="text-xs text-primary hover:underline flex-shrink-0" onClick={() => setHintDraft(vb.hint)}>
+            <p className="text-sm text-text-secondary [overflow-wrap:anywhere]">
+              {vb.hint ? t("row.hint", { hint: vb.hint }) : t("row.noHint")}{" "}
+              <button type="button" className="whitespace-nowrap py-1 font-semibold text-primary hover:underline" onClick={() => setHintDraft(vb.hint)}>
                 {vb.hint ? t("row.editHint") : t("row.addHint")}
               </button>
-            </div>
+            </p>
           ) : (
             <form
-              className="space-y-2"
+              className="space-y-4"
               onSubmit={(e) => { e.preventDefault(); hintMutation.mutate(hintDraft); }}
             >
               <Input
@@ -1692,17 +1555,17 @@ function VaultBeneficiaryRow({
                 hint={t("row.hintHelp")}
                 autoFocus
               />
-              <div className="flex gap-2 justify-end">
-                <Button type="button" size="sm" variant="ghost" onClick={() => setHintDraft(null)}>{tc("cancel")}</Button>
-                <Button type="submit" size="sm" loading={hintMutation.isPending}>{t("row.saveHint")}</Button>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={() => setHintDraft(null)}>{tc("cancel")}</Button>
+                <Button type="submit" loading={hintMutation.isPending}>{t("row.saveHint")}</Button>
               </div>
             </form>
           )}
         </div>
       )}
       {rekey && cek && (
-        <div className="border-t border-border px-4 py-3 bg-surface-muted/50">
-          <p className="text-xs text-text-muted mb-3">{t("row.oldKey")}</p>
+        <div className="border-t border-border pt-4">
+          <p className="mb-4 text-sm text-text-secondary">{t("row.oldKey")}</p>
           <AccessKeyForm
             submitLabel={t("row.updateKey")}
             initialHint={vb.hint}
@@ -1723,35 +1586,33 @@ function VaultBeneficiaryRow({
         </div>
       )}
       {isCascading && (
-        <div className="border-t border-border px-4 py-2.5 bg-surface-muted/30 flex items-center gap-2 flex-wrap">
-          <span className="text-xs text-text-muted">{t("tier.label")}</span>
+        <div role="group" aria-label={t("tier.label")} className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-text-secondary">{t("tier.label")}</span>
           {(["primary", "secondary", "tertiary"] as const).map((level) => (
             <button
               key={level}
+              type="button"
+              aria-pressed={vb.tier === level}
               disabled={tierLoading}
               onClick={() => handleTierChange(vb.tier === level ? null : level)}
               className={cn(
-                "px-2.5 py-0.5 rounded-full text-xs font-medium border transition-colors disabled:opacity-50",
+                "min-h-9 rounded-full border px-4 text-sm font-semibold transition-colors disabled:opacity-50",
                 vb.tier === level
-                  ? TIER_COLORS[level]
-                  : "border-border text-text-muted hover:bg-surface-muted"
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border text-text-secondary hover:border-primary hover:text-text-primary"
               )}
             >
               {t(`tier.${level}`)}
             </button>
           ))}
           {vb.tier && (
-            <button
-              disabled={tierLoading}
-              onClick={() => handleTierChange(null)}
-              className="text-xs text-text-muted hover:text-text-primary ml-1 transition-colors disabled:opacity-50"
-            >
+            <Button size="sm" variant="ghost" disabled={tierLoading} onClick={() => handleTierChange(null)}>
               {t("tier.clear")}
-            </button>
+            </Button>
           )}
         </div>
       )}
-    </div>
+    </li>
   );
 }
 
@@ -1788,7 +1649,7 @@ function VaultPreviewModal({
 
   const modal = (
     <div data-print-modal className="fixed inset-0 z-[9999] flex flex-col overflow-y-auto bg-background">
-      <RecipientHeader className="sticky top-0 z-10 print:static">
+      <PublicHeader className="sticky top-0 z-10 print:static">
         <span className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1 text-xs font-semibold text-accent-foreground print:hidden">
           <Eye className="h-3.5 w-3.5" aria-hidden /> {t("preview.ownerPreview")}
         </span>
@@ -1801,7 +1662,7 @@ function VaultPreviewModal({
         >
           <X className="h-5 w-5" aria-hidden />
         </Button>
-      </RecipientHeader>
+      </PublicHeader>
 
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10 sm:py-14">
         <DeliveredVault

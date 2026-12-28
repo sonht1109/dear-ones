@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { Select } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { LANGUAGE_NAMES, LANGUAGES, type Language } from "@/i18n/config";
 import { useLanguage } from "@/i18n/use-language";
@@ -61,16 +62,8 @@ export function LanguageSelect({ label, hint, value, onChange }: {
   onChange: (next: Language) => void;
 }) {
   return (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium text-text-primary">{label}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value as Language)}
-        className="h-10 w-full rounded-md border border-border bg-surface px-3 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
-      >
-        {LANGUAGES.map((l) => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}
-      </select>
-      {hint && <span className="text-xs text-text-muted">{hint}</span>}
-    </label>
+    <Select label={label} hint={hint} value={value} onChange={(e) => onChange(e.target.value as Language)}>
+      {LANGUAGES.map((l) => <option key={l} value={l}>{LANGUAGE_NAMES[l]}</option>)}
+    </Select>
   );
 }

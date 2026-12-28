@@ -112,8 +112,6 @@
     "storageBackend": "Nơi lưu trữ",
     "s3Compatible": "Tương thích S3",
     "s3Bucket": "Bucket S3",
-    "s3WithBucket": "Tương thích S3 — {bucket}",
-    "testConnection": "Kiểm tra kết nối lưu trữ",
     "testStorage": "Kiểm tra lưu trữ",
     "host": "Máy chủ",
     "from": "Người gửi",

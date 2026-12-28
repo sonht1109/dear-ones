@@ -1,6 +1,6 @@
 "use client";
 
-import { RecipientFrame, useAppName } from "@/components/recipient-frame";
+import { PublicFrame, useAppName } from "@/components/public-frame";
 import { DeliveredVault } from "@/components/delivered-vault";
 import { useState, useEffect } from "react";
 import { flushSync } from "react-dom";
@@ -139,7 +139,7 @@ export default function PortalPage() {
   };
 
   return (
-    <RecipientFrame label={t("delivery.header")} footer={t("delivery.footer", { appName })}>
+    <PublicFrame label={t("delivery.header")} footer={t("delivery.footer", { appName })}>
       {state === "verifying" && (
         <p role="status" className="text-center text-base text-text-secondary">{t("delivery.verifying")}</p>
       )}
@@ -168,7 +168,7 @@ export default function PortalPage() {
           accessToken={params.token}
         />
       )}
-    </RecipientFrame>
+    </PublicFrame>
   );
 }
 

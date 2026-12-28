@@ -1,35 +1,21 @@
 "use client";
 
 import { DEFAULT_APP_NAME } from "@/lib/brand";
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { useFormat } from "@/i18n/use-format";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  CheckCircle2,
-  Fingerprint,
-  PauseCircle,
-  PlayCircle,
-  AlertTriangle,
-  Shield,
-  Bell,
-  User,
-  Clock,
-  Monitor,
-  Trash2,
-  KeyRound,
-  Copy,
-  Eye,
-  EyeOff,
-  Pencil,
-} from "lucide-react";
+import { Copy, Eye, Pencil, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { startRegistration } from "@simplewebauthn/browser";
 import QRCode from "qrcode";
 import { api, APIError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Input, PasswordInput, PasswordStrengthMeter, NumberInput } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Input, PasswordInput, PasswordStrengthMeter, NumberInput, Select } from "@/components/ui/input";
+import { Notice } from "@/components/ui/notice";
+import { Detail, DetailList, PageHeader, SectionHeading } from "@/components/ui/page";
 import {
   getMEK,
   storeMEK,
@@ -43,8 +29,8 @@ import {
   wrapMEKWithRecoveryKey,
 } from "@/lib/crypto";
 import type { Argon2Params, Passkey } from "@/types";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/components/ui/toaster";
+import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -57,18 +43,35 @@ export default function SettingsPage() {
   const t = useTranslations("settings");
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold text-text-primary">{t("title")}</h1>
-        <p className="text-sm text-text-secondary mt-1">
-          {t("subtitle")}
-        </p>
-      </div>
+    <div className="space-y-12">
+      <PageHeader title={t("title")} subtitle={t("subtitle")} />
 
       <SwitchSection />
       <AccountSection />
       <SecuritySection />
       <SessionsSection />
+    </div>
+  );
+}
+
+/** Each child is one row. A line divides the rows. */
+function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <SectionHeading title={title} />
+      <div className="divide-y divide-border rounded-lg border border-border bg-surface px-4 sm:px-6 [&>*]:py-5">{children}</div>
+    </section>
+  );
+}
+
+function SettingRow({ title, help, longHelp, children }: { title: ReactNode; help?: ReactNode; longHelp?: boolean; children?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <div className={cn("min-w-0 flex-1", longHelp ? "basis-64" : "basis-40")}>
+        <h3 className="text-base font-semibold text-text-primary">{title}</h3>
+        {help && <div className="mt-0.5 max-w-prose text-sm text-text-secondary [overflow-wrap:anywhere]">{help}</div>}
+      </div>
+      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </div>
   );
 }
@@ -162,251 +165,129 @@ function SwitchSection() {
   });
 
   if (isLoading || !sw) {
-    return <div className="h-40 rounded-xl skeleton" />;
+    return <div className="skeleton h-64 rounded-lg" />;
   }
 
-  const statusConfig = {
-    active: {
-      icon: <CheckCircle2 className="h-5 w-5 text-success-600" />,
-      label: t("switch.status.active"),
-      color: "text-success-600",
-      bg: "bg-success-50",
-    },
-    paused: {
-      icon: <PauseCircle className="h-5 w-5 text-text-muted" />,
-      label: t("switch.status.paused"),
-      color: "text-text-muted",
-      bg: "bg-surface-muted",
-    },
-    triggered: {
-      icon: <AlertTriangle className="h-5 w-5 text-destructive" />,
-      label: t("switch.status.triggered"),
-      color: "text-destructive",
-      bg: "bg-destructive-50",
-    },
-    inactive: {
-      icon: <Clock className="h-5 w-5 text-text-muted" />,
-      label: t("switch.status.inactive"),
-      color: "text-text-muted",
-      bg: "bg-surface-muted",
-    },
-    delivered: {
-      icon: <CheckCircle2 className="h-5 w-5 text-text-muted" />,
-      label: t("switch.status.delivered"),
-      color: "text-text-muted",
-      bg: "bg-surface-muted",
-    },
-  };
-
-  const sc = statusConfig[sw.status as keyof typeof statusConfig] ?? statusConfig.inactive;
+  const statuses = {
+    active: { label: t("switch.status.active"), tone: "success" },
+    paused: { label: t("switch.status.paused"), tone: "warning" },
+    triggered: { label: t("switch.status.triggered"), tone: "danger" },
+    inactive: { label: t("switch.status.inactive"), tone: "neutral" },
+    delivered: { label: t("switch.status.delivered"), tone: "neutral" },
+  } as const;
+  const status = statuses[sw.status as keyof typeof statuses] ?? statuses.inactive;
+  const abortWindowOpen = sw.status === "triggered" && !!sw.abort_deadline && new Date(sw.abort_deadline) > new Date();
+  const canRevoke = sw.status === "delivered" || (sw.status === "triggered" && !abortWindowOpen);
 
   return (
-    <section>
-      <h2 className="text-base font-semibold text-text-primary mb-3 flex items-center gap-2">
-        <Bell className="h-4 w-4" />
-        {t("switch.title")}
-      </h2>
-
-      <Card>
-        <CardContent className="pt-5 space-y-5">
-          {/* Status row */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              {sc.icon}
-              <span className={`text-sm font-medium ${sc.color}`}>{sc.label}</span>
-            </div>
-
+    <SettingsGroup title={t("switch.title")}>
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Badge tone={status.tone} className="px-3 py-1 text-sm">{status.label}</Badge>
+          <div className="flex flex-wrap gap-2">
             {sw.status === "active" && (
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setShowPauseForm(true)}
-                  className="gap-1.5"
-                >
-                  <PauseCircle className="h-3.5 w-3.5" /> {t("switch.pause")}
-                </Button>
-                <Button
-                  size="sm"
-                  loading={checkInMutation.isPending}
-                  onClick={() => checkInMutation.mutate()}
-                  className="gap-1.5"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" /> {t("switch.checkIn")}
-                </Button>
-              </div>
+              <>
+                {!showPauseForm && (
+                  <Button variant="outline" onClick={() => setShowPauseForm(true)}>{t("switch.pause")}</Button>
+                )}
+                <Button loading={checkInMutation.isPending} onClick={() => checkInMutation.mutate()}>{t("switch.checkIn")}</Button>
+              </>
             )}
-
-            {sw.status === "triggered" && (() => {
-              const abortWindowOpen = sw.abort_deadline ? new Date(sw.abort_deadline) > new Date() : false;
-              return abortWindowOpen ? (
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  loading={abortMutation.isPending}
-                  onClick={() => {
-                    if (window.confirm(t("switch.abortConfirm"))) {
-                      abortMutation.mutate();
-                    }
-                  }}
-                  className="gap-1.5"
-                >
-                  <PlayCircle className="h-3.5 w-3.5" /> {t("switch.stopDelivery")}
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  loading={revokeDeliveriesMutation.isPending}
-                  onClick={() => {
-                    if (window.confirm(t("switch.revokeConfirm"))) {
-                      revokeDeliveriesMutation.mutate();
-                    }
-                  }}
-                  className="gap-1.5 border-destructive/40 text-destructive hover:bg-destructive-50"
-                >
-                  {t("switch.revokeReset")}
-                </Button>
-              );
-            })()}
-
-            {sw.status === "delivered" && (
+            {abortWindowOpen && (
               <Button
-                size="sm"
-                variant="outline"
+                variant="destructive"
+                loading={abortMutation.isPending}
+                onClick={() => {
+                  if (window.confirm(t("switch.abortConfirm"))) abortMutation.mutate();
+                }}
+              >
+                {t("switch.stopDelivery")}
+              </Button>
+            )}
+            {canRevoke && (
+              <Button
+                variant="destructive"
                 loading={revokeDeliveriesMutation.isPending}
                 onClick={() => {
-                  if (window.confirm(t("switch.revokeConfirm"))) {
-                    revokeDeliveriesMutation.mutate();
-                  }
+                  if (window.confirm(t("switch.revokeConfirm"))) revokeDeliveriesMutation.mutate();
                 }}
-                className="gap-1.5 border-destructive/40 text-destructive hover:bg-destructive-50"
               >
                 {t("switch.revokeReset")}
               </Button>
             )}
-
             {sw.status === "paused" && (
-              <Button
-                size="sm"
-                variant="outline"
-                loading={resumeMutation.isPending}
-                onClick={() => resumeMutation.mutate()}
-                className="gap-1.5"
-              >
-                <PlayCircle className="h-3.5 w-3.5" /> {t("switch.resume")}
-              </Button>
+              <Button loading={resumeMutation.isPending} onClick={() => resumeMutation.mutate()}>{t("switch.resume")}</Button>
             )}
-
             {sw.status === "inactive" && (
-              <Button
-                size="sm"
-                loading={activateMutation.isPending}
-                onClick={() => activateMutation.mutate()}
-                className="gap-1.5"
-              >
-                <PlayCircle className="h-3.5 w-3.5" /> {t("switch.activate")}
-              </Button>
+              <Button loading={activateMutation.isPending} onClick={() => activateMutation.mutate()}>{t("switch.activate")}</Button>
             )}
           </div>
+        </div>
 
-          {/* Timeline info */}
-          {sw.status === "active" && sw.next_checkin_deadline && (
-            <div className="space-y-2">
-              <div className="flex flex-wrap gap-x-8 gap-y-1">
-                <InfoRow label={t("switch.nextDue")} value={formatDeadlineCountdown(sw.next_checkin_deadline)} />
-                <InfoRow label={t("switch.lastCheckIn")} value={sw.last_checkin_at ? formatRelative(sw.last_checkin_at) : tc("time.never")} />
-              </div>
-              {loginCountsAsCheckin && (
-                <p className="text-xs text-text-muted">
-                  {t("switch.loginTip")}
-                </p>
-              )}
-            </div>
-          )}
-
-          {sw.status === "triggered" && sw.abort_deadline && (
-            <div className="p-3 rounded-lg bg-destructive-50 border border-destructive/20">
-              <p className="text-sm text-destructive-700">
-                {t.rich("switch.abortNotice", {
-                  b: (c) => <strong>{c}</strong>,
-                  date: formatDateTime(sw.abort_deadline),
-                })}
-              </p>
-            </div>
-          )}
-
-          {sw.status === "paused" && sw.paused_until && (
-            <InfoRow label={t("switch.resumes")} value={formatDate(sw.paused_until)} />
-          )}
-
-          {/* Pause form */}
-          {showPauseForm && (
-            <PauseForm
-              onDone={() => {
-                setShowPauseForm(false);
-                queryClient.invalidateQueries({ queryKey: ["switch"] });
-              }}
-              onCancel={() => setShowPauseForm(false)}
-            />
-          )}
-
-          <div className="border-t border-border pt-4">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-medium text-text-primary">{t("switch.timingTitle")}</h3>
-              <Button
-                size="sm"
-                variant={showUpdateForm ? "ghost" : "outline"}
-                onClick={() => setShowUpdateForm((v) => !v)}
-              >
-                {showUpdateForm ? tc("cancel") : tc("edit")}
-              </Button>
-            </div>
-
-            {showUpdateForm ? (
-              <SwitchUpdateForm
-                sw={sw}
-                onDone={() => {
-                  setShowUpdateForm(false);
-                  queryClient.invalidateQueries({ queryKey: ["switch"] });
-                }}
-              />
-            ) : (
-              <SwitchTimingDisplay sw={sw} />
-            )}
+        {sw.status === "active" && sw.next_checkin_deadline && (
+          <div className="space-y-3">
+            <DetailList>
+              <Detail label={t("switch.nextDue")}>{formatDeadlineCountdown(sw.next_checkin_deadline)}</Detail>
+              <Detail label={t("switch.lastCheckIn")}>{sw.last_checkin_at ? formatRelative(sw.last_checkin_at) : tc("time.never")}</Detail>
+            </DetailList>
+            {loginCountsAsCheckin && <p className="max-w-prose text-sm text-text-muted">{t("switch.loginTip")}</p>}
           </div>
+        )}
 
-          {(sw.status === "active" || sw.status === "paused" || sw.status === "inactive") && (
-            <div className="border-t border-border pt-4 space-y-3">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-sm font-medium text-text-primary">{t("switch.testTitle")}</p>
-                  <p className="text-xs text-text-muted mt-0.5">
-                    {t("switch.testHelp")}
-                  </p>
-                  <p className="text-xs text-text-muted mt-1">
-                    {t("switch.testScope")}
-                  </p>
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="flex-shrink-0"
-                  loading={testMutation.isPending}
-                  onClick={() => {
-                    if (window.confirm(t("switch.testConfirm"))) {
-                      testMutation.mutate();
-                    }
-                  }}
-                >
-                  {t("switch.runTest")}
-                </Button>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </section>
+        {sw.status === "triggered" && sw.abort_deadline && (
+          <Notice tone="danger">
+            <p>{t.rich("switch.abortNotice", { b: (c) => <strong>{c}</strong>, date: formatDateTime(sw.abort_deadline) })}</p>
+          </Notice>
+        )}
+
+        {sw.status === "paused" && sw.paused_until && (
+          <DetailList><Detail label={t("switch.resumes")}>{formatDate(sw.paused_until)}</Detail></DetailList>
+        )}
+
+        {showPauseForm && (
+          <PauseForm
+            onDone={() => {
+              setShowPauseForm(false);
+              queryClient.invalidateQueries({ queryKey: ["switch"] });
+            }}
+            onCancel={() => setShowPauseForm(false)}
+          />
+        )}
+      </div>
+
+      <div className="space-y-4">
+        <SettingRow title={t("switch.timingTitle")}>
+          <Button variant={showUpdateForm ? "ghost" : "outline"} onClick={() => setShowUpdateForm((v) => !v)}>
+            {showUpdateForm ? tc("cancel") : tc("edit")}
+          </Button>
+        </SettingRow>
+        {showUpdateForm ? (
+          <SwitchUpdateForm
+            sw={sw}
+            onDone={() => {
+              setShowUpdateForm(false);
+              queryClient.invalidateQueries({ queryKey: ["switch"] });
+            }}
+          />
+        ) : (
+          <SwitchTimingDisplay sw={sw} />
+        )}
+      </div>
+
+      {(sw.status === "active" || sw.status === "paused" || sw.status === "inactive") && (
+        <SettingRow longHelp title={t("switch.testTitle")} help={<>{t("switch.testHelp")} {t("switch.testScope")}</>}>
+          <Button
+            variant="outline"
+            loading={testMutation.isPending}
+            onClick={() => {
+              if (window.confirm(t("switch.testConfirm"))) testMutation.mutate();
+            }}
+          >
+            {t("switch.runTest")}
+          </Button>
+        </SettingRow>
+      )}
+    </SettingsGroup>
   );
 }
 
@@ -425,11 +306,9 @@ function SwitchTimingDisplay({ sw }: { sw: SwitchSettings }) {
   ];
 
   return (
-    <div className="space-y-2">
-      {rows.map((r) => (
-        <InfoRow key={r.label} label={r.label} value={r.value} />
-      ))}
-    </div>
+    <DetailList>
+      {rows.map((r) => <Detail key={r.label} label={r.label}>{r.value}</Detail>)}
+    </DetailList>
   );
 }
 
@@ -495,8 +374,8 @@ function SwitchUpdateForm({ sw, onDone }: { sw: SwitchSettings; onDone: () => vo
   const hourOptions = Array.from({ length: 24 }, (_, i) => ({ value: String(i), label: formatHour(i) }));
 
   return (
-    <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-3">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-5">
+      <div className="grid gap-5 sm:grid-cols-2">
         <NumberInput
           label={t("form.interval")}
           hint="1–365"
@@ -504,20 +383,17 @@ function SwitchUpdateForm({ sw, onDone }: { sw: SwitchSettings; onDone: () => vo
           error={errors.check_in_interval_days?.message}
           {...register("check_in_interval_days")}
         />
-        <div className="space-y-1">
-          <label className="text-xs font-medium text-text-secondary">{t("timing.preferredTime")}</label>
-          <select
-            value={preferredHour}
-            onChange={(e) => setPreferredHour(e.target.value)}
-            className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
-          >
-            <option value="">{t("form.anyTime")}</option>
-            {hourOptions.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
-          </select>
-          <p className="text-xs text-text-muted">{t("form.hourHelp")}</p>
-        </div>
+        <Select
+          label={t("timing.preferredTime")}
+          hint={t("form.hourHelp")}
+          value={preferredHour}
+          onChange={(e) => setPreferredHour(e.target.value)}
+        >
+          <option value="">{t("form.anyTime")}</option>
+          {hourOptions.map((o) => (
+            <option key={o.value} value={o.value}>{o.label}</option>
+          ))}
+        </Select>
         <NumberInput
           label={t("form.firstReminder")}
           hint="1–30"
@@ -547,11 +423,7 @@ function SwitchUpdateForm({ sw, onDone }: { sw: SwitchSettings; onDone: () => vo
           {...register("abort_window_hours")}
         />
       </div>
-      <div className="flex justify-end">
-        <Button type="submit" size="sm" loading={mutation.isPending}>
-          {t("form.save")}
-        </Button>
-      </div>
+      <Button type="submit" loading={mutation.isPending}>{t("form.save")}</Button>
     </form>
   );
 }
@@ -578,28 +450,25 @@ function PauseForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => v
   });
 
   return (
-    <div className="p-3 rounded-lg border border-border bg-surface-muted space-y-3">
-      <p className="text-sm text-text-primary font-medium">{t("pause.title")}</p>
-      <p className="text-xs text-text-secondary">
-        {t("pause.help")}
-      </p>
-      <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-3">
-        <Input
-          label={t("pause.resumeDate")}
-          type="datetime-local"
-          hint={t("pause.resumeHint")}
-          {...register("resume_at")}
-        />
-        <div className="flex gap-2">
-          <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
-            {tc("cancel")}
-          </Button>
-          <Button type="submit" size="sm" variant="warning" loading={mutation.isPending}>
-            {t("pause.title")}
-          </Button>
-        </div>
-      </form>
-    </div>
+    <form
+      onSubmit={handleSubmit((d) => mutation.mutate(d))}
+      className="max-w-xl space-y-5 border-t border-border pt-5"
+    >
+      <div>
+        <h3 className="text-base font-semibold text-text-primary">{t("pause.title")}</h3>
+        <p className="mt-0.5 text-sm text-text-secondary">{t("pause.help")}</p>
+      </div>
+      <Input
+        label={t("pause.resumeDate")}
+        type="datetime-local"
+        hint={t("pause.resumeHint")}
+        {...register("resume_at")}
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="warning" loading={mutation.isPending}>{t("pause.title")}</Button>
+        <Button type="button" variant="ghost" onClick={onCancel}>{tc("cancel")}</Button>
+      </div>
+    </form>
   );
 }
 
@@ -632,69 +501,36 @@ function AccountSection() {
   });
 
   return (
-    <section>
-      <h2 className="text-base font-semibold text-text-primary mb-3 flex items-center gap-2">
-        <User className="h-4 w-4" />
-        {t("account.title")}
-      </h2>
-      <Card>
-        <CardContent className="pt-5 space-y-4">
-          {/* Name row */}
-          {editingName ? (
-            <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-3">
-              <Input label={t("account.yourName")} error={errors.display_name?.message} {...register("display_name")} />
-              <div className="flex gap-2 justify-end">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setEditingName(false)}>
-                  {tc("cancel")}
-                </Button>
-                <Button type="submit" size="sm" loading={mutation.isPending}>
-                  {tc("save")}
-                </Button>
-              </div>
-            </form>
-          ) : (
-            <div className="flex items-center justify-between gap-4">
-              <div className="min-w-0 flex-1">
-                <p className="text-xs text-text-muted">{tc("name")}</p>
-                <p className="text-sm text-text-primary mt-0.5">{user?.display_name ?? "—"}</p>
-              </div>
-              <Button size="sm" variant="outline" className="flex-shrink-0" onClick={() => { setEditingEmail(false); setEditingName(true); }}>
-                {tc("edit")}
-              </Button>
-            </div>
-          )}
-
-          {/* Language row */}
-          <div className="border-t border-border pt-4">
-            <div className="flex items-center justify-between gap-4">
-              <div className="min-w-0 flex-1">
-                <p className="text-xs text-text-muted">{tc("language")}</p>
-                <p className="text-sm text-text-primary mt-0.5">{t("account.languageHelp")}</p>
-              </div>
-              <LanguageSwitcher className="flex-shrink-0" />
-            </div>
+    <SettingsGroup title={t("account.title")}>
+      {editingName ? (
+        <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-5">
+          <div className="max-w-xl">
+            <Input label={t("account.yourName")} error={errors.display_name?.message} {...register("display_name")} />
           </div>
-
-          {/* Email row */}
-          <div className="border-t border-border pt-4">
-            <ChangeEmailForm
-              expanded={editingEmail}
-              onExpand={() => { setEditingName(false); setEditingEmail(true); }}
-              onCollapse={() => setEditingEmail(false)}
-            />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" loading={mutation.isPending}>{tc("save")}</Button>
+            <Button type="button" variant="ghost" onClick={() => setEditingName(false)}>{tc("cancel")}</Button>
           </div>
+        </form>
+      ) : (
+        <SettingRow title={tc("name")} help={user?.display_name ?? "—"}>
+          <Button variant="outline" onClick={() => { setEditingEmail(false); setEditingName(true); }}>{tc("edit")}</Button>
+        </SettingRow>
+      )}
 
-          {/* Export row */}
-          <div className="border-t border-border pt-4">
-            <ExportAccountRow />
-          </div>
+      <ChangeEmailForm
+        expanded={editingEmail}
+        onExpand={() => { setEditingName(false); setEditingEmail(true); }}
+        onCollapse={() => setEditingEmail(false)}
+      />
 
-          <div className="border-t border-border pt-4">
-            <DeleteAccountRow />
-          </div>
-        </CardContent>
-      </Card>
-    </section>
+      <SettingRow title={tc("language")} help={t("account.languageHelp")}>
+        <LanguageSwitcher className="text-sm" />
+      </SettingRow>
+
+      <ExportAccountRow />
+      <DeleteAccountRow />
+    </SettingsGroup>
   );
 }
 
@@ -722,15 +558,9 @@ function ExportAccountRow() {
   };
 
   return (
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium text-text-primary">{t("account.exportTitle")}</p>
-        <p className="text-xs text-text-muted mt-0.5">{t("account.exportHelp")}</p>
-      </div>
-      <Button size="sm" variant="outline" loading={loading} onClick={handleExport}>
-        {tc("files.download")}
-      </Button>
-    </div>
+    <SettingRow title={t("account.exportTitle")} help={t("account.exportHelp")}>
+      <Button variant="outline" loading={loading} onClick={handleExport}>{tc("files.download")}</Button>
+    </SettingRow>
   );
 }
 
@@ -758,27 +588,20 @@ function DeleteAccountRow() {
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className="text-sm font-medium text-text-primary">{t("account.deleteTitle")}</p>
-          <p className="text-xs text-text-muted mt-0.5">{t("account.deleteHelp")}</p>
-        </div>
+      <SettingRow title={t("account.deleteTitle")} help={t("account.deleteHelp")}>
         <Button
-          size="sm"
-          variant={open ? "ghost" : "outline"}
+          variant={open ? "ghost" : "destructive"}
           onClick={() => { setOpen((v) => !v); setPassword(""); setCode(""); }}
         >
           {open ? tc("cancel") : tc("delete")}
         </Button>
-      </div>
+      </SettingRow>
       {open && (
         <form
-          className="mt-4 space-y-3"
+          className="mt-5 max-w-xl space-y-5"
           onSubmit={(e) => { e.preventDefault(); mutation.mutate(); }}
         >
-          <p className="text-sm text-destructive">
-            {t("account.deleteWarning")}
-          </p>
+          <Notice tone="danger">{t("account.deleteWarning")}</Notice>
           <PasswordInput
             label={t("currentPassword")}
             autoComplete="current-password"
@@ -793,17 +616,14 @@ function DeleteAccountRow() {
               onChange={(e) => setCode(e.target.value)}
             />
           )}
-          <div className="flex justify-end">
-            <Button
-              type="submit"
-              size="sm"
-              variant="destructive"
-              loading={mutation.isPending}
-              disabled={!password || (user?.mfa_enabled && !code.trim())}
-            >
-              {t("account.deleteButton")}
-            </Button>
-          </div>
+          <Button
+            type="submit"
+            variant="destructive"
+            loading={mutation.isPending}
+            disabled={!password || (user?.mfa_enabled && !code.trim())}
+          >
+            {t("account.deleteButton")}
+          </Button>
         </form>
       )}
     </div>
@@ -815,33 +635,16 @@ function SecuritySection() {
   const t = useTranslations("settings");
 
   return (
-    <section>
-      <h2 className="text-base font-semibold text-text-primary mb-3 flex items-center gap-2">
-        <Shield className="h-4 w-4" />
-        {t("security")}
-      </h2>
-      <Card>
-        <CardContent className="pt-5 space-y-3">
-          <InactivityTimeoutSetting />
-          <div className="border-t border-border pt-3">
-            <ChangePasswordForm />
-          </div>
-          <div className="border-t border-border pt-3">
-            <MFASection />
-          </div>
-          <div className="border-t border-border pt-3">
-            <PasskeysSection />
-          </div>
-          <div className="border-t border-border pt-3">
-            <RecoveryKeySection />
-          </div>
-        </CardContent>
-      </Card>
-    </section>
+    <SettingsGroup title={t("security")}>
+      <InactivityTimeoutSetting />
+      <ChangePasswordForm />
+      <MFASection />
+      <PasskeysSection />
+      <RecoveryKeySection />
+    </SettingsGroup>
   );
 }
 
-// ---- Shared helpers ----
 // ---- MFA Section ----
 
 type MFAStep = "idle" | "setup" | "verify" | "backup-codes";
@@ -922,23 +725,13 @@ function MFASection() {
   }
 
   return (
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="text-sm font-medium text-text-primary">{t("mfa.title")}</p>
-        <p className="text-xs text-text-muted">
-          {isMFAEnabled ? t("mfa.enabledHelp") : t("mfa.disabledHelp")}
-        </p>
-      </div>
+    <SettingRow title={t("mfa.title")} help={isMFAEnabled ? t("mfa.enabledHelp") : t("mfa.disabledHelp")}>
       {isMFAEnabled ? (
-        <Button size="sm" variant="outline" className="text-destructive hover:bg-destructive-50 hover:border-destructive/30" onClick={() => setStep("verify")}>
-          {t("mfa.disable")}
-        </Button>
+        <Button variant="outline" onClick={() => setStep("verify")}>{t("mfa.disable")}</Button>
       ) : (
-        <Button size="sm" variant="outline" loading={setupMutation.isPending} onClick={() => setupMutation.mutate()}>
-          {t("setUp")}
-        </Button>
+        <Button variant="outline" loading={setupMutation.isPending} onClick={() => setupMutation.mutate()}>{t("setUp")}</Button>
       )}
-    </div>
+    </SettingRow>
   );
 }
 
@@ -957,40 +750,30 @@ function MFASetupStep({
   const [code, setCode] = useState("");
 
   return (
-    <div className="space-y-4">
-      <div>
-        <p className="text-sm font-medium text-text-primary">{t("mfa.setupTitle")}</p>
-        <p className="text-xs text-text-muted mt-0.5">{t("mfa.scan")}</p>
+    <div className="space-y-5">
+      <SettingRow title={t("mfa.setupTitle")} help={t("mfa.scan")} />
+      {qrDataUrl && <img src={qrDataUrl} alt={t("mfa.qrAlt")} className="h-48 w-48 rounded-lg border border-border" />}
+      <div className="text-sm">
+        <p className="text-text-secondary">{t("mfa.manual")}</p>
+        <code className="mt-1 block break-all font-mono text-base tracking-wider text-text-primary">{secret}</code>
       </div>
-      <div className="flex flex-col items-center gap-3">
-        {qrDataUrl && (
-          <img src={qrDataUrl} alt={t("mfa.qrAlt")} className="rounded-lg border border-border w-[180px] h-[180px]" />
-        )}
-        <div className="text-center">
-          <p className="text-xs text-text-muted mb-1">{t("mfa.manual")}</p>
-          <code className="text-xs bg-surface-muted px-3 py-1.5 rounded font-mono tracking-widest">{secret}</code>
-        </div>
+      <div className="max-w-xs">
+        <Input
+          label={t("mfa.enterCode")}
+          type="text"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          placeholder="000000"
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+          className="font-mono tracking-widest"
+        />
       </div>
-      <div className="space-y-2">
-        <p className="text-xs text-text-secondary">{t("mfa.enterCode")}</p>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            inputMode="numeric"
-            maxLength={6}
-            placeholder="000000"
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-            className="flex-1 px-3 py-2 text-sm rounded-md border border-border bg-surface focus:outline-none focus:ring-2 focus:ring-primary/50 font-mono tracking-widest text-center"
-          />
-          <Button onClick={() => onVerify(code)} loading={isLoading} disabled={code.length !== 6}>
-            {t("mfa.verify")}
-          </Button>
-        </div>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => onVerify(code)} loading={isLoading} disabled={code.length !== 6}>{t("mfa.verify")}</Button>
+        <Button variant="ghost" onClick={onCancel}>{tc("cancel")}</Button>
       </div>
-      <button onClick={onCancel} className="text-xs text-text-muted hover:text-text-secondary underline underline-offset-2">
-        {tc("cancel")}
-      </button>
     </div>
   );
 }
@@ -999,17 +782,14 @@ function MFABackupCodesStep({ backupCodes, onDone }: { backupCodes: string[]; on
   const t = useTranslations("settings");
 
   return (
-    <div className="space-y-4">
-      <div>
-        <p className="text-sm font-medium text-text-primary">{t("mfa.saveCodes")}</p>
-        <p className="text-xs text-text-muted mt-0.5">{t("mfa.saveCodesHelp")}</p>
-      </div>
-      <div className="grid grid-cols-2 gap-1.5 bg-surface-muted rounded-lg p-3">
+    <div className="space-y-5">
+      <SettingRow title={t("mfa.saveCodes")} help={t("mfa.saveCodesHelp")} />
+      <div className="grid max-w-md grid-cols-2 gap-x-6 gap-y-2 rounded-lg bg-surface-muted px-5 py-4">
         {backupCodes.map((code) => (
-          <code key={code} className="text-xs font-mono text-text-primary text-center py-0.5">{code}</code>
+          <code key={code} className="font-mono text-base text-text-primary">{code}</code>
         ))}
       </div>
-      <Button onClick={onDone} className="w-full">{t("mfa.savedCodes")}</Button>
+      <Button onClick={onDone}>{t("mfa.savedCodes")}</Button>
     </div>
   );
 }
@@ -1020,28 +800,27 @@ function MFADisableStep({ onDisable, isLoading, onCancel }: { onDisable: (code: 
   const [code, setCode] = useState("");
 
   return (
-    <div className="space-y-3">
-      <div>
-        <p className="text-sm font-medium text-text-primary">{t("mfa.disableTitle")}</p>
-        <p className="text-xs text-text-muted mt-0.5">{t("mfa.disableHelp")}</p>
-      </div>
-      <div className="flex gap-2">
-        <input
+    <div className="space-y-5">
+      <SettingRow title={t("mfa.disableTitle")} help={t("mfa.disableHelp")} />
+      <div className="max-w-xs">
+        <Input
+          label={t("account.codeLabel")}
           type="text"
           inputMode="numeric"
+          autoComplete="one-time-code"
           maxLength={10}
           placeholder="000000"
           value={code}
           onChange={(e) => setCode(e.target.value)}
-          className="flex-1 px-3 py-2 text-sm rounded-md border border-border bg-surface focus:outline-none focus:ring-2 focus:ring-primary/50 font-mono tracking-widest text-center"
+          className="font-mono tracking-widest"
         />
+      </div>
+      <div className="flex flex-wrap gap-2">
         <Button variant="destructive" onClick={() => onDisable(code)} loading={isLoading} disabled={code.length < 6}>
           {t("mfa.disable")}
         </Button>
+        <Button variant="ghost" onClick={onCancel}>{tc("cancel")}</Button>
       </div>
-      <button onClick={onCancel} className="text-xs text-text-muted hover:text-text-secondary underline underline-offset-2">
-        {tc("cancel")}
-      </button>
     </div>
   );
 }
@@ -1073,21 +852,13 @@ function InactivityTimeoutSetting() {
   };
 
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div>
-        <p className="text-sm font-medium text-text-primary">{t("timeout.title")}</p>
-        <p className="text-xs text-text-muted mt-0.5">{t("timeout.help")}</p>
-      </div>
-      <select
-        value={value}
-        onChange={(e) => handleChange(e.target.value)}
-        className="rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50 flex-shrink-0"
-      >
+    <SettingRow title={t("timeout.title")} help={t("timeout.help")}>
+      <Select aria-label={t("timeout.title")} value={value} onChange={(e) => handleChange(e.target.value)}>
         {INACTIVITY_OPTIONS.map((o) => (
           <option key={o.value} value={o.value}>{t(o.label)}</option>
         ))}
-      </select>
-    </div>
+      </Select>
+    </SettingRow>
   );
 }
 
@@ -1135,29 +906,21 @@ function ChangeEmailForm({
 
   if (sent) {
     return (
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-xs text-text-muted">{tc("email")}</p>
-          <p className="text-xs text-success-600 mt-0.5">{t("email.sent")}</p>
-        </div>
-        <Button size="sm" variant="ghost" onClick={() => { setSent(false); onCollapse(); }}>{t("email.dismiss")}</Button>
-      </div>
+      <SettingRow title={tc("email")} help={<span role="status" className="text-success-700">{t("email.sent")}</span>}>
+        <Button variant="ghost" onClick={() => { setSent(false); onCollapse(); }}>{t("email.dismiss")}</Button>
+      </SettingRow>
     );
   }
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <p className="text-xs text-text-muted">{tc("email")}</p>
-          <p className="text-sm text-text-primary mt-0.5">{user?.email ?? "—"}</p>
-        </div>
-        <Button size="sm" variant={expanded ? "ghost" : "outline"} className="flex-shrink-0" onClick={() => { reset(); expanded ? onCollapse() : onExpand(); }}>
+      <SettingRow title={tc("email")} help={user?.email ?? "—"}>
+        <Button variant={expanded ? "ghost" : "outline"} onClick={() => { reset(); expanded ? onCollapse() : onExpand(); }}>
           {expanded ? tc("cancel") : t("change")}
         </Button>
-      </div>
+      </SettingRow>
       {expanded && (
-        <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="mt-4 space-y-3">
+        <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="mt-5 max-w-xl space-y-5">
           <Input
             label={t("email.newEmail")}
             type="email"
@@ -1171,12 +934,8 @@ function ChangeEmailForm({
             error={errors.current_password?.message}
             {...register("current_password")}
           />
-          <p className="text-xs text-text-muted">{t("email.help")}</p>
-          <div className="flex justify-end">
-            <Button type="submit" size="sm" loading={mutation.isPending}>
-              {t("email.send")}
-            </Button>
-          </div>
+          <p className="text-sm text-text-muted">{t("email.help")}</p>
+          <Button type="submit" loading={mutation.isPending}>{t("email.send")}</Button>
         </form>
       )}
     </div>
@@ -1238,17 +997,13 @@ function ChangePasswordForm() {
 
   return (
     <div>
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm font-medium text-text-primary">{tc("password")}</p>
-          <p className="text-xs text-text-muted">{t("password.help")}</p>
-        </div>
-        <Button size="sm" variant={showForm ? "ghost" : "outline"} onClick={() => { setShowForm((v) => !v); reset(); }}>
+      <SettingRow title={tc("password")} help={t("password.help")}>
+        <Button variant={showForm ? "ghost" : "outline"} onClick={() => { setShowForm((v) => !v); reset(); }}>
           {showForm ? tc("cancel") : t("change")}
         </Button>
-      </div>
+      </SettingRow>
       {showForm && (
-        <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="mt-4 space-y-3">
+        <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="mt-5 max-w-xl space-y-5">
           <PasswordInput
             label={t("currentPassword")}
             autoComplete="current-password"
@@ -1270,11 +1025,7 @@ function ChangePasswordForm() {
             error={errors.confirm_password?.message}
             {...register("confirm_password")}
           />
-          <div className="flex justify-end">
-            <Button type="submit" size="sm" loading={mutation.isPending}>
-              {t("password.update")}
-            </Button>
-          </div>
+          <Button type="submit" loading={mutation.isPending}>{t("password.update")}</Button>
         </form>
       )}
     </div>
@@ -1353,105 +1104,89 @@ function PasskeysSection() {
   };
 
   if (!user?.mfa_enabled) {
-    return (
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm font-medium text-text-primary flex items-center gap-1.5">
-            <Fingerprint className="h-4 w-4" />
-            {t("passkeys.title")}
-          </p>
-          <p className="text-xs text-text-muted mt-0.5">{t("passkeys.mfaFirst")}</p>
-        </div>
-      </div>
-    );
+    return <SettingRow title={t("passkeys.title")} help={t("passkeys.mfaFirst")} />;
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm font-medium text-text-primary flex items-center gap-1.5">
-            <Fingerprint className="h-4 w-4" />
-            {t("passkeys.title")}
-          </p>
-          <p className="text-xs text-text-muted mt-0.5">{t("passkeys.help")}</p>
-        </div>
-      </div>
+    <div className="space-y-5">
+      <SettingRow title={t("passkeys.title")} help={t("passkeys.help")} />
 
       {isLoading ? (
-        <p className="text-xs text-text-muted">{tc("loading")}</p>
+        <p className="text-sm text-text-muted">{tc("loading")}</p>
       ) : passkeys.length > 0 ? (
-        <ul className="space-y-1.5">
+        <ul className="divide-y divide-border border-y border-border">
           {passkeys.map((pk) => (
-            <li key={pk.id} className="flex items-center gap-2 rounded-lg border border-border bg-surface-muted px-3 py-2">
+            <li key={pk.id} className="flex flex-wrap items-center gap-2 py-3">
               {renamingId === pk.id ? (
                 <>
-                  <input
-                    value={renameValue}
-                    onChange={(e) => setRenameValue(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") renamePasskey(pk.id); if (e.key === "Escape") setRenamingId(null); }}
-                    autoFocus
-                    className="flex-1 text-sm bg-transparent outline-none border-b border-primary text-text-primary"
-                  />
-                  <Button size="sm" variant="outline" className="h-6 text-xs px-2" onClick={() => renamePasskey(pk.id)}>{tc("save")}</Button>
-                  <Button size="sm" variant="ghost" className="h-6 text-xs px-2" onClick={() => setRenamingId(null)}>{tc("cancel")}</Button>
+                  <div className="min-w-0 flex-1 basis-48">
+                    <Input
+                      aria-label={t("passkeys.rename")}
+                      value={renameValue}
+                      onChange={(e) => setRenameValue(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") renamePasskey(pk.id); if (e.key === "Escape") setRenamingId(null); }}
+                      autoFocus
+                    />
+                  </div>
+                  <Button className="h-11" onClick={() => renamePasskey(pk.id)}>{tc("save")}</Button>
+                  <Button variant="ghost" className="h-11" onClick={() => setRenamingId(null)}>{tc("cancel")}</Button>
                 </>
               ) : (
                 <>
-                  <Fingerprint className="h-3.5 w-3.5 text-text-muted flex-shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-text-primary truncate">{pk.name}</p>
-                    <p className="text-xs text-text-muted">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-text-primary [overflow-wrap:anywhere]">{pk.name}</p>
+                    <p className="text-sm text-text-muted">
                       {pk.last_used_at
                         ? t("passkeys.addedAndUsed", { date: formatDate(pk.created_at), time: formatRelative(pk.last_used_at) })
                         : t("passkeys.addedOn", { date: formatDate(pk.created_at) })}
                     </p>
                   </div>
-                  <button
+                  <Button
+                    size="icon"
+                    variant="ghost"
                     onClick={() => { setRenamingId(pk.id); setRenameValue(pk.name); }}
-                    className="text-text-muted hover:text-text-secondary p-1"
                     title={t("passkeys.rename")}
+                    aria-label={`${t("passkeys.rename")}: ${pk.name}`}
                   >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </button>
-                  <button
+                    <Pencil className="h-4 w-4" aria-hidden />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="hover:bg-destructive-50 hover:text-destructive"
                     onClick={() => deletePasskey(pk.id, passkeys.length === 1)}
-                    className="text-text-muted hover:text-destructive p-1"
                     title={tc("delete")}
+                    aria-label={`${tc("delete")}: ${pk.name}`}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                    <Trash2 className="h-4 w-4" aria-hidden />
+                  </Button>
                 </>
               )}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-text-muted">{t("passkeys.empty")}</p>
+        <p className="text-sm text-text-secondary">{t("passkeys.empty")}</p>
       )}
 
-      <div className="flex flex-col sm:flex-row gap-2">
-        <input
-          value={addingName}
-          onChange={(e) => setAddingName(e.target.value)}
-          placeholder={t("passkeys.namePlaceholder")}
-          className="flex-1 px-3 py-1.5 text-sm rounded-md border border-border bg-surface focus:outline-none focus:ring-2 focus:ring-primary/50 text-text-primary"
-          onKeyDown={(e) => { if (e.key === "Enter") addPasskey(); }}
-        />
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder={t("currentPassword")}
-          aria-label={t("currentPassword")}
-          autoComplete="current-password"
-          className="flex-1 px-3 py-1.5 text-sm rounded-md border border-border bg-surface focus:outline-none focus:ring-2 focus:ring-primary/50 text-text-primary"
-          onKeyDown={(e) => { if (e.key === "Enter") addPasskey(); }}
-        />
-        <Button size="sm" variant="outline" loading={adding} onClick={addPasskey}>
-          {t("passkeys.add")}
-        </Button>
-      </div>
+      <form className="max-w-xl space-y-5" onSubmit={(e) => { e.preventDefault(); void addPasskey(); }}>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Input
+            label={t("passkeys.nameLabel")}
+            placeholder={t("passkeys.namePlaceholder")}
+            value={addingName}
+            onChange={(e) => setAddingName(e.target.value)}
+          />
+          <PasswordInput
+            id="passkey-current-password"
+            label={t("currentPassword")}
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
+        <Button type="submit" variant="outline" loading={adding}>{t("passkeys.add")}</Button>
+      </form>
     </div>
   );
 }
@@ -1511,101 +1246,68 @@ function RecoveryKeySection() {
 
   if (step === "done") {
     return (
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm font-medium text-text-primary flex items-center gap-1.5">
-            <CheckCircle2 className="h-3.5 w-3.5 text-success-600" />
-            {t("recovery.saved")}
-          </p>
-          <p className="text-xs text-text-muted mt-0.5">
-            {t("recovery.savedHelp")}
-          </p>
-        </div>
-        <Button size="sm" variant="outline" onClick={() => setStep("idle")}>
-          {t("recovery.rotate")}
-        </Button>
-      </div>
+      <SettingRow title={t("recovery.saved")} help={t("recovery.savedHelp")}>
+        <Button variant="outline" onClick={() => setStep("idle")}>{t("recovery.rotate")}</Button>
+      </SettingRow>
     );
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm font-medium text-text-primary flex items-center gap-1.5">
-            <KeyRound className="h-3.5 w-3.5" />
-            {t("recovery.title")}
-          </p>
-          <p className="text-xs text-text-muted mt-0.5">
-            {t("recovery.help")}
-          </p>
-        </div>
-        {step === "idle" && (
-          <Button size="sm" variant="outline" onClick={handleGenerate}>
-            {t("setUp")}
-          </Button>
-        )}
-      </div>
+    <div className="space-y-5">
+      <SettingRow title={t("recovery.title")} help={t("recovery.help")}>
+        {step === "idle" && <Button variant="outline" onClick={handleGenerate}>{t("setUp")}</Button>}
+      </SettingRow>
 
       {step === "show" && mnemonic && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 space-y-3">
-          <p className="text-xs font-medium text-amber-900">
-            {t("recovery.writeDown")}
-          </p>
-
+        <>
+          <Notice tone="warning">{t("recovery.writeDown")}</Notice>
           <div className="relative">
-            <div className={`grid grid-cols-3 gap-1.5 text-xs font-mono ${!showMnemonic ? "blur-sm select-none" : ""}`}>
+            <div className={cn(
+              "grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-lg bg-surface-muted px-4 py-4 font-mono text-base text-text-primary sm:grid-cols-4",
+              !showMnemonic && "select-none blur-sm"
+            )}>
               {words.map((word, i) => (
-                <span key={i} className="flex gap-1 items-center">
-                  <span className="text-text-muted w-4 text-right shrink-0">{i + 1}.</span>
-                  <span className="text-text-primary">{word}</span>
+                <span key={i} className="flex gap-2">
+                  <span className="w-6 text-right tabular-nums text-text-muted">{i + 1}.</span> {word}
                 </span>
               ))}
             </div>
             {!showMnemonic && (
               <div className="absolute inset-0 flex items-center justify-center">
-                <Button size="sm" variant="outline" onClick={() => setShowMnemonic(true)}>
-                  <Eye className="h-3.5 w-3.5 mr-1" /> {t("recovery.reveal")}
+                <Button variant="outline" onClick={() => setShowMnemonic(true)}>
+                  <Eye className="h-4 w-4" aria-hidden /> {t("recovery.reveal")}
                 </Button>
               </div>
             )}
           </div>
 
-          {showMnemonic && (
-            <button
-              onClick={() => {
-                const formatted = words
-                  .map((w, i) => `${String(i + 1).padStart(2, " ")}. ${w}`)
-                  .join("\n");
-                navigator.clipboard.writeText(`${t("recovery.copyTitle", { appName })}\n\n${formatted}`);
-                toast({ title: t("recovery.copied"), variant: "success" });
-              }}
-              className="flex items-center gap-1 text-xs text-text-muted hover:text-text-primary"
-            >
-              <Copy className="h-3 w-3" /> {t("recovery.copyAll")}
-            </button>
-          )}
-
-          <div className="flex gap-2 pt-1">
-            <Button size="sm" variant="ghost" onClick={() => { setStep("idle"); setMnemonic(""); }}>
-              {tc("cancel")}
-            </Button>
-            <Button size="sm" disabled={!showMnemonic} onClick={() => setStep("confirm")}>
-              {t("recovery.savedWords")}
-            </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={!showMnemonic} onClick={() => setStep("confirm")}>{t("recovery.savedWords")}</Button>
+            {showMnemonic && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  const formatted = words
+                    .map((w, i) => `${String(i + 1).padStart(2, " ")}. ${w}`)
+                    .join("\n");
+                  navigator.clipboard.writeText(`${t("recovery.copyTitle", { appName })}\n\n${formatted}`);
+                  toast({ title: t("recovery.copied"), variant: "success" });
+                }}
+              >
+                <Copy className="h-4 w-4" aria-hidden /> {t("recovery.copyAll")}
+              </Button>
+            )}
+            <Button variant="ghost" onClick={() => { setStep("idle"); setMnemonic(""); }}>{tc("cancel")}</Button>
           </div>
-        </div>
+        </>
       )}
 
       {step === "confirm" && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 space-y-3">
-          <p className="text-xs font-medium text-amber-900">
-            {t("recovery.confirmWord", { number: confirmIndex + 1 })}
-          </p>
-          <input
+        <div className="max-w-xl space-y-5">
+          <Input
+            label={t("recovery.confirmWord", { number: confirmIndex + 1 })}
             type="text"
-            className="w-full rounded-md border border-border bg-surface text-text-primary px-3 py-1.5 text-sm font-mono
-                       focus:outline-none focus:ring-2 focus:ring-ring"
+            className="font-mono"
             placeholder={t("recovery.wordPlaceholder", { number: confirmIndex + 1 })}
             autoComplete="off"
             spellCheck={false}
@@ -1621,13 +1323,9 @@ function RecoveryKeySection() {
               onChange={(e) => setPassword(e.target.value)}
             />
           )}
-          <div className="flex gap-2">
-            <Button size="sm" variant="ghost" onClick={() => setStep("show")}>
-              {tc("back")}
-            </Button>
-            <Button size="sm" loading={isLoading} onClick={handleSave}>
-              {t("recovery.save")}
-            </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button loading={isLoading} onClick={handleSave}>{t("recovery.save")}</Button>
+            <Button variant="ghost" onClick={() => setStep("show")}>{tc("back")}</Button>
           </div>
         </div>
       )}
@@ -1636,6 +1334,15 @@ function RecoveryKeySection() {
 }
 
 // ---- Sessions section ----
+const BROWSERS = [["Edg", "Edge"], ["OPR", "Opera"], ["Firefox", "Firefox"], ["FxiOS", "Firefox"], ["Chrome", "Chrome"], ["CriOS", "Chrome"], ["Safari", "Safari"]];
+const SYSTEMS = [["iPhone", "iPhone"], ["iPad", "iPad"], ["Android", "Android"], ["Windows", "Windows"], ["Mac OS", "Mac"], ["Linux", "Linux"]];
+
+/** Many browsers also name Chrome, Safari and Linux, so the order of the lists is important. */
+function deviceName(info: string) {
+  const find = (names: string[][]) => names.find(([key]) => info.includes(key))?.[1];
+  return [find(BROWSERS), find(SYSTEMS)].filter(Boolean).join(" · ") || info;
+}
+
 function SessionsSection() {
   const t = useTranslations("settings");
   const { formatRelativeDate: formatRelative } = useFormat();
@@ -1671,69 +1378,38 @@ function SessionsSection() {
   const otherSessionCount = sessions ? sessions.length - 1 : 0;
 
   return (
-    <section>
-      <h2 className="text-base font-semibold text-text-primary mb-3 flex items-center gap-2">
-        <Monitor className="h-4 w-4" />
-        {t("sessions.title")}
-      </h2>
-      <Card>
-        <CardContent className="pt-5">
-          {isLoading && <div className="h-20 rounded-lg skeleton" />}
-          {!isLoading && (!sessions || sessions.length === 0) && (
-            <p className="text-sm text-text-muted text-center py-4">{t("sessions.empty")}</p>
-          )}
-          {sessions && sessions.length > 0 && (
-            <ul className="divide-y divide-border">
-              {sessions.map((session) => (
-                <li key={session.id} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-text-primary truncate">
-                      {session.device_info || t("sessions.unknownDevice")}
-                    </p>
-                    <p className="text-xs text-text-muted mt-0.5">
-                      {t("sessions.lastActive", { ip: session.ip_address, time: formatRelative(session.last_used_at) })}
-                    </p>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="flex-shrink-0 text-destructive hover:bg-destructive-50 hover:text-destructive"
-                    loading={revokeMutation.isPending}
-                    onClick={() => revokeMutation.mutate(session.id)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="flex items-center justify-between mt-4">
-            <p className="text-xs text-text-muted">
-              {t("sessions.expiry")}
-            </p>
-            {otherSessionCount > 0 && (
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-destructive hover:bg-destructive-50 hover:text-destructive text-xs"
-                loading={revokeAllMutation.isPending}
-                onClick={() => revokeAllMutation.mutate()}
-              >
-                {t("sessions.revokeAll")}
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-    </section>
-  );
-}
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center gap-4 py-1">
-      <span className="text-xs text-text-muted whitespace-nowrap flex-shrink-0">{label}</span>
-      <span className="text-sm text-text-primary truncate">{value}</span>
-    </div>
+    <SettingsGroup title={t("sessions.title")}>
+      {isLoading && <div><div className="skeleton h-20 rounded-lg" /></div>}
+      {!isLoading && (!sessions || sessions.length === 0) && (
+        <p className="text-sm text-text-secondary">{t("sessions.empty")}</p>
+      )}
+      {sessions?.map((session) => (
+        <SettingRow
+          key={session.id}
+          title={<span title={session.device_info}>{session.device_info ? deviceName(session.device_info) : t("sessions.unknownDevice")}</span>}
+          help={t("sessions.lastActive", { ip: session.ip_address, time: formatRelative(session.last_used_at) })}
+        >
+          <Button
+            size="icon"
+            variant="ghost"
+            className="hover:bg-destructive-50 hover:text-destructive"
+            title={t("sessions.revoke")}
+            aria-label={`${t("sessions.revoke")}: ${session.device_info || t("sessions.unknownDevice")}`}
+            disabled={revokeMutation.isPending}
+            onClick={() => revokeMutation.mutate(session.id)}
+          >
+            <Trash2 className="h-4 w-4" aria-hidden />
+          </Button>
+        </SettingRow>
+      ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="min-w-0 flex-1 basis-60 text-sm text-text-muted">{t("sessions.expiry")}</p>
+        {otherSessionCount > 0 && (
+          <Button variant="destructive" loading={revokeAllMutation.isPending} onClick={() => revokeAllMutation.mutate()}>
+            {t("sessions.revokeAll")}
+          </Button>
+        )}
+      </div>
+    </SettingsGroup>
   );
 }

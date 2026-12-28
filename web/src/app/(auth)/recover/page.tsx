@@ -7,9 +7,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { z } from "zod";
-import { CheckCircle2, KeyRound } from "lucide-react";
+import { PublicTitle } from "@/components/public-frame";
 import { Button } from "@/components/ui/button";
-import { Input, PasswordInput, PasswordStrengthMeter } from "@/components/ui/input";
+import { Input, PasswordInput, PasswordStrengthMeter, Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { api, APIError } from "@/lib/api";
 import {
@@ -65,34 +65,20 @@ function RequestRecovery() {
 
   if (sent) {
     return (
-      <div className="text-center space-y-4">
-        <div className="h-12 w-12 rounded-full bg-success-50 flex items-center justify-center mx-auto">
-          <CheckCircle2 className="h-6 w-6 text-success-700" />
-        </div>
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">{t("checkEmail")}</h1>
-          <p className="text-sm text-text-secondary mt-2">
-            {t("recover.sentText")}
-          </p>
-        </div>
-        <Link href="/login" className="text-sm text-primary hover:underline block">
-          {tc("backToSignIn")}
-        </Link>
-      </div>
+      <>
+        <PublicTitle role="status" title={t("checkEmail")}>{t("recover.sentText")}</PublicTitle>
+        <Button asChild variant="outline" className="mt-8 h-11 w-full">
+          <Link href="/login">{tc("backToSignIn")}</Link>
+        </Button>
+      </>
     );
   }
 
   return (
     <>
-      <div className="flex items-center gap-2 mb-1">
-        <KeyRound className="h-5 w-5 text-primary" />
-        <h1 className="text-xl font-semibold text-text-primary">{t("recover.title")}</h1>
-      </div>
-      <p className="text-sm text-text-secondary mb-6">
-        {t("recover.intro")}
-      </p>
+      <PublicTitle title={t("recover.title")}>{t("recover.intro")}</PublicTitle>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+      <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5" noValidate>
         <Input
           label={tc("emailAddress")}
           type="email"
@@ -100,13 +86,13 @@ function RequestRecovery() {
           error={errors.email?.message}
           {...register("email")}
         />
-        <Button type="submit" loading={isLoading} className="w-full">
+        <Button type="submit" size="lg" loading={isLoading} className="w-full">
           {t("recover.send")}
         </Button>
       </form>
 
-      <p className="mt-5 text-center text-sm text-text-secondary">
-        <Link href="/forgot-password" className="text-primary font-medium hover:underline">
+      <p className="mt-10 border-t border-border pt-8 text-base">
+        <Link href="/forgot-password" className="font-semibold text-primary hover:underline">
           {t("recover.backToReset")}
         </Link>
       </p>
@@ -191,51 +177,30 @@ function SetNewPassword({ token }: { token: string }) {
 
   if (done) {
     return (
-      <div className="text-center space-y-4">
-        <div className="h-12 w-12 rounded-full bg-success-50 flex items-center justify-center mx-auto">
-          <CheckCircle2 className="h-6 w-6 text-success-700" />
-        </div>
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary">{t("recover.doneTitle")}</h1>
-          <p className="text-sm text-text-secondary mt-2">
-            {t("recover.doneText")}
-          </p>
-        </div>
-        <Button className="w-full" onClick={() => router.push("/login")}>
+      <>
+        <PublicTitle role="status" title={t("recover.doneTitle")}>{t("recover.doneText")}</PublicTitle>
+        <Button size="lg" className="mt-8 w-full" onClick={() => router.push("/login")}>
           {tc("signIn")}
         </Button>
-      </div>
+      </>
     );
   }
 
   return (
     <>
-      <div className="flex items-center gap-2 mb-1">
-        <KeyRound className="h-5 w-5 text-primary" />
-        <h1 className="text-xl font-semibold text-text-primary">{t("recover.enterTitle")}</h1>
-      </div>
-      <p className="text-sm text-text-secondary mb-6">
-        {t("recover.enterIntro")}
-      </p>
+      <PublicTitle title={t("recover.enterTitle")}>{t("recover.enterIntro")}</PublicTitle>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
-        <div>
-          <label className="block text-sm font-medium text-text-primary mb-1">
-            {t("recover.keyLabel")}
-          </label>
-          <textarea
-            className="w-full rounded-md border border-border bg-surface text-text-primary px-3 py-2 text-sm font-mono
-                       focus:outline-none focus:ring-2 focus:ring-ring resize-none"
-            rows={4}
-            placeholder={t("recover.keyPlaceholder")}
-            spellCheck={false}
-            autoComplete="off"
-            {...register("mnemonic")}
-          />
-          {errors.mnemonic && (
-            <p className="mt-1 text-xs text-destructive">{errors.mnemonic.message}</p>
-          )}
-        </div>
+      <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5" noValidate>
+        <Textarea
+          label={t("recover.keyLabel")}
+          className="font-mono"
+          rows={4}
+          placeholder={t("recover.keyPlaceholder")}
+          spellCheck={false}
+          autoComplete="off"
+          error={errors.mnemonic?.message}
+          {...register("mnemonic")}
+        />
 
         <div>
           <PasswordInput
@@ -255,7 +220,7 @@ function SetNewPassword({ token }: { token: string }) {
           {...register("password_confirm")}
         />
 
-        <Button type="submit" loading={isLoading} className="w-full mt-2">
+        <Button type="submit" size="lg" loading={isLoading} className="w-full">
           {t("recover.submit")}
         </Button>
       </form>

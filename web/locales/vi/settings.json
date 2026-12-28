@@ -171,7 +171,8 @@
     "rename": "Đổi tên",
     "empty": "Bạn chưa đăng ký passkey nào.",
     "namePlaceholder": "Tên passkey (ví dụ: MacBook)",
-    "add": "Thêm passkey"
+    "add": "Thêm passkey",
+    "nameLabel": "Tên passkey"
   },
   "recovery": {
     "title": "Khóa khôi phục",
@@ -202,6 +203,7 @@
     "revokeFailed": "Không đăng xuất được phiên này",
     "allRevoked": "Đã đăng xuất tất cả các phiên khác",
     "revokeAllFailed": "Không đăng xuất được các phiên",
-    "revokeAll": "Đăng xuất tất cả phiên khác"
+    "revokeAll": "Đăng xuất tất cả phiên khác",
+    "revoke": "Đăng xuất thiết bị này"
   }
 }
