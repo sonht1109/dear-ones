@@ -1,6 +1,6 @@
 "use client";
 
-import { DEFAULT_APP_NAME } from "@/lib/brand";
+import { DEFAULT_APP_NAME, LOGO_SVG } from "@/lib/brand";
 import { SourceNotice } from "@/components/source-notice";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { useQuery } from "@tanstack/react-query";
@@ -22,7 +22,7 @@ export default function AuthLayout({
   const appName = branding?.app_name || DEFAULT_APP_NAME;
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 py-12 gradient-app overflow-y-auto">
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 py-12 bg-background overflow-y-auto">
       {/* Logo */}
       <div className="mb-8 flex flex-col items-center gap-2">
         {branding?.app_name ? (
@@ -32,7 +32,7 @@ export default function AuthLayout({
           </div>
         ) : (
           <>
-            <img src="/logo.svg" alt="" className="h-20 w-20 rounded-xl" />
+            <img src={LOGO_SVG} alt="" className="h-20 w-20 rounded-xl" />
             <span className="text-3xl font-semibold text-text-primary">{appName}</span>
           </>
         )}

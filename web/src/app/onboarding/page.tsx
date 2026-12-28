@@ -769,7 +769,7 @@ function RecoveryKeyStep({ onNext, onSkip }: { onNext: () => void; onSkip: () =>
               spellCheck={false}
               autoComplete="off"
               autoFocus
-              className="w-full rounded-md border border-input bg-white px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-ring"
+              className="w-full rounded-md border border-border bg-surface text-text-primary px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-ring"
             />
           </div>
 

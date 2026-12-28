@@ -1,6 +1,6 @@
 "use client";
 
-import { DEFAULT_APP_NAME } from "@/lib/brand";
+import { DEFAULT_APP_NAME, LOGO_SVG } from "@/lib/brand";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -49,15 +49,15 @@ export function Sidebar() {
   const appName = branding?.app_name || DEFAULT_APP_NAME;
 
   return (
-    <aside className="flex h-full w-60 flex-col border-r border-border bg-surface">
+    <aside className="flex h-full w-60 flex-col bg-shell text-white">
       {/* Logo */}
-      <div className="flex h-16 items-center gap-2.5 px-5 border-b border-border">
+      <div className="flex items-center gap-3 px-5 pb-4 pt-6">
         {branding?.app_name ? (
-          <ShieldEllipsis className="h-5 w-5 text-primary" aria-hidden />
+          <ShieldEllipsis className="h-6 w-6 text-accent" aria-hidden />
         ) : (
-          <img src="/logo.svg" alt={appName} className="h-9 w-9 rounded-md" />
+          <img src={LOGO_SVG} alt={appName} className="h-10 w-10" />
         )}
-        <span className="text-base font-semibold text-text-primary">{appName}</span>
+        <span className="text-lg font-bold">{appName}</span>
       </div>
 
       {/* Navigation */}
@@ -71,10 +71,10 @@ export function Sidebar() {
                 <Link
                   href={item.href}
                   className={cn(
-                    "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors duration-150",
+                    "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors duration-150 focus-visible:outline-accent",
                     isActive
-                      ? "bg-primary-50 text-primary-600"
-                      : "text-text-secondary hover:bg-surface-muted hover:text-text-primary"
+                      ? "bg-white/15 font-semibold text-white"
+                      : "font-medium text-white/80 hover:bg-white/10 hover:text-white"
                   )}
                   aria-current={isActive ? "page" : undefined}
                 >
@@ -90,18 +90,19 @@ export function Sidebar() {
       {/* Theme toggle */}
       <div className="px-3 pb-2">
         <div className="flex items-center gap-2 px-3 py-2">
-          <span className="text-xs font-medium text-text-muted flex-1">{t("appearance")}</span>
-          <div className="flex rounded-md border border-border overflow-hidden">
+          <span className="flex-1 text-sm text-white/80">{t("appearance")}</span>
+          <div className="flex overflow-hidden rounded-md border border-white/25">
             {([["light", Sun], ["system", Monitor], ["dark", Moon]] as const).map(([mode, Icon]) => (
               <button
                 key={mode}
                 onClick={() => setTheme(mode)}
                 aria-label={t(`theme.${mode}`)}
+                aria-pressed={theme === mode}
                 className={cn(
-                  "p-1.5 transition-colors",
+                  "p-2 transition-colors focus-visible:outline-accent",
                   theme === mode
-                    ? "bg-primary text-primary-foreground"
-                    : "text-text-muted hover:bg-surface-muted"
+                    ? "bg-white text-shell dark:text-black"
+                    : "text-white/80 hover:bg-white/10"
                 )}
               >
                 <Icon className="h-3.5 w-3.5" aria-hidden />
@@ -112,17 +113,17 @@ export function Sidebar() {
       </div>
 
       {/* User + logout */}
-      <div className="border-t border-border p-4">
-        <div className="mb-2 px-1">
-          <p className="text-sm font-medium text-text-primary truncate">
+      <div className="border-t border-white/15 p-3">
+        <div className="mb-1 px-3 pt-1">
+          <p className="truncate text-sm font-semibold">
             {user?.display_name}
           </p>
-          <p className="text-xs text-text-muted truncate">{user?.email}</p>
+          <p className="truncate text-xs text-white/75">{user?.email}</p>
         </div>
         <Button
           variant="ghost"
           size="sm"
-          className="w-full justify-start gap-3 text-text-secondary"
+          className="w-full justify-start gap-3 px-3 font-medium text-white/80 hover:bg-white/10 hover:text-white"
           onClick={() => { logout(); router.replace("/login"); }}
         >
           <LogOut className="h-4 w-4" aria-hidden />
@@ -167,8 +168,8 @@ export function MobileNav() {
               key={item.href}
               href={item.href}
               className={cn(
-                "flex flex-1 flex-col items-center gap-1 py-3 px-1 text-xs font-medium transition-colors",
-                isActive ? "text-primary-600" : "text-text-muted"
+                "flex flex-1 flex-col items-center gap-1 py-3 px-1 text-xs transition-colors",
+                isActive ? "font-semibold text-primary" : "font-medium text-text-muted"
               )}
               aria-current={isActive ? "page" : undefined}
             >

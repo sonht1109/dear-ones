@@ -1,6 +1,6 @@
 "use client";
 
-import { DEFAULT_APP_NAME } from "@/lib/brand";
+import { DEFAULT_APP_NAME, LOGO_SVG } from "@/lib/brand";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal, flushSync } from "react-dom";
 import DOMPurify from "dompurify";
@@ -1820,13 +1820,13 @@ function VaultPreviewModal({
     });
 
   const modal = (
-    <div data-print-modal className="fixed inset-0 z-[9999] flex flex-col overflow-y-auto gradient-portal">
+    <div data-print-modal className="fixed inset-0 z-[9999] flex flex-col overflow-y-auto bg-background">
       {/* Matches portal header exactly */}
       <header className="flex items-center gap-2.5 px-6 py-4 bg-transparent sticky top-0 z-10">
         {branding?.app_name ? (
           <ShieldEllipsis className="h-5 w-5 text-primary" aria-hidden />
         ) : (
-          <img src="/logo.svg" alt={appName} className="h-7 w-7 rounded-md" />
+          <img src={LOGO_SVG} alt={appName} className="h-7 w-7 rounded-md" />
         )}
         <span className="text-base font-semibold text-text-primary">{appName}</span>
         <span className="text-text-muted mx-1">·</span>

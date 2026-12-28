@@ -1,6 +1,6 @@
 "use client";
 
-import { DEFAULT_APP_NAME } from "@/lib/brand";
+import { DEFAULT_ACCENT_COLOR, DEFAULT_APP_NAME } from "@/lib/brand";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -234,7 +234,7 @@ function UsersSection() {
                       {u.last_login_at ? formatDate(u.last_login_at) : tc("time.never")}
                     </td>
                     <td className="px-4 py-3">
-                      <span className={`text-xs px-2 py-0.5 rounded-full ${u.is_active ? "bg-sage-50 text-sage-700" : "bg-rose-50 text-rose-700"}`}>
+                      <span className={`text-xs px-2 py-0.5 rounded-full ${u.is_active ? "bg-success-50 text-success-700" : "bg-rose-50 text-rose-700"}`}>
                         {u.is_active ? t("users.active") : t("users.disabled")}
                       </span>
                     </td>
@@ -803,7 +803,7 @@ function BrandingSection() {
 
   const handleEdit = () => {
     setAppName(config.app_name_override ?? "");
-    setAccentColor(config.app_accent_color || "#3b82f6");
+    setAccentColor(config.app_accent_color || DEFAULT_ACCENT_COLOR);
     setEditing(true);
   };
 
@@ -827,12 +827,12 @@ function BrandingSection() {
                   <div className="flex items-center gap-2">
                     <input
                       type="color"
-                      value={accentColor || "#3b82f6"}
+                      value={accentColor || DEFAULT_ACCENT_COLOR}
                       onChange={(e) => setAccentColor(e.target.value)}
                       className="h-9 w-12 rounded border border-border cursor-pointer"
                     />
                     <Input
-                      placeholder="#3b82f6"
+                      placeholder={DEFAULT_ACCENT_COLOR}
                       value={accentColor}
                       onChange={(e) => setAccentColor(e.target.value)}
                     />
@@ -853,8 +853,8 @@ function BrandingSection() {
                 <div className="flex items-center gap-4 py-0.5">
                   <span className="text-xs text-text-muted whitespace-nowrap w-44 flex-shrink-0">{t("branding.accentColor")}</span>
                   <div className="flex items-center gap-2">
-                    <span className="inline-block w-4 h-4 rounded border border-border flex-shrink-0" style={{ background: config.app_accent_color || "#3b82f6" }} />
-                    <span className="text-sm text-text-primary font-mono">{config.app_accent_color || t("branding.defaultValue", { value: "#3b82f6" })}</span>
+                    <span className="inline-block w-4 h-4 rounded border border-border flex-shrink-0" style={{ background: config.app_accent_color || DEFAULT_ACCENT_COLOR }} />
+                    <span className="text-sm text-text-primary font-mono">{config.app_accent_color || t("branding.defaultValue", { value: DEFAULT_ACCENT_COLOR })}</span>
                   </div>
                 </div>
               </div>
@@ -1084,7 +1084,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 
 function StatusBadge({ status }: { status: string }) {
   const cls =
-    status === "sent" ? "bg-sage-50 text-sage-700"
+    status === "sent" ? "bg-success-50 text-success-700"
     : status === "failed" ? "bg-rose-50 text-rose-700"
     : "bg-amber-50 text-amber-700";
   return <span className={`text-xs px-2 py-0.5 rounded-full ${cls}`}>{status}</span>;

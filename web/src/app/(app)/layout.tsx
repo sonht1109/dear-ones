@@ -79,7 +79,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   if (!hydrated || !isAuthenticated) return null;
 
   return (
-    <div className="flex h-dvh overflow-hidden gradient-app">
+    <div className="flex h-dvh overflow-hidden bg-background">
       {/* Desktop sidebar */}
       <div className="hidden md:flex">
         <Sidebar />
@@ -87,7 +87,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
       {/* Main content */}
       <main className="flex-1 overflow-y-auto pb-24 md:pb-0">
-        <div className="max-w-4xl mx-auto px-4 py-6 md:px-8">
+        <div className="max-w-5xl mx-auto px-4 py-6 md:px-10 md:py-10">
           {children}
           <SourceNotice className="mt-10" />
         </div>

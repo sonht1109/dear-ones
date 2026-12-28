@@ -3,7 +3,7 @@
 import { SourceNotice } from "@/components/source-notice";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { useTranslations } from "next-intl";
-import { DEFAULT_APP_NAME } from "@/lib/brand";
+import { DEFAULT_APP_NAME, LOGO_SVG } from "@/lib/brand";
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -79,7 +79,7 @@ function AccessContent() {
     : <Vault className="w-5 h-5 text-blue-600" />;
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 py-12 gradient-app overflow-y-auto">
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 py-12 bg-background overflow-y-auto">
       {/* Header */}
       <div className="mb-8 flex flex-col items-center gap-2">
         {branding?.app_name ? (
@@ -89,7 +89,7 @@ function AccessContent() {
           </div>
         ) : (
           <>
-            <Image src="/logo.svg" alt="" width={80} height={80} className="rounded-xl" />
+            <Image src={LOGO_SVG} alt="" width={80} height={80} className="rounded-xl" />
             <span className="text-3xl font-semibold text-text-primary">{appName}</span>
           </>
         )}

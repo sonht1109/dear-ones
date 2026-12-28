@@ -13,7 +13,7 @@ const ToastViewport = React.forwardRef<
   <ToastPrimitive.Viewport
     ref={ref}
     className={cn(
-      "fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex max-h-screen w-full max-w-sm flex-col gap-2 p-4",
+      "fixed inset-x-0 bottom-20 z-[100] mx-auto flex max-h-screen w-full max-w-sm flex-col gap-2 p-4 md:bottom-2 md:left-auto md:right-2 md:mx-0",
       className
     )}
     {...props}
@@ -37,7 +37,7 @@ const Toast = React.forwardRef<
         {
           "bg-surface border-border": variant === "default",
           "bg-success-50 border-success-500 text-success-700": variant === "success",
-          "bg-accent-50 border-accent-500 text-accent-600": variant === "warning",
+          "bg-accent-50 border-accent-500 text-accent-700": variant === "warning",
           "bg-destructive-50 border-destructive text-destructive-700": variant === "destructive",
         },
         className

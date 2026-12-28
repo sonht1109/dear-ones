@@ -1,7 +1,7 @@
 "use client";
 
 import { SourceNotice } from "@/components/source-notice";
-import { DEFAULT_APP_NAME } from "@/lib/brand";
+import { DEFAULT_APP_NAME, LOGO_SVG } from "@/lib/brand";
 import { useState, useEffect } from "react";
 import { flushSync } from "react-dom";
 import DOMPurify from "dompurify";
@@ -161,13 +161,13 @@ export default function PortalPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col gradient-portal">
+    <div className="min-h-screen flex flex-col bg-background">
       {/* Header — borderless, blends with gradient */}
       <header className="flex items-center gap-2.5 px-6 py-4 bg-transparent">
         {branding?.app_name ? (
           <Shield className="h-5 w-5 text-primary" aria-hidden />
         ) : (
-          <img src="/logo.svg" alt={appName} className="h-7 w-7 rounded-md" />
+          <img src={LOGO_SVG} alt={appName} className="h-7 w-7 rounded-md" />
         )}
         <span className="text-base font-semibold text-text-primary">{appName}</span>
         <span className="text-text-muted mx-1">·</span>

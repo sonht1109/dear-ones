@@ -26,10 +26,10 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           type={type}
           id={inputId}
           className={cn(
-            "flex h-10 w-full rounded-md border border-border bg-surface px-3 py-2",
+            "flex h-11 w-full rounded-md border border-border bg-surface px-3 py-2",
             "text-sm text-text-primary placeholder:text-text-muted",
             "transition-colors duration-200",
-            "focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 focus:border-primary",
+            "focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 focus:ring-offset-background focus:border-primary",
             "disabled:cursor-not-allowed disabled:opacity-50",
             error && "border-destructive focus:ring-destructive",
             className
@@ -60,11 +60,11 @@ const PasswordInput = React.forwardRef<HTMLInputElement, InputProps>(
           {...props}
           type={show ? "text" : "password"}
           ref={ref}
-          className={cn("pr-10", props.className)}
+          className={cn("pr-11", props.className)}
         />
         <button
           type="button"
-          className="absolute right-3 top-8 text-text-muted hover:text-text-secondary transition-colors"
+          className="absolute right-0 top-7 flex h-11 w-11 items-center justify-center text-text-muted hover:text-text-secondary transition-colors"
           onClick={() => setShow(!show)}
           aria-label={show ? t("hidePassword") : t("showPassword")}
           tabIndex={-1}
@@ -171,12 +171,12 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
             id={inputId}
             ref={inputRef}
             className={cn(
-              "flex h-10 w-full rounded-md border border-border bg-surface px-3 py-2",
+              "flex h-11 w-full rounded-md border border-border bg-surface px-3 py-2",
               suggestions.length > 0 && "pr-8",
               "text-sm text-text-primary placeholder:text-text-muted",
               "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
               "transition-colors duration-200",
-              "focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 focus:border-primary",
+              "focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1 focus:ring-offset-background focus:border-primary",
               "disabled:cursor-not-allowed disabled:opacity-50",
               error && "border-destructive focus:ring-destructive",
               className

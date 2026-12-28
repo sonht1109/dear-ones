@@ -44,8 +44,8 @@ function AbortContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F9F8F6] flex items-center justify-center p-6">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-sm border border-border p-8 space-y-6">
+    <div className="min-h-screen bg-background flex flex-col items-center justify-center gap-6 p-6">
+      <div className="w-full max-w-md bg-surface rounded-2xl shadow-sm border border-border p-8 space-y-6">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
             {state === "success"

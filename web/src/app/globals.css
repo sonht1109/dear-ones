@@ -1,48 +1,84 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    /* Semantic colors — light mode */
-    --color-background: #F9F8F6;
+    color-scheme: light;
+    --color-background: #F1F5F0;
     --color-surface: #FFFFFF;
-    --color-surface-muted: #F3F2F0;
-    --color-border: #E8E6E1;
-    --color-text-primary: #1A1917;
-    --color-text-secondary: #6B6760;
-    --color-text-muted: #9C9890;
-    /* Primary brand color — overridden at runtime by branding config */
-    --color-primary: #3b82f6;
-    --color-primary-foreground: #ffffff;
-    --color-primary-50: #eff6ff;
-    --color-primary-100: #dbeafe;
-    --color-primary-200: #bfdbfe;
-    --color-primary-300: #93c5fd;
-    --color-primary-500: #3b82f6;
-    --color-primary-600: #2563eb;
-    --color-primary-700: #1d4ed8;
+    --color-surface-muted: #E8EFE6;
+    --color-border: #CFDACC;
+    --color-text-primary: #12211A;
+    --color-text-secondary: #42534A;
+    --color-text-muted: #586960;
+    --color-shell: #0B3D29;
+    --color-primary: #0F6B43;
+    --color-primary-foreground: #FFFFFF;
+    --color-primary-50: #E6F2EA;
+    --color-primary-100: #D0E7D8;
+    --color-primary-200: #ABD3BB;
+    --color-primary-300: #76B792;
+    --color-primary-500: #0F6B43;
+    --color-primary-600: #0C5937;
+    --color-primary-700: #09472C;
+    --color-accent: #F5B82E;
+    --color-accent-foreground: #2B1E00;
+    --color-accent-50: #FFF5D6;
+    --color-accent-100: #FDE9AE;
+    --color-accent-500: #DFA014;
+    --color-accent-600: #E9A915;
+    --color-accent-700: #734B00;
+    --color-success: #1B7F4F;
+    --color-success-50: #E4F4EA;
+    --color-success-200: #A9D9BC;
+    --color-success-500: #1B7F4F;
+    --color-success-600: #1B7F4F;
+    --color-success-700: #125C38;
+    --color-destructive: #BC2F28;
+    --color-destructive-foreground: #FFFFFF;
+    --color-destructive-50: #FCEBE9;
+    --color-destructive-500: #BC2F28;
+    --color-destructive-700: #97221C;
   }
 
   .dark {
-    --color-background: #1C1A18;
-    --color-surface: #252321;
-    --color-surface-muted: #2D2B28;
-    --color-border: #3C3A36;
-    --color-text-primary: #F0EDE9;
-    --color-text-secondary: #9C9890;
-    --color-text-muted: #6B6760;
-    --color-primary: #5b8ae0;
-    --color-primary-foreground: #ffffff;
-    --color-primary-50: #1a2535;
-    --color-primary-100: #1e2d42;
-    --color-primary-200: #263a56;
-    --color-primary-300: #3a5a8a;
-    --color-primary-500: #5b8ae0;
-    --color-primary-600: #4a75cc;
-    --color-primary-700: #3b62b5;
+    color-scheme: dark;
+    --color-background: #0E1511;
+    --color-surface: #17211B;
+    --color-surface-muted: #202C25;
+    --color-border: #33443A;
+    --color-text-primary: #E8F0EA;
+    --color-text-secondary: #B3C1B8;
+    --color-text-muted: #93A59A;
+    --color-shell: #0A1F15;
+    --color-primary: #4DB583;
+    --color-primary-foreground: #06170E;
+    --color-primary-50: #16291F;
+    --color-primary-100: #1B3527;
+    --color-primary-200: #24472F;
+    --color-primary-300: #37704F;
+    --color-primary-500: #4DB583;
+    --color-primary-600: #6CC799;
+    --color-primary-700: #8FD8B2;
+    --color-accent: #F5B82E;
+    --color-accent-foreground: #2B1E00;
+    --color-accent-50: #2E2509;
+    --color-accent-100: #3D310C;
+    --color-accent-500: #C8921A;
+    --color-accent-600: #FFCB52;
+    --color-accent-700: #F7CF72;
+    --color-success: #4DB583;
+    --color-success-50: #16291F;
+    --color-success-200: #2B5A40;
+    --color-success-500: #4DB583;
+    --color-success-600: #4DB583;
+    --color-success-700: #8FD8B2;
+    --color-destructive: #F2877F;
+    --color-destructive-foreground: #2A0705;
+    --color-destructive-50: #331A18;
+    --color-destructive-500: #F2877F;
+    --color-destructive-700: #F8ABA5;
   }
 
   * {
@@ -50,7 +86,6 @@
   }
 
   html {
-    font-size: 18px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     background-color: var(--color-background);
@@ -61,9 +96,14 @@
     line-height: 1.6;
   }
 
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-accent-foreground);
+  }
+
   /* Focus styles — visible but not harsh */
   *:focus-visible {
-    @apply outline-2 outline-offset-2 outline-primary rounded-sm;
+    @apply outline outline-2 outline-offset-2 outline-primary rounded-sm;
   }
 }
 
@@ -106,41 +146,9 @@
 .prose-sm ol { list-style: decimal; padding-left: 1.4rem; margin-bottom: 0.5rem; }
 .prose-sm li { margin-bottom: 0.2rem; }
 
-/* Ambient page gradients */
-/* gradient-app uses CSS variable primary colors so it automatically
-   reflects whatever accent color the user has configured in branding */
-.gradient-app {
-  background: linear-gradient(160deg, var(--color-primary-100) 0%, var(--color-primary-50) 35%, var(--color-background) 65%);
-}
-.dark .gradient-app {
-  /* Dark mode: 12% of the accent color mixed into the background — subtle,
-     accent-aware, and stays close to the warm background like the portal gradient */
-  background: linear-gradient(
-    160deg,
-    color-mix(in srgb, var(--color-primary) 12%, var(--color-background)) 0%,
-    color-mix(in srgb, var(--color-primary) 5%, var(--color-background)) 35%,
-    var(--color-background) 65%
-  );
-}
-
-.gradient-portal {
-  background: linear-gradient(160deg, #fecdd3 0%, #ffe4e6 35%, var(--color-background) 65%);
-}
-.dark .gradient-portal {
-  background: linear-gradient(160deg, #271318 0%, #201416 35%, var(--color-background) 65%);
-}
-
 @layer components {
-  .card {
-    @apply bg-surface rounded-lg shadow-card border border-border p-6;
-  }
-
-  .card-hover {
-    @apply card transition-shadow duration-200 hover:shadow-card-hover cursor-pointer;
-  }
-
   /* Skeleton loader */
   .skeleton {
-    @apply bg-surface-muted rounded animate-pulse;
+    @apply bg-surface-muted rounded animate-pulse motion-reduce:animate-none;
   }
 }

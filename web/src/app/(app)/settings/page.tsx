@@ -1604,7 +1604,7 @@ function RecoveryKeySection() {
           </p>
           <input
             type="text"
-            className="w-full rounded-md border border-input bg-white px-3 py-1.5 text-sm font-mono
+            className="w-full rounded-md border border-border bg-surface text-text-primary px-3 py-1.5 text-sm font-mono
                        focus:outline-none focus:ring-2 focus:ring-ring"
             placeholder={t("recovery.wordPlaceholder", { number: confirmIndex + 1 })}
             autoComplete="off"

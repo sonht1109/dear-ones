@@ -1,5 +1,12 @@
 import type { Config } from "tailwindcss";
 
+// The values are in globals.css. The mix makes opacity classes work, for example bg-primary/10.
+const token = (name: string) =>
+  `color-mix(in srgb, var(--color-${name}) calc(<alpha-value> * 100%), transparent)`;
+
+const scale = (name: string, steps: (string | number)[]) =>
+  Object.fromEntries([["DEFAULT", token(name)], ...steps.map((step) => [step, token(`${name}-${step}`)])]);
+
 const config: Config = {
   darkMode: ["class"],
   content: [
@@ -10,55 +17,31 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Design system — driven by CSS variables for dark mode
-        background: "var(--color-background)",
-        surface: "var(--color-surface)",
-        "surface-muted": "var(--color-surface-muted)",
-        border: "var(--color-border)",
-        "text-primary": "var(--color-text-primary)",
-        "text-secondary": "var(--color-text-secondary)",
-        "text-muted": "var(--color-text-muted)",
-        primary: {
-          DEFAULT: "var(--color-primary)",
-          foreground: "var(--color-primary-foreground)",
-          50: "var(--color-primary-50)",
-          100: "var(--color-primary-100)",
-          200: "var(--color-primary-200)",
-          300: "var(--color-primary-300)",
-          500: "var(--color-primary-500)",
-          600: "var(--color-primary-600)",
-          700: "var(--color-primary-700)",
-        },
-        accent: {
-          DEFAULT: "#f59e0b",
-          50: "#fffbeb",
-          100: "#fef3c7",
-          500: "#f59e0b",
-          600: "#d97706",
-        },
-        success: {
-          DEFAULT: "#6daa8f",
-          50: "#f0faf5",
-          500: "#6daa8f",
-          700: "#4a8a6f",
-        },
-        warning: {
-          DEFAULT: "#f59e0b",
-          50: "#fffbeb",
-          500: "#f59e0b",
-        },
-        destructive: {
-          DEFAULT: "#e07070",
-          50: "#fdf3f3",
-          500: "#e07070",
-          700: "#c05050",
-        },
+        background: token("background"),
+        surface: token("surface"),
+        "surface-muted": token("surface-muted"),
+        border: token("border"),
+        shell: token("shell"),
+        "text-primary": token("text-primary"),
+        "text-secondary": token("text-secondary"),
+        "text-muted": token("text-muted"),
+        primary: scale("primary", ["foreground", 50, 100, 200, 300, 500, 600, 700]),
+        accent: scale("accent", ["foreground", 50, 100, 500, 600, 700]),
+        success: scale("success", [50, 200, 500, 600, 700]),
+        warning: scale("accent", ["foreground", 50, 100, 500, 600, 700]),
+        destructive: scale("destructive", ["foreground", 50, 500, 700]),
       },
       fontFamily: {
-        sans: ["Inter", "Plus Jakarta Sans", "system-ui", "sans-serif"],
+        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
       },
       fontSize: {
-        base: ["16px", { lineHeight: "1.6" }],
+        xs: ["0.8125rem", { lineHeight: "1.125rem" }],
+        sm: ["0.9375rem", { lineHeight: "1.375rem" }],
+        base: ["1.0625rem", { lineHeight: "1.6" }],
+        lg: ["1.1875rem", { lineHeight: "1.5" }],
+        xl: ["1.375rem", { lineHeight: "1.35" }],
+        "2xl": ["1.6875rem", { lineHeight: "1.25" }],
+        "3xl": ["2.125rem", { lineHeight: "1.2" }],
       },
       borderRadius: {
         lg: "0.625rem",
@@ -76,11 +59,17 @@ const config: Config = {
       animation: {
         "fade-in": "fadeIn 200ms ease-out",
         "slide-up": "slideUp 250ms ease-out",
+        "leaf-tear": "leafTear 600ms cubic-bezier(0.5, 0, 0.75, 0) forwards",
       },
       keyframes: {
         fadeIn: {
           from: { opacity: "0" },
           to: { opacity: "1" },
+        },
+        leafTear: {
+          "0%": { opacity: "1", transform: "none" },
+          "25%": { opacity: "1", transform: "rotate(-3deg) translateY(4px)" },
+          "100%": { opacity: "0", transform: "rotate(-14deg) translate(-30%, 70%)" },
         },
         slideUp: {
           from: { opacity: "0", transform: "translateY(8px)" },

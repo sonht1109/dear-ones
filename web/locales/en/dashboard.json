@@ -16,13 +16,9 @@
     }
   },
   "subtitle": {
-    "setup": "Let's get your vault set up.",
-    "delivered": "Your vault has been delivered to your beneficiaries.",
     "pendingDelivery": "Your vault is pending delivery — act now to cancel.",
-    "deliveryInProgress": "Delivery is in progress.",
-    "paused": "Your switch is currently paused.",
-    "overdue": "Your check-in is overdue — check in now.",
     "comingSoon": "Your check-in is coming up soon.",
+    "almostReady": "Your switch is on, but some setup steps are still open.",
     "ready": "Everything looks good. Your vault is ready."
   },
   "steps": {
@@ -42,17 +38,6 @@
       "label": "Activate your switch",
       "cta": "Set up switch"
     }
-  },
-  "checklist": {
-    "title": "Getting started",
-    "complete": "Setup complete",
-    "review": "Review setup"
-  },
-  "dismiss": "Dismiss",
-  "stats": {
-    "vaults": "Vaults",
-    "beneficiaries": "Beneficiaries",
-    "lastCheckin": "Last check-in"
   },
   "recent": {
     "title": "Your vaults",
@@ -96,7 +81,6 @@
     "pausedIndefinitely": "Paused indefinitely",
     "manage": "Manage",
     "triggeredTitle": "Your switch has triggered",
-    "abortCloses": "Abort window closes {time}",
     "inProgress": "Delivery in progress — revoke to cut off access and reset your switch",
     "imHere": "I'm here",
     "revokeReset": "Revoke & reset",
@@ -106,11 +90,34 @@
     "overdueBody": "Your check-in window has passed. Check in now to prevent vault delivery.",
     "checkInNow": "Check in now",
     "activeTitle": "Switch is active",
-    "checkInSoon": "Check in soon — due in {time}",
-    "nextDueDays": "{count, plural, one {Next check-in due in # day} other {Next check-in due in # days}}",
-    "nextDueToday": "Next check-in due today",
     "waitingFirst": "Waiting for first check-in",
     "checkIn": "Check in",
     "loginCounts": "Logging in also counts"
+  },
+  "paused": "No deadline counts down now, and nothing is delivered.",
+  "todo": "Still to do",
+  "done": "done",
+  "dismissItem": "Dismiss: {title}",
+  "lastCheckin": "Last check-in: {time}",
+  "leaf": {
+    "nextCheckin": "Next check-in",
+    "daysLeft": "{count, plural, one {day left} other {days left}}",
+    "hoursLeft": "{count, plural, one {hour left} other {hours left}}",
+    "abort": "Time left to cancel",
+    "paused": "Paused",
+    "off": "Not active",
+    "delivering": "Delivery in progress",
+    "delivered": "Delivered"
+  },
+  "people": {
+    "title": "Beneficiaries",
+    "empty": "No beneficiaries yet. Add a person who will receive your vaults.",
+    "confirmed": "Email confirmed",
+    "waiting": "Email not confirmed"
+  },
+  "loadError": {
+    "title": "The status of your switch did not load.",
+    "body": "Check your connection, then try again.",
+    "cta": "Try again"
   }
 }

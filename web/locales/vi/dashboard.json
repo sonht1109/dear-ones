@@ -16,13 +16,9 @@
     }
   },
   "subtitle": {
-    "setup": "Hãy cùng thiết lập két của bạn.",
-    "delivered": "Két của bạn đã được chuyển giao cho người nhận.",
     "pendingDelivery": "Két của bạn đang chờ chuyển giao — nếu muốn hủy, hãy làm ngay.",
-    "deliveryInProgress": "Đang chuyển giao.",
-    "paused": "Chế độ tự động chuyển giao đang tạm dừng.",
-    "overdue": "Bạn đã quá hạn điểm danh — hãy điểm danh ngay.",
     "comingSoon": "Sắp đến hạn điểm danh của bạn.",
+    "almostReady": "Chế độ tự động chuyển giao đang bật, nhưng bạn còn vài bước thiết lập chưa xong.",
     "ready": "Mọi thứ đều ổn. Két của bạn đã sẵn sàng."
   },
   "steps": {
@@ -42,17 +38,6 @@
       "label": "Bật chế độ tự động chuyển giao",
       "cta": "Thiết lập"
     }
-  },
-  "checklist": {
-    "title": "Bắt đầu",
-    "complete": "Đã thiết lập xong",
-    "review": "Xem lại các bước"
-  },
-  "dismiss": "Ẩn",
-  "stats": {
-    "vaults": "Két",
-    "beneficiaries": "Người nhận",
-    "lastCheckin": "Lần điểm danh gần nhất"
   },
   "recent": {
     "title": "Két của bạn",
@@ -96,7 +81,6 @@
     "pausedIndefinitely": "Tạm dừng không thời hạn",
     "manage": "Quản lý",
     "triggeredTitle": "Chế độ tự động chuyển giao đã kích hoạt",
-    "abortCloses": "Thời gian chờ hủy kết thúc: {time}",
     "inProgress": "Đang chuyển giao — hãy thu hồi để chặn truy cập và đặt lại",
     "imHere": "Tôi vẫn ở đây",
     "revokeReset": "Thu hồi và đặt lại",
@@ -106,11 +90,34 @@
     "overdueBody": "Đã qua hạn điểm danh. Hãy điểm danh ngay để két không bị chuyển giao.",
     "checkInNow": "Điểm danh ngay",
     "activeTitle": "Chế độ tự động chuyển giao đang bật",
-    "checkInSoon": "Hãy điểm danh sớm — còn {time}",
-    "nextDueDays": "Hạn điểm danh tiếp theo: còn {count} ngày",
-    "nextDueToday": "Hạn điểm danh tiếp theo là hôm nay",
     "waitingFirst": "Đang chờ lần điểm danh đầu tiên",
     "checkIn": "Điểm danh",
     "loginCounts": "Đăng nhập cũng được tính"
+  },
+  "paused": "Hiện không có thời hạn nào đang chạy và không có gì được chuyển giao.",
+  "todo": "Việc cần làm",
+  "done": "đã xong",
+  "dismissItem": "Ẩn: {title}",
+  "lastCheckin": "Lần điểm danh gần nhất: {time}",
+  "leaf": {
+    "nextCheckin": "Lần điểm danh tới",
+    "daysLeft": "{count, plural, other {ngày còn lại}}",
+    "hoursLeft": "{count, plural, other {giờ còn lại}}",
+    "abort": "Thời gian còn lại để hủy",
+    "paused": "Tạm dừng",
+    "off": "Chưa bật",
+    "delivering": "Đang chuyển giao",
+    "delivered": "Đã chuyển giao"
+  },
+  "people": {
+    "title": "Người nhận",
+    "empty": "Chưa có người nhận nào. Hãy thêm người sẽ nhận két của bạn.",
+    "confirmed": "Đã xác nhận email",
+    "waiting": "Chưa xác nhận email"
+  },
+  "loadError": {
+    "title": "Không tải được trạng thái tự động chuyển giao.",
+    "body": "Hãy kiểm tra kết nối rồi thử lại.",
+    "cta": "Thử lại"
   }
 }
