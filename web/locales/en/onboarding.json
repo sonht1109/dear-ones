@@ -60,7 +60,7 @@
     "anyTime": "Any time — no preference",
     "timeHelp": "Deadlines will be set to this hour each day.",
     "defaultsIntro": "With the default settings, if you miss a check-in:",
-    "reminder1": "You'll receive a first reminder {hours} hours before the deadline",
+    "reminder1": "You'll receive a first reminder {time} before the deadline",
     "reminder2": "A second reminder 12 hours before",
     "finalWarning": "A final warning 2 hours before",
     "abortWindow": "After triggering, you have 12 hours to abort delivery",

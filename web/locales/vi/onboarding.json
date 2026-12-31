@@ -60,7 +60,7 @@
     "anyTime": "Giờ nào cũng được",
     "timeHelp": "Hạn điểm danh sẽ được đặt vào giờ này trong ngày.",
     "defaultsIntro": "Với cài đặt mặc định, nếu bạn lỡ điểm danh:",
-    "reminder1": "Bạn nhận lời nhắc đầu tiên {hours} giờ trước hạn",
+    "reminder1": "Bạn nhận lời nhắc đầu tiên {time} trước hạn",
     "reminder2": "Lời nhắc thứ hai 12 giờ trước hạn",
     "finalWarning": "Cảnh báo cuối 2 giờ trước hạn",
     "abortWindow": "Sau khi kích hoạt, bạn có 12 giờ để hủy chuyển giao",

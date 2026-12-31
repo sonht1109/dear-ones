@@ -48,7 +48,7 @@
     "testMissed": "Đã quá hạn",
     "testMissedWhen": "Khi bạn để quá hạn điểm danh. Email có nút để dừng chuyển giao.",
     "testStopped": "Đã dừng chuyển giao",
-    "testStoppedWhen": "Nếu bạn dừng chuyển giao trong vòng {count} giờ",
+    "testStoppedWhen": "Nếu bạn dừng chuyển giao trong vòng {time}",
     "testNote": "Việc chạy thử không làm thay đổi thời hạn điểm danh. Tuy nhiên, liên kết điểm danh trong hai email nhắc nhở là thật: nếu bạn dùng, thời hạn sẽ được tính lại từ đầu. Phần chạy thử không kiểm tra email gửi cho người nhận.",
     "testConfirm": "Gửi 5 email thử đến địa chỉ của bạn ngay bây giờ? Tiêu đề các email bắt đầu bằng [THỬ].",
     "runTest": "Chạy thử"
@@ -62,8 +62,8 @@
     "secondReminder": "Nhắc nhở lần 2",
     "finalWarning": "Cảnh báo cuối",
     "abortWindow": "Thời gian chờ hủy",
-    "hoursBefore": "{count} giờ trước hạn",
-    "hoursAfter": "{count} giờ sau khi kích hoạt",
+    "hoursBefore": "{time} trước hạn",
+    "hoursAfter": "{time} sau khi kích hoạt",
     "help": {
       "interval": "Bao lâu bạn cần điểm danh một lần. Mỗi lần điểm danh, thời hạn được tính lại từ đầu. Nếu bạn để quá hạn, việc chuyển giao sẽ được kích hoạt.",
       "preferredTime": "Giờ trong ngày mà bạn phải điểm danh. Nếu không đặt, hạn điểm danh sẽ trùng với giờ bạn điểm danh lần gần nhất.",
@@ -84,6 +84,7 @@
     "finalWarning": "Cảnh báo cuối (số giờ trước hạn)",
     "abortWindow": "Thời gian chờ hủy (số giờ sau khi kích hoạt)",
     "save": "Lưu thời gian",
+    "rangeInDays": "{range}. Tương đương {time}.",
     "beforeInterval": "Phải nhỏ hơn chu kỳ điểm danh ({hours} giờ)",
     "beforeFirst": "Phải nhỏ hơn nhắc nhở lần 1",
     "beforeSecond": "Phải nhỏ hơn nhắc nhở lần 2",

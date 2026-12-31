@@ -48,6 +48,7 @@
     "overdue": "quá hạn",
     "minutes": "{minutes} phút",
     "hours": "{hours} giờ",
+    "fullHours": "{hours} giờ",
     "hoursMinutes": "{hours} giờ {minutes} phút",
     "days": "{days} ngày"
   },

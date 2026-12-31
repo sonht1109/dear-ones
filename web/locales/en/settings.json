@@ -48,7 +48,7 @@
     "testMissed": "Deadline missed",
     "testMissedWhen": "When you miss the deadline. It has a button to stop the delivery.",
     "testStopped": "Delivery stopped",
-    "testStoppedWhen": "If you stop the delivery within {count, plural, one {# hour} other {# hours}}",
+    "testStoppedWhen": "If you stop the delivery within {time}",
     "testNote": "The test alone does not change your timer. But the check-in link in the two reminders is real: if you use it, your timer starts again. The test does not check the emails to your beneficiaries.",
     "testConfirm": "Send the 5 test emails to your address now? Their subjects start with [TEST].",
     "runTest": "Run test"
@@ -62,8 +62,8 @@
     "secondReminder": "Second reminder",
     "finalWarning": "Final warning",
     "abortWindow": "Abort window",
-    "hoursBefore": "{count, plural, one {# hour} other {# hours}} before deadline",
-    "hoursAfter": "{count, plural, one {# hour} other {# hours}} after trigger",
+    "hoursBefore": "{time} before deadline",
+    "hoursAfter": "{time} after trigger",
     "help": {
       "interval": "How often you must check in. Each check-in starts the timer again. If you miss the deadline, the switch triggers.",
       "preferredTime": "The hour of the day when your check-in is due. If you do not set it, the deadline is at the same time of day as your last check-in.",
@@ -84,6 +84,7 @@
     "finalWarning": "Final warning (hours before)",
     "abortWindow": "Abort window (hours after trigger)",
     "save": "Save timing",
+    "rangeInDays": "{range}. This is {time}.",
     "beforeInterval": "Must be less than the check-in interval ({hours} hours)",
     "beforeFirst": "Must be less than the first reminder",
     "beforeSecond": "Must be less than the second reminder",

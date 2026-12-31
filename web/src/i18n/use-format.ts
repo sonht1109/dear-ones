@@ -19,7 +19,19 @@ export function useFormat() {
   return useMemo(() => {
     const pattern = PATTERNS[language];
     const locale = language === "vi" ? vi : undefined;
+    /** 36 → "1 day 12 hours". Empty for less than one day. */
+    const formatHoursAsDays = (hours: number): string => {
+      if (!Number.isInteger(hours) || hours < 24) return "";
+      const days = t("days", { days: Math.floor(hours / 24) });
+      return hours % 24 ? `${days} ${t("fullHours", { hours: hours % 24 })}` : days;
+    };
     return {
+      formatHoursAsDays,
+      /** 3 → "3 hours", 48 → "48 hours (2 days)". */
+      formatHours: (hours: number): string => {
+        const days = formatHoursAsDays(hours);
+        return t("fullHours", { hours }) + (days && ` (${days})`);
+      },
       formatRelativeDate: (date: DateValue): string =>
         date ? formatDistanceToNow(new Date(date), { addSuffix: true, locale }) : t("never"),
       formatDate: (date: DateValue): string => (date ? format(new Date(date), pattern.date) : "—"),

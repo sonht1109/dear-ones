@@ -184,10 +184,11 @@ function PasswordStrengthMeter({ value }: { value: string }) {
 // Number input — hides native spinners, shows a scrollable suggestions dropdown
 interface NumberInputProps extends Omit<InputProps, "type"> {
   suggestions?: number[];
+  formatSuggestion?: (value: number) => string;
 }
 
 const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
-  ({ suggestions = [], label, info, hint, error, id, className, ...props }, ref) => {
+  ({ suggestions = [], formatSuggestion = String, label, info, hint, error, id, className, ...props }, ref) => {
     const [open, setOpen] = React.useState(false);
     const wrapperRef = React.useRef<HTMLDivElement>(null);
     const inputRef = React.useRef<HTMLInputElement>(null);
@@ -256,7 +257,7 @@ const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
                   className="w-full px-3 py-2.5 text-left text-sm hover:bg-surface-muted text-text-primary"
                   onMouseDown={(e) => { e.preventDefault(); handleSelect(v); }}
                 >
-                  {v}
+                  {formatSuggestion(v)}
                 </button>
               ))}
             </div>

@@ -298,12 +298,13 @@ function SwitchSection() {
 
 function TestEmailList({ sw }: { sw: SwitchSettings }) {
   const t = useTranslations("settings");
+  const { formatHours } = useFormat();
   const emails = [
-    { name: t("timing.firstReminder"), when: t("timing.hoursBefore", { count: sw.reminder1_hours_before }) },
-    { name: t("timing.secondReminder"), when: t("timing.hoursBefore", { count: sw.reminder2_hours_before }) },
-    { name: t("timing.finalWarning"), when: t("timing.hoursBefore", { count: sw.final_warning_hours_before }) },
+    { name: t("timing.firstReminder"), when: t("timing.hoursBefore", { time: formatHours(sw.reminder1_hours_before) }) },
+    { name: t("timing.secondReminder"), when: t("timing.hoursBefore", { time: formatHours(sw.reminder2_hours_before) }) },
+    { name: t("timing.finalWarning"), when: t("timing.hoursBefore", { time: formatHours(sw.final_warning_hours_before) }) },
     { name: t("switch.testMissed"), when: t("switch.testMissedWhen") },
-    { name: t("switch.testStopped"), when: t("switch.testStoppedWhen", { count: sw.abort_window_hours }) },
+    { name: t("switch.testStopped"), when: t("switch.testStoppedWhen", { time: formatHours(sw.abort_window_hours) }) },
   ];
 
   return (
@@ -321,16 +322,16 @@ function TestEmailList({ sw }: { sw: SwitchSettings }) {
 
 function SwitchTimingDisplay({ sw }: { sw: SwitchSettings }) {
   const t = useTranslations("settings");
-  const { formatHour } = useFormat();
+  const { formatHour, formatHours } = useFormat();
   const { user } = useAuthStore();
   const tzLabel = user?.timezone ? ` (${user.timezone})` : "";
   const rows = [
     { label: t("timing.interval"), info: t("timing.help.interval"), value: t("timing.every", { count: sw.check_in_interval_days }) },
     { label: t("timing.preferredTime"), info: t("timing.help.preferredTime"), value: sw.preferred_checkin_hour !== null && sw.preferred_checkin_hour !== undefined ? `${formatHour(sw.preferred_checkin_hour)}${tzLabel}` : t("timing.notSet") },
-    { label: t("timing.firstReminder"), info: t("timing.help.firstReminder"), value: t("timing.hoursBefore", { count: sw.reminder1_hours_before }) },
-    { label: t("timing.secondReminder"), info: t("timing.help.secondReminder"), value: t("timing.hoursBefore", { count: sw.reminder2_hours_before }) },
-    { label: t("timing.finalWarning"), info: t("timing.help.finalWarning"), value: t("timing.hoursBefore", { count: sw.final_warning_hours_before }) },
-    { label: t("timing.abortWindow"), info: t("timing.help.abortWindow"), value: t("timing.hoursAfter", { count: sw.abort_window_hours }) },
+    { label: t("timing.firstReminder"), info: t("timing.help.firstReminder"), value: t("timing.hoursBefore", { time: formatHours(sw.reminder1_hours_before) }) },
+    { label: t("timing.secondReminder"), info: t("timing.help.secondReminder"), value: t("timing.hoursBefore", { time: formatHours(sw.reminder2_hours_before) }) },
+    { label: t("timing.finalWarning"), info: t("timing.help.finalWarning"), value: t("timing.hoursBefore", { time: formatHours(sw.final_warning_hours_before) }) },
+    { label: t("timing.abortWindow"), info: t("timing.help.abortWindow"), value: t("timing.hoursAfter", { time: formatHours(sw.abort_window_hours) }) },
   ];
 
   return (
@@ -371,7 +372,7 @@ const makeSwitchUpdateSchema = (t: Translate) => z.object({
 
 function SwitchUpdateForm({ sw, onDone }: { sw: SwitchSettings; onDone: () => void }) {
   const t = useTranslations("settings");
-  const { formatHour } = useFormat();
+  const { formatHour, formatHours, formatHoursAsDays } = useFormat();
   const switchUpdateSchema = makeSwitchUpdateSchema(t);
   const [preferredHour, setPreferredHour] = useState<string>(
     sw.preferred_checkin_hour !== null && sw.preferred_checkin_hour !== undefined
@@ -379,7 +380,7 @@ function SwitchUpdateForm({ sw, onDone }: { sw: SwitchSettings; onDone: () => vo
       : ""
   );
 
-  const { register, handleSubmit, formState: { errors } } = useForm({
+  const { register, handleSubmit, watch, formState: { errors } } = useForm({
     resolver: zodResolver(switchUpdateSchema),
     defaultValues: {
       check_in_interval_days: sw.check_in_interval_days,
@@ -410,6 +411,11 @@ function SwitchUpdateForm({ sw, onDone }: { sw: SwitchSettings; onDone: () => vo
     },
   });
 
+  const hoursHint = (range: string, field: Parameters<typeof register>[0]) => {
+    const time = formatHoursAsDays(Number(watch(field)));
+    return time ? t("form.rangeInDays", { range, time }) : range;
+  };
+
   const hourOptions = Array.from({ length: 24 }, (_, i) => ({ value: String(i), label: formatHour(i) }));
 
   return (
@@ -438,32 +444,36 @@ function SwitchUpdateForm({ sw, onDone }: { sw: SwitchSettings; onDone: () => vo
         <NumberInput
           label={t("form.firstReminder")}
           info={t("timing.help.firstReminder")}
-          hint="1–720"
+          hint={hoursHint("1–720", "reminder1_hours_before")}
           suggestions={[6, 12, 18, 24, 36, 48, 72, 120, 168, 336, 720]}
+          formatSuggestion={formatHours}
           error={errors.reminder1_hours_before?.message}
           {...register("reminder1_hours_before")}
         />
         <NumberInput
           label={t("form.secondReminder")}
           info={t("timing.help.secondReminder")}
-          hint="1–72"
+          hint={hoursHint("1–72", "reminder2_hours_before")}
           suggestions={[1, 2, 4, 6, 12, 24, 48, 72]}
+          formatSuggestion={formatHours}
           error={errors.reminder2_hours_before?.message}
           {...register("reminder2_hours_before")}
         />
         <NumberInput
           label={t("form.finalWarning")}
           info={t("timing.help.finalWarning")}
-          hint="1–24"
+          hint={hoursHint("1–24", "final_warning_hours_before")}
           suggestions={[1, 2, 4, 6, 12, 24]}
+          formatSuggestion={formatHours}
           error={errors.final_warning_hours_before?.message}
           {...register("final_warning_hours_before")}
         />
         <NumberInput
           label={t("form.abortWindow")}
           info={t("timing.help.abortWindow")}
-          hint="1–72"
+          hint={hoursHint("1–72", "abort_window_hours")}
           suggestions={[1, 2, 4, 6, 12, 24, 48, 72]}
+          formatSuggestion={formatHours}
           error={errors.abort_window_hours?.message}
           {...register("abort_window_hours")}
         />

@@ -369,7 +369,7 @@ const switchSchema = z.object({
 
 function SwitchStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void }) {
   const t = useTranslations("onboarding");
-  const { formatHour } = useFormat();
+  const { formatHour, formatHours } = useFormat();
   const [preferredHour, setPreferredHour] = useState<string>("");
   const hourOptions = Array.from({ length: 24 }, (_, i) => ({ value: String(i), label: formatHour(i) }));
 
@@ -426,7 +426,7 @@ function SwitchStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void
         <div className="border-t border-border pt-5 text-sm text-text-secondary">
           <p className="font-semibold text-text-primary">{t("switch.defaultsIntro")}</p>
           <ol className="mt-2 list-decimal space-y-1 pl-6 marker:font-bold marker:text-primary">
-            <li>{t("switch.reminder1", { hours: defaultFirstReminder(Number(watch("check_in_interval_days"))) })}</li>
+            <li>{t("switch.reminder1", { time: formatHours(defaultFirstReminder(Number(watch("check_in_interval_days")))) })}</li>
             <li>{t("switch.reminder2")}</li>
             <li>{t("switch.finalWarning")}</li>
             <li>{t("switch.abortWindow")}</li>

@@ -48,6 +48,7 @@
     "overdue": "overdue",
     "minutes": "{minutes}m",
     "hours": "{hours}h",
+    "fullHours": "{hours, plural, one {# hour} other {# hours}}",
     "hoursMinutes": "{hours}h {minutes}m",
     "days": "{days, plural, one {# day} other {# days}}"
   },
