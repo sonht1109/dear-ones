@@ -299,7 +299,7 @@ function SwitchSection() {
 function TestEmailList({ sw }: { sw: SwitchSettings }) {
   const t = useTranslations("settings");
   const emails = [
-    { name: t("timing.firstReminder"), when: t("timing.daysBefore", { count: sw.reminder1_days_before }) },
+    { name: t("timing.firstReminder"), when: t("timing.hoursBefore", { count: sw.reminder1_hours_before }) },
     { name: t("timing.secondReminder"), when: t("timing.hoursBefore", { count: sw.reminder2_hours_before }) },
     { name: t("timing.finalWarning"), when: t("timing.hoursBefore", { count: sw.final_warning_hours_before }) },
     { name: t("switch.testMissed"), when: t("switch.testMissedWhen") },
@@ -327,7 +327,7 @@ function SwitchTimingDisplay({ sw }: { sw: SwitchSettings }) {
   const rows = [
     { label: t("timing.interval"), info: t("timing.help.interval"), value: t("timing.every", { count: sw.check_in_interval_days }) },
     { label: t("timing.preferredTime"), info: t("timing.help.preferredTime"), value: sw.preferred_checkin_hour !== null && sw.preferred_checkin_hour !== undefined ? `${formatHour(sw.preferred_checkin_hour)}${tzLabel}` : t("timing.notSet") },
-    { label: t("timing.firstReminder"), info: t("timing.help.firstReminder"), value: t("timing.daysBefore", { count: sw.reminder1_days_before }) },
+    { label: t("timing.firstReminder"), info: t("timing.help.firstReminder"), value: t("timing.hoursBefore", { count: sw.reminder1_hours_before }) },
     { label: t("timing.secondReminder"), info: t("timing.help.secondReminder"), value: t("timing.hoursBefore", { count: sw.reminder2_hours_before }) },
     { label: t("timing.finalWarning"), info: t("timing.help.finalWarning"), value: t("timing.hoursBefore", { count: sw.final_warning_hours_before }) },
     { label: t("timing.abortWindow"), info: t("timing.help.abortWindow"), value: t("timing.hoursAfter", { count: sw.abort_window_hours }) },
@@ -344,9 +344,9 @@ const makeSwitchUpdateSchema = (t: Translate) => z.object({
   check_in_interval_days: z.coerce.number().int()
     .min(1, t("form.tooSmall", { min: 1 }))
     .max(365, t("form.tooBig", { max: 365 })),
-  reminder1_days_before: z.coerce.number().int()
+  reminder1_hours_before: z.coerce.number().int()
     .min(1, t("form.tooSmall", { min: 1 }))
-    .max(30, t("form.tooBig", { max: 30 })),
+    .max(720, t("form.tooBig", { max: 720 })),
   reminder2_hours_before: z.coerce.number().int()
     .min(1, t("form.tooSmall", { min: 1 }))
     .max(72, t("form.tooBig", { max: 72 })),
@@ -356,6 +356,17 @@ const makeSwitchUpdateSchema = (t: Translate) => z.object({
   abort_window_hours: z.coerce.number().int()
     .min(1, t("form.tooSmall", { min: 1 }))
     .max(72, t("form.tooBig", { max: 72 })),
+}).superRefine((v, ctx) => {
+  const intervalHours = v.check_in_interval_days * 24;
+  if (v.reminder1_hours_before >= intervalHours) {
+    ctx.addIssue({ code: "custom", path: ["reminder1_hours_before"], message: t("form.beforeInterval", { hours: intervalHours }) });
+  }
+  if (v.reminder2_hours_before >= v.reminder1_hours_before) {
+    ctx.addIssue({ code: "custom", path: ["reminder2_hours_before"], message: t("form.beforeFirst") });
+  }
+  if (v.final_warning_hours_before >= v.reminder2_hours_before) {
+    ctx.addIssue({ code: "custom", path: ["final_warning_hours_before"], message: t("form.beforeSecond") });
+  }
 });
 
 function SwitchUpdateForm({ sw, onDone }: { sw: SwitchSettings; onDone: () => void }) {
@@ -372,7 +383,7 @@ function SwitchUpdateForm({ sw, onDone }: { sw: SwitchSettings; onDone: () => vo
     resolver: zodResolver(switchUpdateSchema),
     defaultValues: {
       check_in_interval_days: sw.check_in_interval_days,
-      reminder1_days_before: sw.reminder1_days_before,
+      reminder1_hours_before: sw.reminder1_hours_before,
       reminder2_hours_before: sw.reminder2_hours_before,
       final_warning_hours_before: sw.final_warning_hours_before,
       abort_window_hours: sw.abort_window_hours,
@@ -427,10 +438,10 @@ function SwitchUpdateForm({ sw, onDone }: { sw: SwitchSettings; onDone: () => vo
         <NumberInput
           label={t("form.firstReminder")}
           info={t("timing.help.firstReminder")}
-          hint="1–30"
-          suggestions={[1, 2, 3, 5, 7, 10, 14, 21, 30]}
-          error={errors.reminder1_days_before?.message}
-          {...register("reminder1_days_before")}
+          hint="1–720"
+          suggestions={[6, 12, 18, 24, 36, 48, 72, 120, 168, 336, 720]}
+          error={errors.reminder1_hours_before?.message}
+          {...register("reminder1_hours_before")}
         />
         <NumberInput
           label={t("form.secondReminder")}

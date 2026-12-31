@@ -206,7 +206,7 @@ func (s *AuthService) Register(ctx context.Context, input RegisterInput) (*Token
 		UserID:                  user.ID,
 		IsActive:                false,
 		CheckInIntervalDays:     7,
-		Reminder1DaysBefore:     2,
+		Reminder1HoursBefore:    48,
 		Reminder2HoursBefore:    12,
 		FinalWarningHoursBefore: 2,
 		AbortWindowHours:        12,

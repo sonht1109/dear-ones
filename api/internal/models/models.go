@@ -87,7 +87,7 @@ type SwitchSettings struct {
 	UserID                   string     `db:"user_id"                     json:"user_id"`
 	IsActive                 bool       `db:"is_active"                   json:"is_active"`
 	CheckInIntervalDays      int        `db:"check_in_interval_days"      json:"check_in_interval_days"`
-	Reminder1DaysBefore      int        `db:"reminder1_days_before"       json:"reminder1_days_before"`
+	Reminder1HoursBefore     int        `db:"reminder1_hours_before"      json:"reminder1_hours_before"`
 	Reminder2HoursBefore     int        `db:"reminder2_hours_before"      json:"reminder2_hours_before"`
 	FinalWarningHoursBefore  int        `db:"final_warning_hours_before"  json:"final_warning_hours_before"`
 	AbortWindowHours         int        `db:"abort_window_hours"          json:"abort_window_hours"`

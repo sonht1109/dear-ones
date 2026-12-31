@@ -44,7 +44,7 @@ export interface SwitchSettings {
   user_id: string;
   is_active: boolean;
   check_in_interval_days: number;
-  reminder1_days_before: number;
+  reminder1_hours_before: number;
   reminder2_hours_before: number;
   final_warning_hours_before: number;
   abort_window_hours: number;

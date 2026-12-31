@@ -37,6 +37,7 @@ export const ERRORS_VI: Record<string, string> = {
   hint_too_long: "Gợi ý chỉ được dài tối đa 200 ký tự.",
   switch_not_active: "Thời hạn điểm danh của bạn đang không chạy, nên không cần điểm danh.",
   invalid_value: "Giá trị không hợp lệ: {message}",
+  invalid_reminders: "Nhắc nhở lần 1 phải ngắn hơn chu kỳ điểm danh, và mỗi lần nhắc sau phải gần hạn hơn lần trước.",
   invalid_role: "Vai trò phải là quản trị viên hoặc người dùng.",
   cannot_change_own_role: "Bạn không thể đổi vai trò của chính mình.",
   cannot_disable_self: "Bạn không thể khóa tài khoản của chính mình.",

@@ -27,7 +27,7 @@ func newTestSwitchService(t *testing.T) *SwitchService {
 func createTestSwitch(t *testing.T, s *SwitchService, status string) *models.SwitchSettings {
 	t.Helper()
 	sw := &models.SwitchSettings{ID: uuid.New().String(), UserID: createTestUser(t, s.repos), IsActive: true, CheckInIntervalDays: 7,
-		Reminder1DaysBefore: 2, Reminder2HoursBefore: 12, FinalWarningHoursBefore: 2, AbortWindowHours: 12,
+		Reminder1HoursBefore: 48, Reminder2HoursBefore: 12, FinalWarningHoursBefore: 2, AbortWindowHours: 12,
 		MaxPauseDays: 180, Status: status}
 	if err := s.repos.Switch.Create(context.Background(), sw); err != nil {
 		t.Fatal(err)
@@ -330,6 +330,78 @@ func TestChecker(t *testing.T) {
 			s.runChecks(ctx)
 			if got := testSwitchStatus(t, s, sw.UserID).Status; got != tt.want {
 				t.Fatalf("status = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestReminders(t *testing.T) {
+	s := newTestSwitchService(t)
+	ctx := context.Background()
+
+	tests := []struct {
+		name                 string
+		first, second, final int
+		period, left         time.Duration
+		want                 string
+	}{
+		{"first is due", 48, 12, 2, 168 * time.Hour, 47 * time.Hour, "first"},
+		{"second replaces first", 48, 12, 2, 168 * time.Hour, 11 * time.Hour, "second"},
+		{"final replaces all", 48, 12, 2, 168 * time.Hour, time.Hour, "final"},
+		{"second and final at the same time", 48, 3, 3, 24 * time.Hour, 179 * time.Minute, "final"},
+		{"first is longer than the period", 48, 3, 2, 24 * time.Hour, 23 * time.Hour, ""},
+		{"second is closer to the deadline than final", 48, 1, 24, 168 * time.Hour, 30 * time.Minute, "second final"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sw := createTestSwitch(t, s, "active")
+			deadline := time.Now().Add(tt.left)
+			execTestSQL(t, `UPDATE switch_settings SET reminder1_hours_before = $2, reminder2_hours_before = $3,
+				final_warning_hours_before = $4, next_checkin_deadline = $5, last_checkin_at = $6 WHERE user_id = $1`,
+				sw.UserID, tt.first, tt.second, tt.final, deadline, deadline.Add(-tt.period))
+
+			s.sendReminders1(ctx)
+			s.sendReminders2(ctx)
+			s.sendFinalWarnings(ctx)
+
+			got := testSwitchStatus(t, s, sw.UserID)
+			var sent []string
+			for _, r := range []struct {
+				name string
+				at   models.NullTime
+			}{{"first", got.Reminder1SentAt}, {"second", got.Reminder2SentAt}, {"final", got.FinalWarningSentAt}} {
+				if r.at.Valid {
+					sent = append(sent, r.name)
+				}
+			}
+			if strings.Join(sent, " ") != tt.want {
+				t.Fatalf("sent = %q, want %q", sent, tt.want)
+			}
+		})
+	}
+}
+
+func TestValidateReminders(t *testing.T) {
+	valid := models.SwitchSettings{CheckInIntervalDays: 7, Reminder1HoursBefore: 48, Reminder2HoursBefore: 12, FinalWarningHoursBefore: 2, AbortWindowHours: 12}
+	old := models.SwitchSettings{CheckInIntervalDays: 1, Reminder1HoursBefore: 48, Reminder2HoursBefore: 3, FinalWarningHoursBefore: 3, AbortWindowHours: 12}
+	n := func(v int) *int { return &v }
+
+	for _, tt := range []struct {
+		name    string
+		sw      models.SwitchSettings
+		input   UpdateSwitchInput
+		wantErr bool
+	}{
+		{"correct order", valid, UpdateSwitchInput{Reminder1HoursBefore: n(36)}, false},
+		{"first is as long as the interval", valid, UpdateSwitchInput{CheckInIntervalDays: n(2)}, true},
+		{"first and second are equal", valid, UpdateSwitchInput{Reminder1HoursBefore: n(12)}, true},
+		{"second and final are equal", valid, UpdateSwitchInput{Reminder2HoursBefore: n(2)}, true},
+		{"old settings do not block other changes", old, UpdateSwitchInput{Reminder1HoursBefore: n(48), AbortWindowHours: n(24)}, false},
+		{"old settings can be corrected", old, UpdateSwitchInput{Reminder1HoursBefore: n(18), Reminder2HoursBefore: n(6)}, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := tt.input.validate(&tt.sw); (err != nil) != tt.wantErr {
+				t.Fatalf("err = %v, want an error: %v", err, tt.wantErr)
 			}
 		})
 	}

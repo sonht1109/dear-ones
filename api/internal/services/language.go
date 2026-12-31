@@ -50,28 +50,23 @@ func formatDays(lang string, days int) string {
 	}
 }
 
-// formatTimeLeft returns a human-readable time-remaining string, mirroring the frontend
-// formatDeadlineCountdown: hours+minutes when < 24 h, days otherwise.
-func formatTimeLeft(lang string, d time.Duration) string {
-	overdue, hourUnit, minuteUnit := "overdue", "h", "m"
-	if lang == "vi" {
-		overdue, hourUnit, minuteUnit = "quá hạn", " giờ", " phút"
+// formatHoursLeft rounds to full hours, because the checker sends an email a short time after it is due.
+func formatHoursLeft(lang string, d time.Duration) string {
+	hours := int(math.Round(d.Hours()))
+	switch {
+	case hours < 1 && lang == "vi":
+		return "chưa đến 1 giờ"
+	case hours < 1:
+		return "less than 1 hour"
+	case hours >= 48 && hours%24 == 0:
+		return formatDays(lang, hours/24)
+	case lang == "vi":
+		return fmt.Sprintf("%d giờ", hours)
+	case hours == 1:
+		return "1 hour"
+	default:
+		return fmt.Sprintf("%d hours", hours)
 	}
-	if d <= 0 {
-		return overdue
-	}
-	if d < 24*time.Hour {
-		h := int(d.Hours())
-		m := int(d.Minutes()) % 60
-		if h == 0 {
-			return fmt.Sprintf("%d%s", m, minuteUnit)
-		}
-		if m == 0 {
-			return fmt.Sprintf("%d%s", h, hourUnit)
-		}
-		return fmt.Sprintf("%d%s %d%s", h, hourUnit, m, minuteUnit)
-	}
-	return formatDays(lang, int(math.Round(d.Hours()/24)))
 }
 
 // linkWithLanguage makes the page of an email link open in the language of the email.

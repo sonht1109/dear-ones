@@ -25,11 +25,11 @@ func (r *SwitchRepo) GetByUserID(ctx context.Context, userID string) (*models.Sw
 func (r *SwitchRepo) Create(ctx context.Context, s *models.SwitchSettings) error {
 	_, err := r.db.NamedExecContext(ctx, `
 		INSERT INTO switch_settings (
-			id, user_id, is_active, check_in_interval_days, reminder1_days_before,
+			id, user_id, is_active, check_in_interval_days, reminder1_hours_before,
 			reminder2_hours_before, final_warning_hours_before, abort_window_hours,
 			max_pause_days, status
 		) VALUES (
-			:id, :user_id, :is_active, :check_in_interval_days, :reminder1_days_before,
+			:id, :user_id, :is_active, :check_in_interval_days, :reminder1_hours_before,
 			:reminder2_hours_before, :final_warning_hours_before, :abort_window_hours,
 			:max_pause_days, :status
 		)`, s)
@@ -62,7 +62,7 @@ func (r *SwitchRepo) Modify(ctx context.Context, userID string, change func(*mod
 		UPDATE switch_settings SET
 			is_active = :is_active,
 			check_in_interval_days = :check_in_interval_days,
-			reminder1_days_before = :reminder1_days_before,
+			reminder1_hours_before = :reminder1_hours_before,
 			reminder2_hours_before = :reminder2_hours_before,
 			final_warning_hours_before = :final_warning_hours_before,
 			abort_window_hours = :abort_window_hours,
@@ -171,6 +171,7 @@ func (r *SwitchRepo) GetOverdueActive(ctx context.Context) ([]*models.SwitchSett
 }
 
 // GetPendingReminders1 returns active switches where reminder1 should be sent.
+// It skips a reminder that was due before the period started, or that a later reminder replaces.
 func (r *SwitchRepo) GetPendingReminders1(ctx context.Context) ([]*models.SwitchSettings, error) {
 	switches := make([]*models.SwitchSettings, 0)
 	err := r.db.SelectContext(ctx, &switches, `
@@ -178,12 +179,18 @@ func (r *SwitchRepo) GetPendingReminders1(ctx context.Context) ([]*models.Switch
 		WHERE status = 'active'
 		  AND user_id IN (SELECT id FROM users WHERE is_active)
 		  AND next_checkin_deadline IS NOT NULL
-		  AND next_checkin_deadline - (reminder1_days_before || ' days')::INTERVAL < NOW()
+		  AND next_checkin_deadline - (reminder1_hours_before || ' hours')::INTERVAL < NOW()
+		  AND (last_checkin_at IS NULL OR next_checkin_deadline - (reminder1_hours_before || ' hours')::INTERVAL > last_checkin_at)
+		  AND NOT (reminder2_hours_before <= reminder1_hours_before
+		    AND next_checkin_deadline - (reminder2_hours_before || ' hours')::INTERVAL < NOW())
+		  AND NOT (final_warning_hours_before <= reminder1_hours_before
+		    AND next_checkin_deadline - (final_warning_hours_before || ' hours')::INTERVAL < NOW())
 		  AND reminder1_sent_at IS NULL`)
 	return switches, err
 }
 
 // GetPendingReminders2 returns active switches where reminder2 should be sent.
+// It skips a reminder that the final warning replaces.
 func (r *SwitchRepo) GetPendingReminders2(ctx context.Context) ([]*models.SwitchSettings, error) {
 	switches := make([]*models.SwitchSettings, 0)
 	err := r.db.SelectContext(ctx, &switches, `
@@ -192,6 +199,8 @@ func (r *SwitchRepo) GetPendingReminders2(ctx context.Context) ([]*models.Switch
 		  AND user_id IN (SELECT id FROM users WHERE is_active)
 		  AND next_checkin_deadline IS NOT NULL
 		  AND next_checkin_deadline - (reminder2_hours_before || ' hours')::INTERVAL < NOW()
+		  AND NOT (final_warning_hours_before <= reminder2_hours_before
+		    AND next_checkin_deadline - (final_warning_hours_before || ' hours')::INTERVAL < NOW())
 		  AND reminder2_sent_at IS NULL`)
 	return switches, err
 }

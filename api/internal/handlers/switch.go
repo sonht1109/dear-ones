@@ -28,7 +28,7 @@ func (h *SwitchHandler) Get(w http.ResponseWriter, r *http.Request) {
 func (h *SwitchHandler) Update(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		CheckInIntervalDays     *int    `json:"check_in_interval_days"`
-		Reminder1DaysBefore     *int    `json:"reminder1_days_before"`
+		Reminder1HoursBefore    *int    `json:"reminder1_hours_before"`
 		Reminder2HoursBefore    *int    `json:"reminder2_hours_before"`
 		FinalWarningHoursBefore *int    `json:"final_warning_hours_before"`
 		AbortWindowHours        *int    `json:"abort_window_hours"`
@@ -46,7 +46,7 @@ func (h *SwitchHandler) Update(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
 	sw, err := h.svc.Update(r.Context(), userID, services.UpdateSwitchInput{
 		CheckInIntervalDays:     req.CheckInIntervalDays,
-		Reminder1DaysBefore:     req.Reminder1DaysBefore,
+		Reminder1HoursBefore:    req.Reminder1HoursBefore,
 		Reminder2HoursBefore:    req.Reminder2HoursBefore,
 		FinalWarningHoursBefore: req.FinalWarningHoursBefore,
 		AbortWindowHours:        req.AbortWindowHours,

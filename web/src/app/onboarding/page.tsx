@@ -358,6 +358,11 @@ function GrantAccessStep({
   );
 }
 
+const defaultReminders = { reminder2_hours_before: 12, final_warning_hours_before: 2 };
+
+/** 48 hours, or less for a short interval. The first reminder must come after the check-in. */
+const defaultFirstReminder = (intervalDays: number) => (intervalDays >= 1 ? Math.min(48, intervalDays * 18) : 48);
+
 const switchSchema = z.object({
   check_in_interval_days: z.coerce.number().int().min(1).max(365),
 });
@@ -368,7 +373,7 @@ function SwitchStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void
   const [preferredHour, setPreferredHour] = useState<string>("");
   const hourOptions = Array.from({ length: 24 }, (_, i) => ({ value: String(i), label: formatHour(i) }));
 
-  const { register, handleSubmit, formState: { errors } } = useForm({
+  const { register, handleSubmit, watch, formState: { errors } } = useForm({
     resolver: zodResolver(switchSchema),
     defaultValues: { check_in_interval_days: 7 },
   });
@@ -378,7 +383,13 @@ function SwitchStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void
       const hourPayload = preferredHour !== ""
         ? { preferred_checkin_hour: Number(preferredHour) }
         : { clear_preferred_hour: true };
-      await api.updateSwitch({ ...data, is_active: true, ...hourPayload });
+      await api.updateSwitch({
+        ...data,
+        ...defaultReminders,
+        reminder1_hours_before: defaultFirstReminder(data.check_in_interval_days),
+        is_active: true,
+        ...hourPayload,
+      });
       // Record the first check-in so the timer starts from now.
       await api.checkIn();
     },
@@ -415,7 +426,7 @@ function SwitchStep({ onNext, onSkip }: { onNext: () => void; onSkip: () => void
         <div className="border-t border-border pt-5 text-sm text-text-secondary">
           <p className="font-semibold text-text-primary">{t("switch.defaultsIntro")}</p>
           <ol className="mt-2 list-decimal space-y-1 pl-6 marker:font-bold marker:text-primary">
-            <li>{t("switch.reminder1")}</li>
+            <li>{t("switch.reminder1", { hours: defaultFirstReminder(Number(watch("check_in_interval_days"))) })}</li>
             <li>{t("switch.reminder2")}</li>
             <li>{t("switch.finalWarning")}</li>
             <li>{t("switch.abortWindow")}</li>

@@ -32,7 +32,7 @@ const emailTemplatesVI = `
 {{template "top_soon" .}}
   <h1 style="color:#12211A;font-size:24px;font-weight:700;line-height:1.3;margin:0 0 16px;">Sắp đến hạn điểm danh của bạn</h1>
   <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">Chào {{index . "display_name"}},</p>
-  <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">Bạn còn <strong>{{index . "hours_left"}} giờ</strong> để điểm danh trước khi các két của bạn được đưa vào hàng chờ chuyển giao.</p>
+  <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">Bạn còn <strong>{{index . "time_left"}}</strong> để điểm danh trước khi các két của bạn được đưa vào hàng chờ chuyển giao.</p>
   <div style="margin:28px 0;">
     <a href="{{index . "checkin_url"}}" style="background:#0F6B43;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:16px;font-weight:600;display:inline-block;">Điểm danh ngay</a>
   </div>
@@ -320,7 +320,7 @@ const emailTemplatesVI = `
   </div>
   <h1 style="color:#12211A;font-size:24px;font-weight:700;line-height:1.3;margin:0 0 16px;">Sắp đến hạn điểm danh của bạn</h1>
   <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">Chào {{index . "display_name"}},</p>
-  <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">Bạn còn <strong>{{index . "hours_left"}} giờ</strong> để điểm danh trước khi các két của bạn được đưa vào hàng chờ chuyển giao.</p>
+  <p style="color:#42534A;font-size:16px;line-height:1.6;margin:0 0 16px;">Bạn còn <strong>{{index . "time_left"}}</strong> để điểm danh trước khi các két của bạn được đưa vào hàng chờ chuyển giao.</p>
   <div style="margin:28px 0;">
     <a href="{{index . "checkin_url"}}" style="background:#0F6B43;color:#ffffff;text-decoration:none;padding:14px 28px;border-radius:8px;font-size:16px;font-weight:600;display:inline-block;">Điểm danh ngay</a>
   </div>

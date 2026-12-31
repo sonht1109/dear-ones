@@ -28,7 +28,7 @@ type SwitchService struct {
 
 type UpdateSwitchInput struct {
 	CheckInIntervalDays     *int
-	Reminder1DaysBefore     *int
+	Reminder1HoursBefore    *int
 	Reminder2HoursBefore    *int
 	FinalWarningHoursBefore *int
 	AbortWindowHours        *int
@@ -106,7 +106,7 @@ func (input UpdateSwitchInput) validate(sw *models.SwitchSettings) error {
 		lowest, highest int
 	}{
 		{"check_in_interval_days", input.CheckInIntervalDays, sw.CheckInIntervalDays, 1, 365},
-		{"reminder1_days_before", input.Reminder1DaysBefore, sw.Reminder1DaysBefore, 1, 30},
+		{"reminder1_hours_before", input.Reminder1HoursBefore, sw.Reminder1HoursBefore, 1, 720},
 		{"reminder2_hours_before", input.Reminder2HoursBefore, sw.Reminder2HoursBefore, 1, 72},
 		{"final_warning_hours_before", input.FinalWarningHoursBefore, sw.FinalWarningHoursBefore, 1, 24},
 		{"abort_window_hours", input.AbortWindowHours, sw.AbortWindowHours, 1, 72},
@@ -118,7 +118,23 @@ func (input UpdateSwitchInput) validate(sw *models.SwitchSettings) error {
 				fmt.Sprintf("%s must be between %d and %d", v.name, v.lowest, v.highest))
 		}
 	}
+
+	interval, first := valueOr(input.CheckInIntervalDays, sw.CheckInIntervalDays), valueOr(input.Reminder1HoursBefore, sw.Reminder1HoursBefore)
+	second, final := valueOr(input.Reminder2HoursBefore, sw.Reminder2HoursBefore), valueOr(input.FinalWarningHoursBefore, sw.FinalWarningHoursBefore)
+	changed := interval != sw.CheckInIntervalDays || first != sw.Reminder1HoursBefore ||
+		second != sw.Reminder2HoursBefore || final != sw.FinalWarningHoursBefore
+	if changed && !(final < second && second < first && first < interval*24) {
+		return apierr.New(http.StatusBadRequest, "invalid_reminders",
+			"The first reminder must be shorter than the check-in interval, and each later reminder must be closer to the deadline")
+	}
 	return nil
+}
+
+func valueOr(value *int, current int) int {
+	if value != nil {
+		return *value
+	}
+	return current
 }
 
 // locFromUser returns the time.Location for a user's stored timezone, falling back to UTC.
@@ -193,8 +209,8 @@ func (input UpdateSwitchInput) apply(sw *models.SwitchSettings, loc *time.Locati
 			sw.NextCheckinDeadline.Valid = true
 		}
 	}
-	if input.Reminder1DaysBefore != nil {
-		sw.Reminder1DaysBefore = *input.Reminder1DaysBefore
+	if input.Reminder1HoursBefore != nil {
+		sw.Reminder1HoursBefore = *input.Reminder1HoursBefore
 	}
 	if input.Reminder2HoursBefore != nil {
 		sw.Reminder2HoursBefore = *input.Reminder2HoursBefore
@@ -336,7 +352,7 @@ func (s *SwitchService) History(ctx context.Context, userID string) ([]*models.S
 }
 
 // RunTest dry-runs the full switch notification cycle for the owner only.
-// It uses the same operations as the real scheduler (formatTimeLeft,
+// It uses the same operations as the real scheduler (formatHoursLeft,
 // generateEmailCheckinToken) but sends to the owner only
 // via [TEST]-prefixed templates and writes no state to the database.
 func (s *SwitchService) RunTest(ctx context.Context, userID string) error {
@@ -358,8 +374,8 @@ func (s *SwitchService) RunTest(ctx context.Context, userID string) error {
 	token := s.generateEmailCheckinToken(ctx, userID)
 	checkinURL := fmt.Sprintf("%s/checkin?token=%s", s.cfg.BaseURL, token)
 
-	// Stage 1: Reminder 1 — fires when deadline is reminder1_days_before away.
-	timeLeft1 := formatTimeLeft(user.Language, time.Duration(sw.Reminder1DaysBefore)*24*time.Hour)
+	// Stage 1: Reminder 1 — fires when deadline is reminder1_hours_before away.
+	timeLeft1 := formatHoursLeft(user.Language, time.Duration(sw.Reminder1HoursBefore)*time.Hour)
 	s.email.SendAsync(ctx, user.Email, user.Language, "test_checkin_reminder1", map[string]string{
 		"display_name": user.DisplayName,
 		"time_left":    timeLeft1,
@@ -370,7 +386,7 @@ func (s *SwitchService) RunTest(ctx context.Context, userID string) error {
 	// Stage 2: Reminder 2 — fires when deadline is reminder2_hours_before away.
 	s.email.SendAsync(ctx, user.Email, user.Language, "test_checkin_reminder2", map[string]string{
 		"display_name": user.DisplayName,
-		"hours_left":   fmt.Sprintf("%d", sw.Reminder2HoursBefore),
+		"time_left":    formatHoursLeft(user.Language, time.Duration(sw.Reminder2HoursBefore)*time.Hour),
 		"checkin_url":  checkinURL,
 		"app_name":     appName,
 	})
@@ -564,7 +580,7 @@ func (s *SwitchService) sendReminders1(ctx context.Context) {
 		if err != nil || user == nil {
 			continue
 		}
-		timeLeft := formatTimeLeft(user.Language, time.Until(sw.NextCheckinDeadline.Time))
+		timeLeft := formatHoursLeft(user.Language, time.Until(sw.NextCheckinDeadline.Time))
 		token := s.generateEmailCheckinToken(ctx, sw.UserID)
 		checkinURL := fmt.Sprintf("%s/checkin?token=%s", s.cfg.BaseURL, token)
 		err = s.email.Send(user.Email, user.Language, "checkin_reminder1", map[string]string{
@@ -620,12 +636,12 @@ func (s *SwitchService) sendReminders2(ctx context.Context) {
 		if err != nil || user == nil {
 			continue
 		}
-		hoursLeft := int(time.Until(sw.NextCheckinDeadline.Time).Hours())
+		timeLeft := formatHoursLeft(user.Language, time.Until(sw.NextCheckinDeadline.Time))
 		token := s.generateEmailCheckinToken(ctx, sw.UserID)
 		checkinURL := fmt.Sprintf("%s/checkin?token=%s", s.cfg.BaseURL, token)
 		err = s.email.Send(user.Email, user.Language, "checkin_reminder2", map[string]string{
 			"display_name": user.DisplayName,
-			"hours_left":   fmt.Sprintf("%d", hoursLeft),
+			"time_left":    timeLeft,
 			"checkin_url":  checkinURL,
 			"app_name":     resolveAppName(ctx, s.repos, s.cfg),
 		})
